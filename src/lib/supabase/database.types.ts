@@ -1,0 +1,745 @@
+// Generato da Supabase CLI, non modificare a mano.
+// Per rigenerare dopo una nuova migration:
+//   npx supabase gen types typescript --project-id ynpietibzxfbfugmjenl --schema public > src/lib/supabase/database.types.ts
+//
+// Colonne testo con CHECK constraint (visibility, macro_zone, crowd_level, sea_condition)
+// arrivano qui come `string`: il CLI stringe solo i veri enum Postgres. Le versioni a
+// literal union per l'app sono in ./enums.ts.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      forecast_cache_marine: {
+        Row: {
+          fetched_at: string
+          forecast_time: string
+          grid_cell_id: number
+          id: number
+          is_missing: boolean
+          ocean_current_direction_deg: number | null
+          ocean_current_velocity_kmh: number | null
+          sea_water_temperature_c: number | null
+          swell_wave_direction_deg: number | null
+          swell_wave_height_m: number | null
+          swell_wave_period_s: number | null
+          wind_wave_direction_deg: number | null
+          wind_wave_height_m: number | null
+        }
+        Insert: {
+          fetched_at?: string
+          forecast_time: string
+          grid_cell_id: number
+          id?: never
+          is_missing?: boolean
+          ocean_current_direction_deg?: number | null
+          ocean_current_velocity_kmh?: number | null
+          sea_water_temperature_c?: number | null
+          swell_wave_direction_deg?: number | null
+          swell_wave_height_m?: number | null
+          swell_wave_period_s?: number | null
+          wind_wave_direction_deg?: number | null
+          wind_wave_height_m?: number | null
+        }
+        Update: {
+          fetched_at?: string
+          forecast_time?: string
+          grid_cell_id?: number
+          id?: never
+          is_missing?: boolean
+          ocean_current_direction_deg?: number | null
+          ocean_current_velocity_kmh?: number | null
+          sea_water_temperature_c?: number | null
+          swell_wave_direction_deg?: number | null
+          swell_wave_height_m?: number | null
+          swell_wave_period_s?: number | null
+          wind_wave_direction_deg?: number | null
+          wind_wave_height_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "forecast_cache_marine_grid_cell_id_fkey"
+            columns: ["grid_cell_id"]
+            isOneToOne: false
+            referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forecast_cache_wind: {
+        Row: {
+          cloud_cover_pct: number | null
+          fetched_at: string
+          forecast_time: string
+          grid_cell_id: number
+          id: number
+          is_missing: boolean
+          precipitation_mm: number | null
+          wind_direction_10m_deg: number | null
+          wind_speed_10m_kt: number | null
+        }
+        Insert: {
+          cloud_cover_pct?: number | null
+          fetched_at?: string
+          forecast_time: string
+          grid_cell_id: number
+          id?: never
+          is_missing?: boolean
+          precipitation_mm?: number | null
+          wind_direction_10m_deg?: number | null
+          wind_speed_10m_kt?: number | null
+        }
+        Update: {
+          cloud_cover_pct?: number | null
+          fetched_at?: string
+          forecast_time?: string
+          grid_cell_id?: number
+          id?: never
+          is_missing?: boolean
+          precipitation_mm?: number | null
+          wind_direction_10m_deg?: number | null
+          wind_speed_10m_kt?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "forecast_cache_wind_grid_cell_id_fkey"
+            columns: ["grid_cell_id"]
+            isOneToOne: false
+            referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forecast_risk: {
+        Row: {
+          color: Database["public"]["Enums"]["risk_color"]
+          fetched_at: string
+          forecast_time: string
+          id: number
+          is_missing: boolean
+          kayak_zone_id: number | null
+          level_code: string
+          score: number
+          sport_id: string
+          spot_id: number | null
+          veto_reason: string | null
+          veto_triggered: boolean
+        }
+        Insert: {
+          color: Database["public"]["Enums"]["risk_color"]
+          fetched_at?: string
+          forecast_time: string
+          id?: never
+          is_missing?: boolean
+          kayak_zone_id?: number | null
+          level_code: string
+          score: number
+          sport_id: string
+          spot_id?: number | null
+          veto_reason?: string | null
+          veto_triggered?: boolean
+        }
+        Update: {
+          color?: Database["public"]["Enums"]["risk_color"]
+          fetched_at?: string
+          forecast_time?: string
+          id?: never
+          is_missing?: boolean
+          kayak_zone_id?: number | null
+          level_code?: string
+          score?: number
+          sport_id?: string
+          spot_id?: number | null
+          veto_reason?: string | null
+          veto_triggered?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "forecast_risk_kayak_zone_id_fkey"
+            columns: ["kayak_zone_id"]
+            isOneToOne: false
+            referencedRelation: "kayak_zones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "forecast_risk_level_fk"
+            columns: ["sport_id", "level_code"]
+            isOneToOne: false
+            referencedRelation: "sport_levels"
+            referencedColumns: ["sport_id", "code"]
+          },
+          {
+            foreignKeyName: "forecast_risk_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "forecast_risk_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grid_cells: {
+        Row: {
+          id: number
+          lat: number
+          lng: number
+        }
+        Insert: {
+          id?: never
+          lat: number
+          lng: number
+        }
+        Update: {
+          id?: never
+          lat?: number
+          lng?: number
+        }
+        Relationships: []
+      }
+      kayak_zones: {
+        Row: {
+          bearing_deg: number
+          center_lat: number | null
+          center_lng: number | null
+          favorable_label: string | null
+          grid_cell_id: number | null
+          id: number
+          name: string
+          offshore_label: string | null
+          slug: string
+          unfavorable_onshore_label: string | null
+        }
+        Insert: {
+          bearing_deg: number
+          center_lat?: number | null
+          center_lng?: number | null
+          favorable_label?: string | null
+          grid_cell_id?: number | null
+          id?: never
+          name: string
+          offshore_label?: string | null
+          slug: string
+          unfavorable_onshore_label?: string | null
+        }
+        Update: {
+          bearing_deg?: number
+          center_lat?: number | null
+          center_lng?: number | null
+          favorable_label?: string | null
+          grid_cell_id?: number | null
+          id?: never
+          name?: string
+          offshore_label?: string | null
+          slug?: string
+          unfavorable_onshore_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kayak_zones_grid_cell_id_fkey"
+            columns: ["grid_cell_id"]
+            isOneToOne: false
+            referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      risk_weights: {
+        Row: {
+          id: number
+          sport_id: string
+          variable_code: string
+          weight: number
+        }
+        Insert: {
+          id?: never
+          sport_id: string
+          variable_code: string
+          weight: number
+        }
+        Update: {
+          id?: never
+          sport_id?: string
+          variable_code?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "risk_weights_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sessions: {
+        Row: {
+          created_at: string
+          crowd_level: string | null
+          id: number
+          kayak_zone_id: number | null
+          perceived_conditions: string | null
+          review_submitted: boolean
+          sport_id: string
+          spot_id: number | null
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          crowd_level?: string | null
+          id?: never
+          kayak_zone_id?: number | null
+          perceived_conditions?: string | null
+          review_submitted?: boolean
+          sport_id: string
+          spot_id?: number | null
+          started_at: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          crowd_level?: string | null
+          id?: never
+          kayak_zone_id?: number | null
+          perceived_conditions?: string | null
+          review_submitted?: boolean
+          sport_id?: string
+          spot_id?: number | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessions_kayak_zone_id_fkey"
+            columns: ["kayak_zone_id"]
+            isOneToOne: false
+            referencedRelation: "kayak_zones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sport_levels: {
+        Row: {
+          code: string
+          label: string
+          level_order: number
+          sport_id: string
+        }
+        Insert: {
+          code: string
+          label: string
+          level_order: number
+          sport_id: string
+        }
+        Update: {
+          code?: string
+          label?: string
+          level_order?: number
+          sport_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sport_levels_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sports: {
+        Row: {
+          id: string
+          name: string
+        }
+        Insert: {
+          id: string
+          name: string
+        }
+        Update: {
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      spot_forecast_derived: {
+        Row: {
+          energy_kj: number | null
+          fetched_at: string
+          forecast_time: string
+          id: number
+          is_missing: boolean
+          sea_condition: string | null
+          spot_id: number
+          swell_effective_height_m: number | null
+        }
+        Insert: {
+          energy_kj?: number | null
+          fetched_at?: string
+          forecast_time: string
+          id?: never
+          is_missing?: boolean
+          sea_condition?: string | null
+          spot_id: number
+          swell_effective_height_m?: number | null
+        }
+        Update: {
+          energy_kj?: number | null
+          fetched_at?: string
+          forecast_time?: string
+          id?: never
+          is_missing?: boolean
+          sea_condition?: string | null
+          spot_id?: number
+          swell_effective_height_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spot_forecast_derived_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spots: {
+        Row: {
+          bearing_deg: number
+          bottom_type: string
+          grid_cell_id: number | null
+          has_asinara_shielding: boolean
+          id: number
+          lat: number
+          lng: number
+          macro_zone: string
+          name: string
+          notes: string | null
+          slug: string
+          swell_window_label: string
+          swell_window_max_deg: number
+          swell_window_min_deg: number
+          swell_window_wraps: boolean
+          visibility: string
+          webcam_fonte: string | null
+          webcam_url: string | null
+        }
+        Insert: {
+          bearing_deg: number
+          bottom_type: string
+          grid_cell_id?: number | null
+          has_asinara_shielding?: boolean
+          id?: never
+          lat: number
+          lng: number
+          macro_zone: string
+          name: string
+          notes?: string | null
+          slug: string
+          swell_window_label: string
+          swell_window_max_deg: number
+          swell_window_min_deg: number
+          swell_window_wraps?: boolean
+          visibility: string
+          webcam_fonte?: string | null
+          webcam_url?: string | null
+        }
+        Update: {
+          bearing_deg?: number
+          bottom_type?: string
+          grid_cell_id?: number | null
+          has_asinara_shielding?: boolean
+          id?: never
+          lat?: number
+          lng?: number
+          macro_zone?: string
+          name?: string
+          notes?: string | null
+          slug?: string
+          swell_window_label?: string
+          swell_window_max_deg?: number
+          swell_window_min_deg?: number
+          swell_window_wraps?: boolean
+          visibility?: string
+          webcam_fonte?: string | null
+          webcam_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spots_grid_cell_id_fkey"
+            columns: ["grid_cell_id"]
+            isOneToOne: false
+            referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      thresholds: {
+        Row: {
+          assumption_note: string | null
+          color: Database["public"]["Enums"]["risk_color"]
+          id: number
+          is_veto: boolean
+          level_code: string | null
+          max_inclusive: boolean
+          max_value: number | null
+          min_inclusive: boolean
+          min_value: number | null
+          sport_id: string
+          variable_code: string
+        }
+        Insert: {
+          assumption_note?: string | null
+          color: Database["public"]["Enums"]["risk_color"]
+          id?: never
+          is_veto?: boolean
+          level_code?: string | null
+          max_inclusive?: boolean
+          max_value?: number | null
+          min_inclusive?: boolean
+          min_value?: number | null
+          sport_id: string
+          variable_code: string
+        }
+        Update: {
+          assumption_note?: string | null
+          color?: Database["public"]["Enums"]["risk_color"]
+          id?: never
+          is_veto?: boolean
+          level_code?: string | null
+          max_inclusive?: boolean
+          max_value?: number | null
+          min_inclusive?: boolean
+          min_value?: number | null
+          sport_id?: string
+          variable_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thresholds_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "thresholds_sport_level_fk"
+            columns: ["sport_id", "level_code"]
+            isOneToOne: false
+            referencedRelation: "sport_levels"
+            referencedColumns: ["sport_id", "code"]
+          },
+        ]
+      }
+      user_sport_levels: {
+        Row: {
+          id: number
+          level_code: string
+          sport_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: never
+          level_code: string
+          sport_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: never
+          level_code?: string
+          sport_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_sport_levels_level_fk"
+            columns: ["sport_id", "level_code"]
+            isOneToOne: false
+            referencedRelation: "sport_levels"
+            referencedColumns: ["sport_id", "code"]
+          },
+          {
+            foreignKeyName: "user_sport_levels_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      risk_color: "verde" | "giallo" | "rosso"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      risk_color: ["verde", "giallo", "rosso"],
+    },
+  },
+} as const
