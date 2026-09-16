@@ -48,20 +48,87 @@ on conflict (sport_id, code) do update set
   label = excluded.label;
 
 -- ============================================================================
--- ZONE KAYAK/SUP (4, cardinali)
+-- GRID CELLS — griglia 0,1° (~8-11km a queste latitudini), spot/zone vicini
+-- condividono cella per risparmiare chiamate Open-Meteo. Non è la griglia
+-- interna dei modelli meteo, solo la nostra unità di cache.
 -- ============================================================================
 
-insert into kayak_zones (slug, name, bearing_deg, favorable_label, unfavorable_onshore_label, offshore_label) values
-  ('nord', 'Porto Torres-Castelsardo-S.Teresa-La Maddalena', 0, 'E-SE', 'N-NE', 'S-SW'),
-  ('sud', 'Cagliari-Villasimius-Chia-Pula', 180, 'E-NE/W-NW', 'S-SE', 'N-NW'),
-  ('est', 'Orosei-Cala Gonone-Arbatax-Villasimius', 90, 'N-S', 'E-SE', 'W-NW'),
-  ('ovest', 'Alghero-Bosa-Oristano-Costa Verde-Sulcis occ.', 270, 'N-S', 'W-SW', 'E-NE')
+insert into grid_cells (lat, lng) values
+  (40.8, 8.5),  -- Platamona (beachbreak+torretta) + sotto-zona Porto Torres
+  (40.9, 8.6),  -- Marritza
+  (40.9, 8.7),  -- Lu Bagnu (right+left) + zona Nord (Castelsardo)
+  (40.9, 8.8),  -- La Ciaccia
+  (41.0, 8.9),  -- La Marinedda + Badesi
+  (40.7, 8.2),  -- Porto Ferro
+  (39.2, 9.1),  -- zona Sud (Cagliari)
+  (40.3, 9.6),  -- zona Est (Cala Gonone)
+  (40.3, 8.5)   -- zona Ovest (Bosa)
+on conflict (lat, lng) do nothing;
+
+-- ============================================================================
+-- ZONE KAYAK/SUP (4 cardinali + 1 sotto-zona)
+--
+-- Punto rappresentativo per zona: le zone sono aree ampie (più città), non un
+-- punto, quindi il centro è un compromesso deliberato, non una media esatta.
+--
+-- Nord è un caso speciale: Porto Torres è dentro il Golfo Asinara (stessa baia
+-- che scherma Platamona) mentre Castelsardo/S.Teresa/La Maddalena sono in mare
+-- aperto — un solo punto non basta. 'nord' campiona il tratto esposto
+-- (Castelsardo), la sotto-zona 'nord-porto-torres' quello riparato, con
+-- has_asinara_shielding=true (stessa logica/fattori di src/lib/engine/shielding.ts).
+-- ============================================================================
+
+insert into kayak_zones (
+  slug, name, bearing_deg, favorable_label, unfavorable_onshore_label, offshore_label,
+  center_lat, center_lng, grid_cell_id
+) values
+  (
+    'nord', 'Porto Torres-Castelsardo-S.Teresa-La Maddalena', 0, 'E-SE', 'N-NE', 'S-SW',
+    40.91, 8.71, (select id from grid_cells where lat = 40.9 and lng = 8.7)
+  ),
+  (
+    'sud', 'Cagliari-Villasimius-Chia-Pula', 180, 'E-NE/W-NW', 'S-SE', 'N-NW',
+    39.22, 9.12, (select id from grid_cells where lat = 39.2 and lng = 9.1)
+  ),
+  (
+    'est', 'Orosei-Cala Gonone-Arbatax-Villasimius', 90, 'N-S', 'E-SE', 'W-NW',
+    40.28, 9.63, (select id from grid_cells where lat = 40.3 and lng = 9.6)
+  ),
+  (
+    'ovest', 'Alghero-Bosa-Oristano-Costa Verde-Sulcis occ.', 270, 'N-S', 'W-SW', 'E-NE',
+    40.30, 8.50, (select id from grid_cells where lat = 40.3 and lng = 8.5)
+  )
 on conflict (slug) do update set
   name = excluded.name,
   bearing_deg = excluded.bearing_deg,
   favorable_label = excluded.favorable_label,
   unfavorable_onshore_label = excluded.unfavorable_onshore_label,
-  offshore_label = excluded.offshore_label;
+  offshore_label = excluded.offshore_label,
+  center_lat = excluded.center_lat,
+  center_lng = excluded.center_lng,
+  grid_cell_id = excluded.grid_cell_id;
+
+-- Sotto-zona in un secondo insert: il parent_zone_id ha bisogno dell'id di
+-- 'nord' già inserito sopra.
+insert into kayak_zones (
+  slug, name, bearing_deg, favorable_label, unfavorable_onshore_label, offshore_label,
+  center_lat, center_lng, grid_cell_id, parent_zone_id, has_asinara_shielding
+) values (
+  'nord-porto-torres', 'Porto Torres (riparato, Golfo Asinara)', 0, 'E-SE', 'N-NE', 'S-SW',
+  40.83, 8.45, (select id from grid_cells where lat = 40.8 and lng = 8.5),
+  (select id from kayak_zones where slug = 'nord'), true
+)
+on conflict (slug) do update set
+  name = excluded.name,
+  bearing_deg = excluded.bearing_deg,
+  favorable_label = excluded.favorable_label,
+  unfavorable_onshore_label = excluded.unfavorable_onshore_label,
+  offshore_label = excluded.offshore_label,
+  center_lat = excluded.center_lat,
+  center_lng = excluded.center_lng,
+  grid_cell_id = excluded.grid_cell_id,
+  parent_zone_id = excluded.parent_zone_id,
+  has_asinara_shielding = excluded.has_asinara_shielding;
 
 -- ============================================================================
 -- SPOT SURF (9, tutti Nord Sardegna)
@@ -72,61 +139,61 @@ on conflict (slug) do update set
 insert into spots (
   slug, name, lat, lng, bearing_deg,
   swell_window_label, swell_window_min_deg, swell_window_max_deg, swell_window_wraps,
-  bottom_type, visibility, notes, has_asinara_shielding, macro_zone
+  bottom_type, visibility, notes, has_asinara_shielding, macro_zone, grid_cell_id
 ) values
   (
     'platamona-beachbreak', 'Platamona Beachbreak', 40.819341, 8.461822, 20,
     'N-NE', 0, 45, false,
     'sabbia', 'pubblico', 'Shorebreak, correnti risacca. Schermatura Golfo Asinara',
-    true, 'nord'
+    true, 'nord', (select id from grid_cells where lat = 40.8 and lng = 8.5)
   ),
   (
     'platamona-torretta', 'Platamona Torretta', 40.820691, 8.454805, 20,
     'N-NNW', 337.5, 360, true,
     'roccia', 'pubblico', 'Scogli, shorebreak. Schermatura Golfo Asinara',
-    true, 'nord'
+    true, 'nord', (select id from grid_cells where lat = 40.8 and lng = 8.5)
   ),
   (
     'marritza', 'Marritza', 40.871582, 8.628347, 20,
     'N-NE', 0, 45, false,
     'roccia', 'nascosto', 'Molto pericoloso. Favorevole NE pieno. Bearing approssimativo (~020°) nel brief',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.6)
   ),
   (
     'lu-bagnu-right', 'Lu Bagnu Right', 40.906257, 8.688134, 20,
     'NW', 315, 315, false,
     'sabbia/roccia', 'nascosto', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
     'lu-bagnu-left', 'Lu Bagnu Left', 40.906915, 8.688869, 20,
     'NW', 315, 315, false,
     'sabbia/roccia', 'pubblico', 'Rocce sommerse. Favorevole NE, secondario NW. Bearing approssimativo (~020°) nel brief',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
     'la-ciaccia', 'La Ciaccia', 40.918954, 8.777462, 20,
     'NW', 315, 315, false,
     'sabbia/roccia', 'pubblico', 'Rocce, fondale basso. Ideale maestrale forte/NW. Bearing approssimativo (~020°) nel brief',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.8)
   ),
   (
     'la-marinedda', 'La Marinedda', 41.016269, 8.886206, 222,
     'NW-W', 270, 315, false,
     'sabbia/roccia', 'pubblico', 'Shorebreak, correnti, rocce',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 41.0 and lng = 8.9)
   ),
   (
     'porto-ferro', 'Porto Ferro', 40.685856, 8.205784, 270,
     'SW-NW', 225, 315, false,
     'misto (sabbia prevalente)', 'pubblico', 'Baia aperta, NO schermatura. Correnti, shorebreak, secche',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 40.7 and lng = 8.2)
   ),
   (
     'badesi', 'Badesi', 40.995, 8.870, 20,
     'N-NE', 0, 45, false,
     'sabbia', 'pubblico', 'Correnti forti vicino foce Coghinas',
-    false, 'nord'
+    false, 'nord', (select id from grid_cells where lat = 41.0 and lng = 8.9)
   )
 on conflict (slug) do update set
   name = excluded.name,
@@ -141,7 +208,8 @@ on conflict (slug) do update set
   visibility = excluded.visibility,
   notes = excluded.notes,
   has_asinara_shielding = excluded.has_asinara_shielding,
-  macro_zone = excluded.macro_zone;
+  macro_zone = excluded.macro_zone,
+  grid_cell_id = excluded.grid_cell_id;
 
 -- ============================================================================
 -- SOGLIE (tutte) — nessuna chiave naturale comoda: si ripulisce e si reinserisce

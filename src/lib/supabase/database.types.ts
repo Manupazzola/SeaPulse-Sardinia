@@ -221,9 +221,11 @@ export type Database = {
           center_lng: number | null
           favorable_label: string | null
           grid_cell_id: number | null
+          has_asinara_shielding: boolean
           id: number
           name: string
           offshore_label: string | null
+          parent_zone_id: number | null
           slug: string
           unfavorable_onshore_label: string | null
         }
@@ -233,9 +235,11 @@ export type Database = {
           center_lng?: number | null
           favorable_label?: string | null
           grid_cell_id?: number | null
+          has_asinara_shielding?: boolean
           id?: never
           name: string
           offshore_label?: string | null
+          parent_zone_id?: number | null
           slug: string
           unfavorable_onshore_label?: string | null
         }
@@ -245,9 +249,11 @@ export type Database = {
           center_lng?: number | null
           favorable_label?: string | null
           grid_cell_id?: number | null
+          has_asinara_shielding?: boolean
           id?: never
           name?: string
           offshore_label?: string | null
+          parent_zone_id?: number | null
           slug?: string
           unfavorable_onshore_label?: string | null
         }
@@ -257,6 +263,13 @@ export type Database = {
             columns: ["grid_cell_id"]
             isOneToOne: false
             referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kayak_zones_parent_zone_id_fkey"
+            columns: ["parent_zone_id"]
+            isOneToOne: false
+            referencedRelation: "kayak_zones"
             referencedColumns: ["id"]
           },
         ]
