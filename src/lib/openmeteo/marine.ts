@@ -4,6 +4,8 @@ import type { ForecastRequest, MarineHourlyRecord } from "./types";
 const MARINE_BASE_URL = "https://marine-api.open-meteo.com/v1/marine";
 
 const HOURLY_VARS = [
+  "wave_height",
+  "wave_direction",
   "swell_wave_height",
   "swell_wave_direction",
   "swell_wave_period",
@@ -37,6 +39,8 @@ export async function fetchMarineForecast(
   const time = readTimeSeries(hourly);
   const n = time.length;
 
+  const waveHeightM = readHourlySeries(hourly, "wave_height", n);
+  const waveDirectionDeg = readHourlySeries(hourly, "wave_direction", n);
   const swellWaveHeightM = readHourlySeries(hourly, "swell_wave_height", n);
   const swellWaveDirectionDeg = readHourlySeries(hourly, "swell_wave_direction", n);
   const swellWavePeriodS = readHourlySeries(hourly, "swell_wave_period", n);
@@ -48,6 +52,8 @@ export async function fetchMarineForecast(
 
   return time.map((t, i) => ({
     time: t,
+    waveHeightM: waveHeightM[i],
+    waveDirectionDeg: waveDirectionDeg[i],
     swellWaveHeightM: swellWaveHeightM[i],
     swellWaveDirectionDeg: swellWaveDirectionDeg[i],
     swellWavePeriodS: swellWavePeriodS[i],

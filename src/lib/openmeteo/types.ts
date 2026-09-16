@@ -5,6 +5,9 @@
  */
 export type MarineHourlyRecord = {
   time: string; // ISO 8601 UTC, es. "2026-09-16T00:00"
+  /** Altezza onda significativa combinata (swell+wind wave): usata per kayak/SUP. */
+  waveHeightM: number | null;
+  waveDirectionDeg: number | null;
   swellWaveHeightM: number | null;
   swellWaveDirectionDeg: number | null;
   swellWavePeriodS: number | null;

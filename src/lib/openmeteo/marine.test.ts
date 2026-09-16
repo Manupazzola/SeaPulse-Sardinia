@@ -14,6 +14,8 @@ afterEach(() => {
 const fixture = {
   hourly: {
     time: ["2026-09-16T00:00", "2026-09-16T01:00"],
+    wave_height: [0.3, 0.28],
+    wave_direction: [280, 279],
     swell_wave_height: [0.22, null],
     swell_wave_direction: [278, 278],
     swell_wave_period: [3.9, 3.95],
@@ -35,6 +37,8 @@ describe("fetchMarineForecast", () => {
     expect(result).toEqual([
       {
         time: "2026-09-16T00:00",
+        waveHeightM: 0.3,
+        waveDirectionDeg: 280,
         swellWaveHeightM: 0.22,
         swellWaveDirectionDeg: 278,
         swellWavePeriodS: 3.9,
@@ -46,6 +50,8 @@ describe("fetchMarineForecast", () => {
       },
       {
         time: "2026-09-16T01:00",
+        waveHeightM: 0.28,
+        waveDirectionDeg: 279,
         swellWaveHeightM: null,
         swellWaveDirectionDeg: 278,
         swellWavePeriodS: 3.95,

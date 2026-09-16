@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { computeSurfHour, type SurfSpotConfig, type SurfThresholdSet } from "./computeSurfRisk";
+import type { ThresholdBand, VariableWeight } from "@/types/engine";
+
+const band = (
+  color: ThresholdBand["color"],
+  min: number | null,
+  max: number | null,
+  isVeto = false,
+): ThresholdBand => ({
+  color,
+  minValue: min,
+  minInclusive: true,
+  maxValue: max,
+  maxInclusive: false,
+  isVeto,
+});
+
+// Soglie surf esatte da supabase/seed.sql (onda: livello principiante).
+const thresholds: SurfThresholdSet = {
+  ventoOnshore: [band("verde", null, 10), band("giallo", 10, 22), band("rosso", 22, null)],
+  ventoCrossshore: [band("giallo", null, 7), band("verde", 7, 18), band("rosso", 18, null)],
+  ventoOffshore: [band("verde", null, 5), band("giallo", 5, 10), band("rosso", 10, null)],
+  onda: [
+    band("rosso", null, 0.4),
+    band("verde", 0.4, 0.8),
+    band("giallo", 0.8, 1.0),
+    band("rosso", 1.0, null, true),
+  ],
+  qualitaOnda: [band("verde", null, 0.4), band("giallo", 0.4, 0.8), band("rosso", 0.8, null)],
+  periodo: [band("rosso", null, 5), band("giallo", 5, 8), band("verde", 8, null)],
+};
+
+const weights: VariableWeight[] = [
+  { variableCode: "vento", weight: 0.35 },
+  { variableCode: "onda", weight: 0.3 },
+  { variableCode: "qualita_onda", weight: 0.2 },
+  { variableCode: "periodo", weight: 0.15 },
+];
+
+// Platamona Beachbreak: bearing 020°, finestra N-NE 0-45°, sabbia, schermato.
+const platamona: SurfSpotConfig = {
+  bearingDeg: 20,
+  swellWindowMinDeg: 0,
+  swellWindowMaxDeg: 45,
+  swellWindowWraps: false,
+  bottomType: "sabbia",
+  hasAsinaraShielding: true,
+};
+
+describe("computeSurfHour", () => {
+  it("giornata pulita e nella media: tutto verde", () => {
+    const result = computeSurfHour(
+      platamona,
+      {
+        windSpeedKt: 8,
+        windDirectionDeg: 20, // stesso bearing → onshore, diff 0
+        swellWaveHeightM: 1.0,
+        swellWaveDirectionDeg: 20, // dentro finestra e banda NE (0-45) → fattore 0.75
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0.2,
+      },
+      thresholds,
+      weights,
+    );
+
+    expect(result.derived.swellEffectiveHeightM).toBeCloseTo(0.75, 10); // 1.0 * 0.75
+    expect(result.derived.energyKj).toBeCloseTo(84.375, 5); // 15 * 0.75² * 10
+    expect(result.derived.seaCondition).toBe("organizzato");
+    expect(result.risk.color).toBe("verde");
+    expect(result.risk.vetoTriggered).toBe(false);
+  });
+
+  it("onda pericolosa attiva il veto, colore rosso a prescindere dal resto", () => {
+    const result = computeSurfHour(
+      platamona,
+      {
+        windSpeedKt: 3, // vento verde
+        windDirectionDeg: 20,
+        swellWaveHeightM: 2.0,
+        swellWaveDirectionDeg: 20, // effettiva 2.0*0.75=1.5 → banda pericolosa
+        swellWavePeriodS: 12, // periodo verde
+        windWaveHeightM: 0.1,
+      },
+      thresholds,
+      weights,
+    );
+
+    expect(result.derived.swellEffectiveHeightM).toBeCloseTo(1.5, 10);
+    expect(result.risk.color).toBe("rosso");
+    expect(result.risk.vetoTriggered).toBe(true);
+    expect(result.risk.vetoReason).toBe("onda");
+  });
+
+  it("swell fuori dalla finestra di esposizione non conta: trattato come piatto", () => {
+    const result = computeSurfHour(
+      platamona,
+      {
+        windSpeedKt: 5,
+        windDirectionDeg: 20,
+        swellWaveHeightM: 1.5, // sarebbe una bella onda...
+        swellWaveDirectionDeg: 200, // ...ma arriva da fuori la finestra 0-45°
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0.1,
+      },
+      thresholds,
+      weights,
+    );
+
+    expect(result.derived.swellEffectiveHeightM).toBe(0);
+    expect(result.derived.energyKj).toBe(0);
+  });
+
+  it("classifica il vento correttamente (onshore/cross-shore/offshore) per scegliere la banda", () => {
+    const offshore = computeSurfHour(
+      platamona,
+      {
+        windSpeedKt: 12, // rosso in banda offshore (>=10)
+        windDirectionDeg: 200, // opposto al bearing 20 → offshore
+        swellWaveHeightM: 1.0,
+        swellWaveDirectionDeg: 20,
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0.1,
+      },
+      thresholds,
+      weights,
+    );
+    // vento offshore rosso pesa 0.35*2=0.7, resto verde → punteggio 0.7 → arrotonda a 1 (giallo)
+    expect(offshore.risk.score).toBeCloseTo(0.7, 10);
+    expect(offshore.risk.color).toBe("giallo");
+  });
+});

@@ -1,0 +1,118 @@
+import { classifyWind } from "./wind";
+import { effectiveSwellHeight } from "./shielding";
+import { perceivedWaveHeight } from "./bottomMultiplier";
+import { waveEnergyKj } from "./energy";
+import { seaCondition } from "./seaCondition";
+import { windWaveToSwellRatio } from "./waveQuality";
+import { isWithinSwellWindow } from "./exposureWindow";
+import { evaluateThreshold } from "./thresholds";
+import { aggregateRisk } from "./score";
+import type { RiskAggregation, ThresholdBand, VariableColor, VariableWeight } from "@/types/engine";
+import type { SeaCondition } from "@/lib/supabase/enums";
+
+export type SurfSpotConfig = {
+  bearingDeg: number;
+  swellWindowMinDeg: number;
+  swellWindowMaxDeg: number;
+  swellWindowWraps: boolean;
+  bottomType: string;
+  hasAsinaraShielding: boolean;
+};
+
+export type SurfHourlyInput = {
+  windSpeedKt: number;
+  windDirectionDeg: number;
+  swellWaveHeightM: number;
+  swellWaveDirectionDeg: number;
+  swellWavePeriodS: number;
+  windWaveHeightM: number;
+};
+
+/** Bande soglia già filtrate per sport='surf' e il livello richiesto (onda) o senza livello (le altre). */
+export type SurfThresholdSet = {
+  ventoOnshore: ThresholdBand[];
+  ventoCrossshore: ThresholdBand[];
+  ventoOffshore: ThresholdBand[];
+  onda: ThresholdBand[];
+  qualitaOnda: ThresholdBand[];
+  periodo: ThresholdBand[];
+};
+
+export type SurfDerived = {
+  swellEffectiveHeightM: number;
+  energyKj: number;
+  seaCondition: SeaCondition;
+};
+
+export type SurfComputation = {
+  derived: SurfDerived;
+  risk: RiskAggregation;
+};
+
+const WIND_BANDS_BY_CLASSIFICATION = {
+  onshore: "ventoOnshore",
+  "cross-shore": "ventoCrossshore",
+  offshore: "ventoOffshore",
+} as const;
+
+/**
+ * Calcola rischio + derivati per uno spot surf in una singola ora.
+ *
+ * Note sulla pipeline (dove il brief lascia margine di interpretazione):
+ * - Se lo swell arriva da fuori la finestra di esposizione dello spot, "non
+ *   conta" (brief): trattato come altezza 0 prima di schermatura/energia, non
+ *   come se lo spot vedesse comunque quell'onda.
+ * - Rapporto qualità onda su swell EFFETTIVO (post-schermatura), per coerenza
+ *   con l'energia — entrambi guardano "quanto swell arriva davvero allo spot".
+ * - Se lo swell effettivo è 0 (rapporto indefinito) la qualità onda va a rosso:
+ *   non possiamo chiamare "pulita" un'onda che non esiste; caso limite a basso
+ *   impatto pratico, dato che in quello scenario "onda" è già rosso piatto.
+ */
+export function computeSurfHour(
+  config: SurfSpotConfig,
+  input: SurfHourlyInput,
+  thresholds: SurfThresholdSet,
+  weights: VariableWeight[],
+): SurfComputation {
+  const withinWindow = isWithinSwellWindow(
+    input.swellWaveDirectionDeg,
+    config.swellWindowMinDeg,
+    config.swellWindowMaxDeg,
+    config.swellWindowWraps,
+  );
+  const swellForSpot = withinWindow ? input.swellWaveHeightM : 0;
+
+  const swellEffectiveHeightM = effectiveSwellHeight(
+    swellForSpot,
+    input.swellWaveDirectionDeg,
+    config.hasAsinaraShielding,
+  );
+  const perceivedHeightM = perceivedWaveHeight(swellEffectiveHeightM, config.bottomType);
+  const energyKj = waveEnergyKj(swellEffectiveHeightM, input.swellWavePeriodS);
+  const sea = seaCondition(input.windSpeedKt, input.swellWavePeriodS);
+
+  const { classification } = classifyWind(input.windDirectionDeg, config.bearingDeg);
+  const windBands = thresholds[WIND_BANDS_BY_CLASSIFICATION[classification]];
+  const ventoEval = evaluateThreshold(input.windSpeedKt, windBands);
+  const ondaEval = evaluateThreshold(perceivedHeightM, thresholds.onda);
+
+  const ratio = windWaveToSwellRatio(input.windWaveHeightM, swellEffectiveHeightM);
+  const qualitaEval =
+    ratio === null
+      ? { color: "rosso" as const, isVeto: false }
+      : evaluateThreshold(ratio, thresholds.qualitaOnda);
+
+  const periodoEval = evaluateThreshold(input.swellWavePeriodS, thresholds.periodo);
+
+  const variableColors: VariableColor[] = [
+    { variableCode: "vento", color: ventoEval.color, isVeto: ventoEval.isVeto },
+    { variableCode: "onda", color: ondaEval.color, isVeto: ondaEval.isVeto },
+    { variableCode: "qualita_onda", color: qualitaEval.color, isVeto: qualitaEval.isVeto },
+    { variableCode: "periodo", color: periodoEval.color, isVeto: periodoEval.isVeto },
+  ];
+
+  return {
+    derived: { swellEffectiveHeightM, energyKj, seaCondition: sea },
+    risk: aggregateRisk(variableColors, weights),
+  };
+}
