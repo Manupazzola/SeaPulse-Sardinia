@@ -10,4 +10,6 @@ export const env = {
   supabaseUrl: () => requireEnv("NEXT_PUBLIC_SUPABASE_URL"),
   supabaseAnonKey: () => requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
   supabaseServiceRoleKey: () => requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
+  /** Verifica la richiesta cron in arrivo, non serve al cron per chiamare fuori. */
+  cronSecret: () => requireEnv("CRON_SECRET"),
 };
