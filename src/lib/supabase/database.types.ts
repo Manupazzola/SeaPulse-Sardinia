@@ -131,6 +131,7 @@ export type Database = {
           is_missing: boolean
           kayak_zone_id: number | null
           level_code: string
+          location_id: number | null
           score: number
           sport_id: string
           spot_id: number | null
@@ -145,6 +146,7 @@ export type Database = {
           is_missing?: boolean
           kayak_zone_id?: number | null
           level_code: string
+          location_id?: number | null
           score: number
           sport_id: string
           spot_id?: number | null
@@ -159,6 +161,7 @@ export type Database = {
           is_missing?: boolean
           kayak_zone_id?: number | null
           level_code?: string
+          location_id?: number | null
           score?: number
           sport_id?: string
           spot_id?: number | null
