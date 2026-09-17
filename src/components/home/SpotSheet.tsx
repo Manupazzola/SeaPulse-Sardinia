@@ -11,8 +11,9 @@ import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
 import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
+import { CompassArrow } from "./CompassArrow";
 
-type SheetView = "main" | "hourly" | "compass";
+type SheetView = "main" | "hourly" | "satellite";
 
 const SEMAFORO: Record<RiskColor, { bg: string; symbol: string; label: string }> = {
   verde: { bg: "#22c55e", symbol: "✓", label: "Verde" },
@@ -48,7 +49,9 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
-  const windNow = useWindNow(view === "compass" ? spotId : null);
+  // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
+  // bussola compatto sempre visibile nella scheda principale.
+  const windNow = useWindNow(spotId);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -62,7 +65,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
   if (view === "hourly") {
     return <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setView("main")} />;
   }
-  if (view === "compass") {
+  if (view === "satellite") {
     return <WindCompassView spotName={spotName} wind={windNow} onBack={() => setView("main")} />;
   }
 
@@ -107,21 +110,29 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
 
       {!loading && !error && data && !data.isMissing && (
         <div className="px-4 pb-5 flex flex-col gap-3">
-          {data.riskColor && (
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0"
-                style={{ backgroundColor: SEMAFORO[data.riskColor].bg }}
-              >
-                {SEMAFORO[data.riskColor].symbol}
-              </span>
-              <span className="text-sm font-medium">{SEMAFORO[data.riskColor].label}</span>
-              {data.vetoTriggered && (
-                <span className="text-xs text-red-600">— onda pericolosa</span>
-              )}
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-3">
+            {data.riskColor && (
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0"
+                  style={{ backgroundColor: SEMAFORO[data.riskColor].bg }}
+                >
+                  {SEMAFORO[data.riskColor].symbol}
+                </span>
+                <span className="text-sm font-medium">{SEMAFORO[data.riskColor].label}</span>
+                {data.vetoTriggered && (
+                  <span className="text-xs text-red-600">— onda pericolosa</span>
+                )}
+              </div>
+            )}
+
+            {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
+              <div className="shrink-0 w-14 h-14" title="Vento in tempo reale">
+                <CompassArrow directionDeg={windNow.data.windDirectionDeg} />
+              </div>
+            )}
+          </div>
 
           {data.summaryPhrase && <p className="text-sm text-neutral-700">{data.summaryPhrase}</p>}
 
@@ -180,10 +191,10 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
 
           <button
             type="button"
-            onClick={() => setView("compass")}
+            onClick={() => setView("satellite")}
             className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
           >
-            <span>Bussola vento in tempo reale</span>
+            <span>Vista satellitare</span>
             <span aria-hidden>→</span>
           </button>
 

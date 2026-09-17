@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { WindNowState } from "@/lib/home/useWindNow";
+import { CompassArrow } from "./CompassArrow";
 
 const SATELLITE_ZOOM = 16;
 const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
@@ -80,7 +81,9 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
                 container all'init, il che disattiva "inset" (vedi MapView.tsx). */}
             <div ref={containerRef} className="w-full h-full" />
             {wind.data.windDirectionDeg !== null && (
-              <CompassOverlay directionDeg={wind.data.windDirectionDeg} />
+              <div className="absolute inset-0 pointer-events-none">
+                <CompassArrow directionDeg={wind.data.windDirectionDeg} transparentBackground />
+              </div>
             )}
           </div>
           <p className="text-sm text-center text-neutral-600">
@@ -90,42 +93,5 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * Bussola 0-360° sovrapposta all'immagine satellitare. La freccia punta nella
- * direzione VERSO CUI soffia il vento (flusso), non da dove arriva — è la
- * convenzione delle app meteo più comuni (Windy, Windfinder): un vento "da
- * nord" (direction=0°) mostra una freccia che punta a sud.
- */
-function CompassOverlay({ directionDeg }: { directionDeg: number }) {
-  const arrowRotation = (directionDeg + 180) % 360;
-
-  return (
-    <svg
-      viewBox="0 0 200 200"
-      className="absolute inset-0 w-full h-full pointer-events-none"
-      aria-label={`Direzione vento: ${Math.round(directionDeg)}°`}
-    >
-      <circle cx="100" cy="100" r="94" fill="rgba(0,0,0,0.15)" stroke="white" strokeWidth="2" />
-      <text x="100" y="20" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">
-        N
-      </text>
-      <text x="180" y="105" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">
-        E
-      </text>
-      <text x="100" y="190" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">
-        S
-      </text>
-      <text x="20" y="105" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold">
-        O
-      </text>
-      <g transform={`rotate(${arrowRotation} 100 100)`}>
-        <line x1="100" y1="100" x2="100" y2="40" stroke="#ef4444" strokeWidth="4" strokeLinecap="round" />
-        <polygon points="100,28 90,50 110,50" fill="#ef4444" />
-      </g>
-      <circle cx="100" cy="100" r="5" fill="white" />
-    </svg>
   );
 }
