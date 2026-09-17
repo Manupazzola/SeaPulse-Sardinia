@@ -22,7 +22,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="it" className={`${geistSans.variable} h-full antialiased`}>
+    // suppressHydrationWarning: lo script no-flash in <head> scrive
+    // data-theme su questo nodo prima che React idrati, apposta — è un
+    // mismatch atteso (v. NO_FLASH_THEME_SCRIPT), non un bug da segnalare.
+    <html lang="it" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Applica un tema scelto esplicitamente prima del primo paint, così
             non si vede un lampo del tema di sistema mentre React idrata. */}

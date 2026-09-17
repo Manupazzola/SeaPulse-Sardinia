@@ -48,12 +48,21 @@ export default function Home() {
           <GeolocationBanner onAllow={geo.request} onDismiss={geo.dismiss} />
         )}
 
-        {error && (
-          <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
-            <span className="font-semibold text-risk-red">Dati non disponibili</span> — non riesco a
-            caricare il meteo-mare al momento: {error}
-          </div>
-        )}
+        {/* Pillola ora + eventuale toast d'errore: impilate dal basso verso
+            l'alto (flex-col-reverse) così non si sovrappongono mai, qualunque
+            combinazione sia presente. La pillola sparisce quando la scheda
+            spot è aperta (occuperebbe lo stesso spazio in basso); il toast
+            resta — se c'è un errore l'utente deve vederlo comunque. */}
+        <div className="absolute inset-x-3 bottom-3 z-10 flex flex-col-reverse items-center gap-2">
+          {!selectedSpot && <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />}
+
+          {error && (
+            <div className="w-full rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+              <span className="font-semibold text-risk-red">Dati non disponibili</span> — non
+              riesco a caricare il meteo-mare al momento: {error}
+            </div>
+          )}
+        </div>
 
         {selectedSpot && (
           <SpotSheet
@@ -68,7 +77,6 @@ export default function Home() {
       </div>
 
       <div className="shrink-0 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
-        <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
         <SportSelector value={sport} onChange={setSport} />
       </div>
     </div>
