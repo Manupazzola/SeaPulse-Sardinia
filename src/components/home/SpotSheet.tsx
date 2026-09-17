@@ -3,12 +3,16 @@
 import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
+import { useWindNow } from "@/lib/home/useWindNow";
 import type { SurfLevel } from "@/lib/home/surfLevel";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
 import { HourlyDetailView } from "./HourlyDetailView";
+import { WindCompassView } from "./WindCompassView";
+
+type SheetView = "main" | "hourly" | "compass";
 
 const SEMAFORO: Record<RiskColor, { bg: string; symbol: string; label: string }> = {
   verde: { bg: "#22c55e", symbol: "✓", label: "Verde" },
@@ -42,8 +46,9 @@ type Props = {
 
 export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onClose }: Props) {
   const [countdown, setCountdown] = useState("");
-  const [showHourly, setShowHourly] = useState(false);
-  const hourlyDetail = useHourlySpotDetail(showHourly ? spotId : null, level);
+  const [view, setView] = useState<SheetView>("main");
+  const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
+  const windNow = useWindNow(view === "compass" ? spotId : null);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -54,10 +59,11 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
 
   const { data, loading, error } = detail;
 
-  if (showHourly) {
-    return (
-      <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setShowHourly(false)} />
-    );
+  if (view === "hourly") {
+    return <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setView("main")} />;
+  }
+  if (view === "compass") {
+    return <WindCompassView spotName={spotName} wind={windNow} onBack={() => setView("main")} />;
   }
 
   return (
@@ -165,10 +171,19 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
 
           <button
             type="button"
-            onClick={() => setShowHourly(true)}
+            onClick={() => setView("hourly")}
             className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
           >
             <span>Dettaglio orario (ogni 3h)</span>
+            <span aria-hidden>→</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView("compass")}
+            className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
+          >
+            <span>Bussola vento in tempo reale</span>
             <span aria-hidden>→</span>
           </button>
 
