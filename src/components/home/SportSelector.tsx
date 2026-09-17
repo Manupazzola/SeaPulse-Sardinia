@@ -2,10 +2,10 @@
 
 import type { SportFilter } from "@/lib/home/sportFilter";
 
+// SUP rimosso: sulla mappa è identico a Kayak (stesse zone, stesse soglie).
 const OPTIONS: { value: SportFilter; label: string }[] = [
   { value: "surf", label: "Surf" },
   { value: "kayak", label: "Kayak" },
-  { value: "sup", label: "SUP" },
 ];
 
 type Props = {

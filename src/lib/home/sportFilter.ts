@@ -2,13 +2,16 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-export type SportFilter = "surf" | "kayak" | "sup";
+// SUP rimosso dalla UI (identico a kayak: stesse zone, stesse soglie): un
+// eventuale "sup" ancora in localStorage da prima di questa modifica ricade
+// sul default invece di rompere isSportFilter.
+export type SportFilter = "surf" | "kayak";
 
 const STORAGE_KEY = "seapulse:lastSport";
 const DEFAULT_SPORT: SportFilter = "surf";
 
 function isSportFilter(value: string | null): value is SportFilter {
-  return value === "surf" || value === "kayak" || value === "sup";
+  return value === "surf" || value === "kayak";
 }
 
 function readStoredSport(): SportFilter {

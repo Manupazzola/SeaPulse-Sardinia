@@ -72,12 +72,17 @@ export function MapView({ spots, zones, sport, userLocation, onSpotClick }: Prop
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone (cerchi colorati per intensità vento).
+  // Marker zone (cerchi colorati per intensità vento) — solo per kayak: su
+  // surf si vedono solo gli spot puntuali, mai sovrapposti alle zone.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     zoneMarkersRef.current.forEach((m) => m.remove());
+    zoneMarkersRef.current = [];
+
+    if (sport === "surf") return;
+
     zoneMarkersRef.current = zones.map((zone) => {
       const el = document.createElement("div");
       el.title = zone.name;
@@ -94,9 +99,9 @@ export function MapView({ spots, zones, sport, userLocation, onSpotClick }: Prop
         .setPopup(new Popup({ offset: 20 }).setText(zone.name))
         .addTo(map);
     });
-  }, [zones]);
+  }, [zones, sport]);
 
-  // Marker spot (solo per surf: kayak/SUP non hanno spot puntuali, solo zone).
+  // Marker spot (solo per surf: kayak non ha spot puntuali, solo zone).
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
