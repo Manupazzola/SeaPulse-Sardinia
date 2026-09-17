@@ -51,6 +51,7 @@ export default function Home() {
 
         {selectedSpot && (
           <SpotSheet
+            spotId={selectedSpot.id}
             spotName={selectedSpot.name}
             detail={spotDetail}
             level={level}

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
+import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import type { SurfLevel } from "@/lib/home/surfLevel";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
+import { HourlyDetailView } from "./HourlyDetailView";
 
 const SEMAFORO: Record<RiskColor, { bg: string; symbol: string; label: string }> = {
   verde: { bg: "#22c55e", symbol: "✓", label: "Verde" },
@@ -30,6 +32,7 @@ const RELIABILITY_LABEL: Record<ForecastReliability, string> = {
 };
 
 type Props = {
+  spotId: number;
   spotName: string;
   detail: SpotDetailState;
   level: SurfLevel;
@@ -37,8 +40,10 @@ type Props = {
   onClose: () => void;
 };
 
-export function SpotSheet({ spotName, detail, level, onLevelChange, onClose }: Props) {
+export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onClose }: Props) {
   const [countdown, setCountdown] = useState("");
+  const [showHourly, setShowHourly] = useState(false);
+  const hourlyDetail = useHourlySpotDetail(showHourly ? spotId : null, level);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -48,6 +53,12 @@ export function SpotSheet({ spotName, detail, level, onLevelChange, onClose }: P
   }, []);
 
   const { data, loading, error } = detail;
+
+  if (showHourly) {
+    return (
+      <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setShowHourly(false)} />
+    );
+  }
 
   return (
     <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.15)] max-h-[70vh] overflow-y-auto">
@@ -151,6 +162,15 @@ export function SpotSheet({ spotName, detail, level, onLevelChange, onClose }: P
               Muta consigliata: <span className="font-medium">{wetsuitLabel(data.wetsuit)}</span>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowHourly(true)}
+            className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
+          >
+            <span>Dettaglio orario (ogni 3h)</span>
+            <span aria-hidden>→</span>
+          </button>
 
           <div className="flex items-center justify-between text-xs text-neutral-500 pt-1 border-t border-neutral-100">
             <span aria-label={RELIABILITY_LABEL[data.reliability]}>
