@@ -1,20 +1,24 @@
 "use client";
 
-import type { HourlySpotDetailState, Trend } from "@/lib/home/useHourlySpotDetail";
-import { formatHourLabel } from "@/lib/home/hourOffset";
+import type { HourlyPoint, HourlySpotDetailState, Trend } from "@/lib/home/useHourlySpotDetail";
+import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
 import type { RiskColor } from "@/lib/supabase/enums";
+import { SheetShell, SheetHeader } from "./SheetUi";
 
-const SEMAFORO_BG: Record<RiskColor, string> = {
-  verde: "#22c55e",
-  giallo: "#eab308",
-  rosso: "#ef4444",
+const RISK_COLOR: Record<RiskColor, string> = {
+  verde: "var(--color-risk-green)",
+  giallo: "var(--color-risk-amber)",
+  rosso: "var(--color-risk-red)",
 };
 
-const TREND_ARROW: Record<NonNullable<Trend>, string> = {
-  crescita: "↑",
-  calo: "↓",
-  stabile: "→",
-};
+const RISK_SYMBOL: Record<RiskColor, string> = { verde: "✓", giallo: "!", rosso: "✕" };
+
+/**
+ * Riferimento minimo della scala barre. Scalare sul massimo della finestra
+ * renderebbe "piena" anche una giornata da 0,3m: con un fondo scala di 2m una
+ * mareggiata riempie la barra e una giornata piatta *sembra* piatta.
+ */
+const MIN_SCALE_M = 2;
 
 type Props = {
   spotName: string;
@@ -23,81 +27,137 @@ type Props = {
 };
 
 export function HourlyDetailView({ spotName, detail, onBack }: Props) {
-  return (
-    <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.15)] max-h-[70vh] flex flex-col">
-      <div className="flex items-center gap-2 px-4 pt-4 pb-2 shrink-0">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Torna alla scheda spot"
-          className="text-neutral-500 text-lg leading-none px-1"
-        >
-          ←
-        </button>
-        <h2 className="text-base font-semibold">{spotName} — dettaglio orario</h2>
-      </div>
+  const maxWave = Math.max(
+    MIN_SCALE_M,
+    ...detail.points.map((p) => p.waveHeightM ?? 0),
+  );
 
-      {detail.loading && <p className="px-4 pb-4 text-sm text-neutral-400">Carico i dati…</p>}
+  // Raggruppa per giornata: il giorno vive nell'intestazione, le righe tengono solo l'ora.
+  const days: { label: string; points: HourlyPoint[] }[] = [];
+  for (const point of detail.points) {
+    const label = formatDayLabel(point.hourOffset);
+    const last = days[days.length - 1];
+    if (last && last.label === label) last.points.push(point);
+    else days.push({ label, points: [point] });
+  }
+
+  return (
+    <SheetShell scroll={false}>
+      <SheetHeader title={spotName} subtitle="Dettaglio orario · ogni 3h" onBack={onBack} />
+
+      {detail.loading && <p className="px-4 pb-6 text-sm text-haze">Carico i dati…</p>}
       {detail.error && (
-        <p className="px-4 pb-4 text-sm text-red-600">Dati non disponibili: {detail.error}</p>
+        <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {detail.error}</p>
       )}
 
       {!detail.loading && !detail.error && (
-        <div className="overflow-y-auto px-2 pb-4">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-neutral-400 text-left">
-                <th className="font-normal px-2 py-1">Ora</th>
-                <th className="font-normal px-2 py-1"> </th>
-                <th className="font-normal px-2 py-1">Onda</th>
-                <th className="font-normal px-2 py-1">Periodo</th>
-                <th className="font-normal px-2 py-1">Vento</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.points.map((p) => (
-                <tr key={p.hourOffset} className="border-t border-neutral-100">
-                  <td className="px-2 py-2 whitespace-nowrap">{formatHourLabel(p.hourOffset)}</td>
-                  <td className="px-2 py-2">
-                    {p.color && (
-                      <span
-                        aria-hidden
-                        className="inline-block w-3 h-3 rounded-full"
-                        style={{ backgroundColor: SEMAFORO_BG[p.color] }}
-                      />
-                    )}
-                  </td>
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    {p.waveHeightM !== null ? (
-                      <>
-                        {p.waveHeightM.toFixed(1)}m{" "}
-                        {p.trend && p.trend !== "stabile" && (
-                          <span
-                            aria-label={p.trend === "crescita" ? "in crescita" : "in calo"}
-                            className={p.trend === "crescita" ? "text-emerald-600" : "text-red-500"}
-                          >
-                            {TREND_ARROW[p.trend]}
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    {p.periodS !== null ? `${p.periodS.toFixed(0)}s` : "—"}
-                  </td>
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    {p.windSpeedKt !== null
-                      ? `${Math.round(p.windSpeedKt)}kt ${p.windClassification ?? ""}`
-                      : "—"}
-                  </td>
-                </tr>
+        <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
+          <div className="grid grid-cols-[46px_14px_1fr_38px_62px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-haze">
+            <span>Ora</span>
+            <span />
+            <span>Onda</span>
+            <span className="text-right">Per.</span>
+            <span className="text-right">Vento</span>
+          </div>
+
+          {days.map((day) => (
+            <section key={day.label}>
+              <h3 className="sticky top-0 z-10 bg-ocean-900/95 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-300 backdrop-blur">
+                {day.label}
+              </h3>
+              {day.points.map((p) => (
+                <HourRow key={p.hourOffset} point={p} maxWave={maxWave} />
               ))}
-            </tbody>
-          </table>
+            </section>
+          ))}
         </div>
       )}
+    </SheetShell>
+  );
+}
+
+function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
+  const widthPct =
+    point.waveHeightM !== null ? Math.max(2, (point.waveHeightM / maxWave) * 100) : 0;
+
+  return (
+    <div className="grid grid-cols-[46px_14px_1fr_38px_62px] items-center gap-x-2 border-t border-ocean-800 px-4 py-2">
+      <span className="tabular text-[12px] text-mist">{formatTimeLabel(point.hourOffset)}</span>
+
+      <span className="flex justify-center">
+        {point.color && (
+          <span
+            className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-ocean-950"
+            style={{ backgroundColor: RISK_COLOR[point.color] }}
+            aria-label={point.color}
+          >
+            {RISK_SYMBOL[point.color]}
+          </span>
+        )}
+      </span>
+
+      {/* Barra: cresce da una baseline comune a sinistra, estremità arrotondata */}
+      <span className="flex items-center gap-2">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-ocean-800">
+          {point.waveHeightM !== null && (
+            <span
+              className="block h-full rounded-r-full bg-cyan-500"
+              style={{ width: `${widthPct}%` }}
+            />
+          )}
+        </span>
+        <span className="tabular w-11 shrink-0 text-right text-[12px] font-semibold text-foam">
+          {point.waveHeightM !== null ? `${point.waveHeightM.toFixed(1)}m` : "—"}
+        </span>
+        <TrendGlyph trend={point.trend} />
+      </span>
+
+      <span className="tabular text-right text-[12px] text-mist">
+        {point.periodS !== null ? `${point.periodS.toFixed(0)}s` : "—"}
+      </span>
+
+      <span className="flex items-center justify-end gap-1">
+        {point.windDirectionDeg !== null && <WindArrow directionDeg={point.windDirectionDeg} />}
+        <span className="tabular text-[12px] text-mist">
+          {point.windSpeedKt !== null ? `${Math.round(point.windSpeedKt)}kt` : "—"}
+        </span>
+      </span>
     </div>
+  );
+}
+
+function TrendGlyph({ trend }: { trend: Trend }) {
+  if (!trend || trend === "stabile") return <span className="w-2.5" />;
+  const rising = trend === "crescita";
+  return (
+    <span
+      className={`w-2.5 text-[11px] leading-none ${rising ? "text-cyan-300" : "text-haze"}`}
+      aria-label={rising ? "onda in crescita" : "onda in calo"}
+    >
+      {rising ? "↑" : "↓"}
+    </span>
+  );
+}
+
+/** Freccia nella direzione VERSO cui soffia il vento (stessa convenzione della bussola). */
+function WindArrow({ directionDeg }: { directionDeg: number }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      className="shrink-0 text-haze"
+      style={{ transform: `rotate(${(directionDeg + 180) % 360}deg)` }}
+      aria-hidden
+    >
+      <path
+        d="M6 1.5v9M6 1.5 3.5 4.5M6 1.5l2.5 3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </svg>
   );
 }

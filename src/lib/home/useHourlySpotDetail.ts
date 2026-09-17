@@ -21,6 +21,7 @@ export type HourlyPoint = {
   waveHeightM: number | null;
   periodS: number | null;
   windSpeedKt: number | null;
+  windDirectionDeg: number | null;
   windClassification: WindClassification | null;
   isMissing: boolean;
   trend: Trend;
@@ -142,6 +143,7 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
           waveHeightM: isMissing ? null : waveHeightM,
           periodS: isMissing ? null : (m?.swell_wave_period_s ?? null),
           windSpeedKt: isMissing ? null : (w?.wind_speed_10m_kt ?? null),
+          windDirectionDeg: isMissing ? null : windDirectionDeg,
           windClassification:
             !isMissing && windDirectionDeg !== null ? classifyWind(windDirectionDeg, bearingDeg).classification : null,
           isMissing,

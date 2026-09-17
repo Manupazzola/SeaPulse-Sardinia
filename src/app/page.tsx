@@ -44,8 +44,9 @@ export default function Home() {
         )}
 
         {error && (
-          <div className="absolute bottom-3 left-3 right-3 z-10 rounded-xl bg-red-50 text-red-700 text-sm px-4 py-3 shadow">
-            Non riesco a caricare i dati meteo-mare al momento: {error}
+          <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-ocean-900/95 px-4 py-3 text-sm text-mist shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+            <span className="font-semibold text-risk-red">Dati non disponibili</span> — non riesco a
+            caricare il meteo-mare al momento: {error}
           </div>
         )}
 
@@ -61,7 +62,7 @@ export default function Home() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-neutral-200 bg-white">
+      <div className="shrink-0 border-t border-ocean-700 bg-ocean-900 pb-[env(safe-area-inset-bottom)]">
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
         <SportSelector value={sport} onChange={setSport} />
       </div>

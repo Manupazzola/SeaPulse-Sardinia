@@ -27,6 +27,8 @@ type ZoneBase = {
 export type HomeZone = ZoneBase & {
   /** null finché non è ancora arrivato il dato vento per l'ora selezionata. */
   windColor: RiskColor | null;
+  /** Velocità grezza: il marker mostra il numero, così il colore non è l'unico canale. */
+  windSpeedKt: number | null;
 };
 
 export type HomeDataState = {
@@ -45,9 +47,9 @@ export type HomeDataState = {
 export function useHomeData(hourOffset: number): HomeDataState {
   const [spots, setSpots] = useState<HomeSpot[] | null>(null);
   const [zonesBase, setZonesBase] = useState<ZoneBase[] | null>(null);
-  const [windColorByZoneId, setWindColorByZoneId] = useState<Map<number, RiskColor | null>>(
-    new Map(),
-  );
+  const [windByZoneId, setWindByZoneId] = useState<
+    Map<number, { color: RiskColor | null; speedKt: number | null }>
+  >(new Map());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -126,12 +128,15 @@ export function useHomeData(hourOffset: number): HomeDataState {
       }
 
       const speedByCell = new Map(data.map((r) => [r.grid_cell_id, r.wind_speed_10m_kt]));
-      const next = new Map<number, RiskColor | null>();
+      const next = new Map<number, { color: RiskColor | null; speedKt: number | null }>();
       for (const zone of zonesBase) {
-        const speed = speedByCell.get(zone.gridCellId);
-        next.set(zone.id, speed !== undefined && speed !== null ? windIntensityColor(speed) : null);
+        const speed = speedByCell.get(zone.gridCellId) ?? null;
+        next.set(zone.id, {
+          color: speed !== null ? windIntensityColor(speed) : null,
+          speedKt: speed,
+        });
       }
-      setWindColorByZoneId(next);
+      setWindByZoneId(next);
     })();
 
     return () => {
@@ -139,7 +144,11 @@ export function useHomeData(hourOffset: number): HomeDataState {
     };
   }, [zonesBase, hourOffset]);
 
-  const zones = zonesBase?.map((z) => ({ ...z, windColor: windColorByZoneId.get(z.id) ?? null })) ?? null;
+  const zones =
+    zonesBase?.map((z) => {
+      const wind = windByZoneId.get(z.id);
+      return { ...z, windColor: wind?.color ?? null, windSpeedKt: wind?.speedKt ?? null };
+    }) ?? null;
 
   return { spots, zones, loading: spots === null || zones === null, error };
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { currentHourStart, hourOffsetToDate, hourOffsetToTimestamp, formatHourLabel } from "./hourOffset";
+import {
+  currentHourStart,
+  hourOffsetToDate,
+  hourOffsetToTimestamp,
+  formatHourLabel,
+  formatDayLabel,
+  formatTimeLabel,
+} from "./hourOffset";
 
 const NOW = new Date("2026-09-16T14:35:00Z");
 
@@ -39,6 +46,13 @@ describe("formatHourLabel", () => {
 
   it("usa il giorno della settimana quando cambia data", () => {
     expect(formatHourLabel(10, NOW)).not.toContain("Oggi");
+  });
+
+  it("giorno e orario separati per i separatori di giornata", () => {
+    expect(formatDayLabel(0, NOW)).toBe("Oggi");
+    expect(formatDayLabel(10, NOW)).toBe("gio 17");
+    expect(formatTimeLabel(0, NOW)).toBe("14:00");
+    expect(formatTimeLabel(10, NOW)).toBe("00:00");
   });
 
   it("calcola il giorno della settimana in UTC, non nel fuso locale della macchina", () => {

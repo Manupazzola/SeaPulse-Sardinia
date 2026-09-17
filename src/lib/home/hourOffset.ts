@@ -19,6 +19,23 @@ export function hourOffsetToTimestamp(offset: number, now: Date = new Date()): s
   return hourOffsetToDate(offset, now).toISOString();
 }
 
+/** Solo il giorno, es. "Oggi" / "ven 18" — per i separatori di giornata. */
+export function formatDayLabel(offset: number, now: Date = new Date()): string {
+  const date = hourOffsetToDate(offset, now);
+  if (date.getUTCDate() === currentHourStart(now).getUTCDate()) return "Oggi";
+  const weekday = date.toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" });
+  return `${weekday} ${date.getUTCDate()}`;
+}
+
+/** Solo l'orario, es. "14:00" — usato dove il giorno è già nell'intestazione. */
+export function formatTimeLabel(offset: number, now: Date = new Date()): string {
+  return hourOffsetToDate(offset, now).toLocaleTimeString("it-IT", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 /** Etichetta breve per lo slider, es. "Oggi 14:00" / "Dom 08:00". */
 export function formatHourLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);

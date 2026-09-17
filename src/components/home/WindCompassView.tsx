@@ -5,6 +5,7 @@ import { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { WindNowState } from "@/lib/home/useWindNow";
 import { CompassArrow } from "./CompassArrow";
+import { SheetShell, SheetHeader } from "./SheetUi";
 
 const SATELLITE_ZOOM = 16;
 const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
@@ -52,46 +53,52 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
   }, [wind.data]);
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.15)] max-h-[70vh] flex flex-col">
-      <div className="flex items-center gap-2 px-4 pt-4 pb-2 shrink-0">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Torna alla scheda spot"
-          className="text-neutral-500 text-lg leading-none px-1"
-        >
-          ←
-        </button>
-        <h2 className="text-base font-semibold">{spotName} — vento in tempo reale</h2>
-      </div>
+    <SheetShell scroll={false}>
+      <SheetHeader title={spotName} subtitle="Vento in tempo reale" onBack={onBack} />
 
-      {wind.loading && <p className="px-4 pb-4 text-sm text-neutral-400">Carico i dati…</p>}
-      {wind.error && <p className="px-4 pb-4 text-sm text-red-600">Dati non disponibili: {wind.error}</p>}
+      {wind.loading && <p className="px-4 pb-6 text-sm text-haze">Carico i dati…</p>}
+      {wind.error && <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {wind.error}</p>}
 
       {!wind.loading && !wind.error && wind.data?.isMissing && (
-        <p className="px-4 pb-4 text-sm text-amber-700 bg-amber-50 mx-4 rounded-lg py-2">
+        <p className="mx-4 mb-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-mist">
           Dato vento non disponibile al momento.
         </p>
       )}
 
       {!wind.loading && !wind.error && wind.data && !wind.data.isMissing && (
-        <div className="px-4 pb-5 flex flex-col gap-3">
-          <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-neutral-200">
+        <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-5">
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-ocean-700 bg-ocean-800">
             {/* w-full h-full, non absolute+inset-0: MapLibre forza position:relative sul
                 container all'init, il che disattiva "inset" (vedi MapView.tsx). */}
-            <div ref={containerRef} className="w-full h-full" />
+            <div ref={containerRef} className="h-full w-full" />
             {wind.data.windDirectionDeg !== null && (
-              <div className="absolute inset-0 pointer-events-none">
-                <CompassArrow directionDeg={wind.data.windDirectionDeg} transparentBackground />
+              <div className="pointer-events-none absolute inset-0 p-5">
+                <CompassArrow directionDeg={wind.data.windDirectionDeg} overPhoto />
               </div>
             )}
           </div>
-          <p className="text-sm text-center text-neutral-600">
-            Vento {wind.data.windSpeedKt !== null ? `${Math.round(wind.data.windSpeedKt)}kt` : "—"} da{" "}
-            {wind.data.windDirectionDeg !== null ? `${Math.round(wind.data.windDirectionDeg)}°` : "—"}
-          </p>
+
+          <div className="mt-3 flex items-end justify-between rounded-xl border border-ocean-700 bg-ocean-850 px-3 py-2.5">
+            <div>
+              <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-haze">
+                Vento adesso
+              </span>
+              <span className="mt-1.5 flex items-baseline gap-1">
+                <span className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-foam">
+                  {wind.data.windSpeedKt !== null ? Math.round(wind.data.windSpeedKt) : "—"}
+                </span>
+                <span className="text-[13px] leading-none text-mist">kt</span>
+              </span>
+            </div>
+            <span className="tabular text-[12px] text-haze">
+              da{" "}
+              {wind.data.windDirectionDeg !== null
+                ? `${Math.round(wind.data.windDirectionDeg)}°`
+                : "—"}
+            </span>
+          </div>
         </div>
       )}
-    </div>
+    </SheetShell>
   );
 }

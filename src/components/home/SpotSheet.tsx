@@ -14,28 +14,32 @@ import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
+import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 
 type SheetView = "main" | "hourly" | "satellite";
 
-const SEMAFORO: Record<RiskColor, { bg: string; symbol: string; label: string }> = {
-  verde: { bg: "#22c55e", symbol: "✓", label: "Verde" },
-  giallo: { bg: "#eab308", symbol: "!", label: "Giallo" },
-  rosso: { bg: "#ef4444", symbol: "✕", label: "Rosso" },
+/** Status palette: il colore non è mai solo — porta sempre simbolo + etichetta. */
+const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: string }> = {
+  verde: { color: "var(--color-risk-green)", symbol: "✓", label: "Verde" },
+  giallo: { color: "var(--color-risk-amber)", symbol: "!", label: "Giallo" },
+  rosso: { color: "var(--color-risk-red)", symbol: "✕", label: "Rosso" },
 };
 
 const SEA_CONDITION_LABEL: Record<SeaCondition, string> = {
   vetroso: "Vetroso",
   organizzato: "Organizzato",
-  parzialmente_organizzato: "Parzialmente organizzato",
+  parzialmente_organizzato: "Parz. organizzato",
   mosso: "Mosso",
   disordinato: "Disordinato",
 };
 
 const RELIABILITY_DOTS: Record<ForecastReliability, number> = { alta: 3, media: 2, bassa: 1 };
-const RELIABILITY_LABEL: Record<ForecastReliability, string> = {
-  alta: "Affidabilità alta",
-  media: "Affidabilità media",
-  bassa: "Affidabilità bassa",
+
+const WETSUIT_LABEL: Record<string, string> = {
+  lycra: "Lycra",
+  shorty_1_5mm: "Shorty 1,5mm",
+  wetsuit_3_2mm: "Muta 3/2mm",
+  wetsuit_4_3mm: "Muta 4/3mm",
 };
 
 type Props = {
@@ -73,28 +77,42 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
   }
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-20 rounded-t-2xl bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.15)] max-h-[70vh] overflow-y-auto">
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className="text-lg font-semibold">{spotName}</h2>
+    <SheetShell>
+      <header className="flex items-start justify-between gap-3 px-4 pt-4">
+        <div className="min-w-0">
+          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-foam">
+            {spotName}
+          </h2>
+          <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-haze">Spot surf</p>
+        </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Chiudi scheda spot"
-          className="text-neutral-400 text-xl leading-none px-2"
+          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-haze transition-colors hover:bg-ocean-800 hover:text-foam"
         >
-          ×
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+            <path
+              d="m4 4 8 8M12 4l-8 8"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+            />
+          </svg>
         </button>
-      </div>
+      </header>
 
-      <div className="flex gap-2 px-4 pb-3">
+      <div className="mt-3 flex gap-1 px-4">
         {(["principiante", "praticante"] as const).map((l) => (
           <button
             key={l}
             type="button"
             onClick={() => onLevelChange(l)}
             aria-pressed={level === l}
-            className={`text-xs px-3 py-1 rounded-full ${
-              level === l ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"
+            className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              level === l
+                ? "bg-ocean-700 text-foam"
+                : "text-haze hover:bg-ocean-800 hover:text-mist"
             }`}
           >
             {l === "principiante" ? "Principiante" : "Praticante"}
@@ -102,140 +120,122 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
         ))}
       </div>
 
-      {loading && <p className="px-4 pb-4 text-sm text-neutral-400">Carico i dati…</p>}
-      {error && <p className="px-4 pb-4 text-sm text-red-600">Dati non disponibili: {error}</p>}
+      {loading && <p className="px-4 py-6 text-sm text-haze">Carico i dati…</p>}
+      {error && <p className="px-4 py-6 text-sm text-risk-red">Dati non disponibili: {error}</p>}
 
-      {!loading && !error && data && data.isMissing && (
-        <p className="px-4 pb-4 text-sm text-amber-700 bg-amber-50 mx-4 rounded-lg py-2">
+      {!loading && !error && data?.isMissing && (
+        <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-mist">
           Dato non disponibile per quest&apos;ora.
         </p>
       )}
 
       {!loading && !error && data && !data.isMissing && (
-        <div className="px-4 pb-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            {data.riskColor && (
-              <div className="flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0"
-                  style={{ backgroundColor: SEMAFORO[data.riskColor].bg }}
-                >
-                  {SEMAFORO[data.riskColor].symbol}
-                </span>
-                <span className="text-sm font-medium">{SEMAFORO[data.riskColor].label}</span>
-                {data.vetoTriggered && (
-                  <span className="text-xs text-red-600">— onda pericolosa</span>
-                )}
-              </div>
-            )}
+        <div className="flex flex-col gap-3 px-4 pt-3.5 pb-4">
+          {/* Verdetto: semaforo + frase, con la bussola vento a fianco */}
+          <section className="flex items-start gap-3 rounded-xl border border-ocean-700 bg-ocean-800/70 p-2.5">
+            <div className="min-w-0 flex-1">
+              {data.riskColor && (
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-ocean-950"
+                    style={{ backgroundColor: SEMAFORO[data.riskColor].color }}
+                  >
+                    {SEMAFORO[data.riskColor].symbol}
+                  </span>
+                  <span className="text-[13px] font-semibold uppercase tracking-[0.1em] text-foam">
+                    {SEMAFORO[data.riskColor].label}
+                  </span>
+                  {data.vetoTriggered && (
+                    <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
+                      onda pericolosa
+                    </span>
+                  )}
+                </div>
+              )}
+              {data.summaryPhrase && (
+                <p className="mt-2 text-[13px] leading-snug text-mist">{data.summaryPhrase}</p>
+              )}
+            </div>
 
             {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
-              <div className="shrink-0 w-14 h-14" title="Vento in tempo reale">
-                <CompassArrow directionDeg={windNow.data.windDirectionDeg} />
+              <div className="h-14 w-14 shrink-0" title="Vento in tempo reale">
+                <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact />
               </div>
             )}
-          </div>
+          </section>
 
-          {data.summaryPhrase && <p className="text-sm text-neutral-700">{data.summaryPhrase}</p>}
-
-          <dl className="grid grid-cols-2 gap-3 text-sm">
+          {/* Dati principali: label → valore → unità → contesto */}
+          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-ocean-700 bg-ocean-700">
             <Metric
-              label="Vento"
-              value={
-                data.windSpeedKt !== null
-                  ? `${Math.round(data.windSpeedKt)}kt ${data.windClassification ?? ""}`
-                  : "—"
-              }
+              label="Onda"
+              value={data.waveHeightM !== null ? data.waveHeightM.toFixed(1) : "—"}
+              unit="m"
+              context={data.periodS !== null ? `periodo ${data.periodS.toFixed(0)}s` : undefined}
             />
             <Metric
-              label="Onda / Periodo"
-              value={
-                data.waveHeightM !== null
-                  ? `${data.waveHeightM.toFixed(1)}m / ${data.periodS !== null ? data.periodS.toFixed(0) : "—"}s`
-                  : "—"
-              }
+              label="Vento"
+              value={data.windSpeedKt !== null ? String(Math.round(data.windSpeedKt)) : "—"}
+              unit="kt"
+              context={data.windClassification ?? undefined}
             />
             <Metric
               label="Energia"
-              value={
-                data.energyKj !== null
-                  ? `${Math.round(data.energyKj)}kJ${isHeavyEnergy(data.energyKj) ? " ⚠️" : ""}`
-                  : "—"
+              value={data.energyKj !== null ? String(Math.round(data.energyKj)) : "—"}
+              unit="kJ"
+              context={
+                data.energyKj !== null && isHeavyEnergy(data.energyKj) ? "mare pesante" : undefined
               }
+              alert={data.energyKj !== null && isHeavyEnergy(data.energyKj)}
             />
             <Metric
-              label="Temperatura acqua"
-              value={data.waterTempC !== null ? `${data.waterTempC.toFixed(0)}°C` : "—"}
+              label="Acqua"
+              value={data.waterTempC !== null ? data.waterTempC.toFixed(0) : "—"}
+              unit="°C"
+              context={data.wetsuit ? (WETSUIT_LABEL[data.wetsuit] ?? data.wetsuit) : undefined}
             />
-          </dl>
+          </section>
 
           {data.seaCondition && (
-            <div className="rounded-lg bg-neutral-50 px-3 py-2 text-sm">
-              <span className="text-neutral-500">Condizione mare: </span>
-              <span className="font-medium">{SEA_CONDITION_LABEL[data.seaCondition]}</span>
-            </div>
-          )}
-
-          {data.wetsuit && (
-            <div className="text-sm text-neutral-600">
-              Muta consigliata: <span className="font-medium">{wetsuitLabel(data.wetsuit)}</span>
+            <div className="flex items-center justify-between rounded-xl border border-ocean-700 bg-ocean-800/70 px-3 py-2">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-haze">
+                Condizione mare
+              </span>
+              <span className="text-[13px] font-semibold text-foam">
+                {SEA_CONDITION_LABEL[data.seaCondition]}
+              </span>
             </div>
           )}
 
           <BestWindowCard state={bestWindow} />
 
-          <button
-            type="button"
-            onClick={() => setView("hourly")}
-            className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
-          >
-            <span>Dettaglio orario (ogni 3h)</span>
-            <span aria-hidden>→</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView("satellite")}
-            className="text-sm text-left text-neutral-700 bg-neutral-50 rounded-lg px-3 py-2 flex items-center justify-between"
-          >
-            <span>Vista satellitare</span>
-            <span aria-hidden>→</span>
-          </button>
-
-          <div className="flex items-center justify-between text-xs text-neutral-500 pt-1 border-t border-neutral-100">
-            <span aria-label={RELIABILITY_LABEL[data.reliability]}>
-              Affidabilità {"●".repeat(RELIABILITY_DOTS[data.reliability])}
-              {"○".repeat(3 - RELIABILITY_DOTS[data.reliability])}
-            </span>
-            <span>Prossimo aggiornamento tra {countdown}</span>
+          <div className="flex flex-col gap-2">
+            <SheetNavRow label="Dettaglio orario" hint="ogni 3h" onClick={() => setView("hourly")} />
+            <SheetNavRow
+              label="Vista satellitare"
+              hint="bussola sul punto"
+              onClick={() => setView("satellite")}
+            />
           </div>
+
+          <footer className="flex items-center justify-between border-t border-ocean-700 pt-3 text-[11px] text-haze">
+            <span className="flex items-center gap-1.5">
+              Affidabilità
+              <span className="flex gap-0.5" aria-label={`Affidabilità ${data.reliability}`}>
+                {[1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={`h-1 w-3.5 rounded-full ${
+                      i <= RELIABILITY_DOTS[data.reliability] ? "bg-cyan-400" : "bg-ocean-700"
+                    }`}
+                  />
+                ))}
+              </span>
+            </span>
+            <span className="tabular">Aggiornamento tra {countdown}</span>
+          </footer>
         </div>
       )}
-    </div>
+    </SheetShell>
   );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-neutral-400">{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </div>
-  );
-}
-
-function wetsuitLabel(w: string): string {
-  switch (w) {
-    case "lycra":
-      return "Lycra";
-    case "shorty_1_5mm":
-      return "Shorty 1,5mm";
-    case "wetsuit_3_2mm":
-      return "3/2mm";
-    case "wetsuit_4_3mm":
-      return "4/3mm";
-    default:
-      return w;
-  }
 }
