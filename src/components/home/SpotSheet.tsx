@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
+import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SurfLevel } from "@/lib/home/surfLevel";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
@@ -12,6 +13,7 @@ import type { ForecastReliability } from "@/lib/engine/reliability";
 import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
+import { BestWindowCard } from "./BestWindowCard";
 
 type SheetView = "main" | "hourly" | "satellite";
 
@@ -52,6 +54,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
   // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
   // bussola compatto sempre visibile nella scheda principale.
   const windNow = useWindNow(spotId);
+  const bestWindow = useBestWindow(spotId, level);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -179,6 +182,8 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
               Muta consigliata: <span className="font-medium">{wetsuitLabel(data.wetsuit)}</span>
             </div>
           )}
+
+          <BestWindowCard state={bestWindow} />
 
           <button
             type="button"

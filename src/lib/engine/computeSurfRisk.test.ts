@@ -129,4 +129,22 @@ describe("computeSurfHour", () => {
     expect(offshore.risk.score).toBeCloseTo(0.7, 10);
     expect(offshore.risk.color).toBe("giallo");
   });
+
+  it("toleranceFraction allarga le bande solo per la scansione finestra migliore", () => {
+    const input = {
+      windSpeedKt: 8, // vento verde
+      windDirectionDeg: 20,
+      swellWaveHeightM: 1.0933, // *0.75 (schermatura NE) *1.0 (sabbia) ≈ 0.82 percepiti
+      swellWaveDirectionDeg: 20,
+      swellWavePeriodS: 10, // periodo verde
+      windWaveHeightM: 0.2,
+    };
+
+    const strict = computeSurfHour(platamona, input, thresholds, weights);
+    expect(strict.risk.score).toBeGreaterThan(0); // onda in banda giallo (0.8-1.0)
+
+    const tolerant = computeSurfHour(platamona, input, thresholds, weights, 0.05);
+    expect(tolerant.risk.score).toBeLessThan(strict.risk.score); // 0.82 rientra nel verde allargato (0.4-0.84)
+    expect(tolerant.risk.color).toBe("verde");
+  });
 });

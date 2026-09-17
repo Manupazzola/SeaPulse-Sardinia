@@ -5,11 +5,14 @@ export function currentHourStart(now: Date = new Date()): Date {
   return d;
 }
 
-/** Ora corrispondente a `offset` ore da adesso (0-72, come lo slider della HOME). */
+/**
+ * Ora corrispondente a `offset` ore da adesso (0-72, come lo slider della HOME).
+ * Aritmetica in millisecondi, non `setUTCHours(h+offset)`: quel setter TRONCA
+ * la parte frazionaria (8.25 diventa 8), il che romperebbe silenziosamente gli
+ * offset frazionari usati da bestWindow.ts (buffer di 15min = 0,25h).
+ */
 export function hourOffsetToDate(offset: number, now: Date = new Date()): Date {
-  const d = currentHourStart(now);
-  d.setUTCHours(d.getUTCHours() + offset);
-  return d;
+  return new Date(currentHourStart(now).getTime() + offset * 3600_000);
 }
 
 export function hourOffsetToTimestamp(offset: number, now: Date = new Date()): string {
@@ -20,7 +23,11 @@ export function hourOffsetToTimestamp(offset: number, now: Date = new Date()): s
 export function formatHourLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
   const isToday = date.getUTCDate() === currentHourStart(now).getUTCDate();
-  const weekday = isToday ? "Oggi" : date.toLocaleDateString("it-IT", { weekday: "short" });
+  // timeZone: "UTC" anche qui, non solo sull'orario sotto: senza, il giorno
+  // della settimana viene calcolato nel fuso locale della macchina, che può
+  // discordare dalla data UTC mostrata (visto con finestre che attraversano
+  // la mezzanotte, es. "sab 22:15 – sab 10:45" invece di "sab 22:15 – dom 10:45").
+  const weekday = isToday ? "Oggi" : date.toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" });
   const time = date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   return `${weekday} ${time}`;
 }

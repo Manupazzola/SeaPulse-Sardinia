@@ -5,7 +5,7 @@ import { waveEnergyKj } from "./energy";
 import { seaCondition } from "./seaCondition";
 import { windWaveToSwellRatio } from "./waveQuality";
 import { isWithinSwellWindow } from "./exposureWindow";
-import { evaluateThreshold } from "./thresholds";
+import { evaluateThresholdWithTolerance } from "./thresholds";
 import { aggregateRisk } from "./score";
 import type { RiskAggregation, ThresholdBand, VariableColor, VariableWeight } from "@/types/engine";
 import type { SeaCondition } from "@/lib/supabase/enums";
@@ -67,12 +67,19 @@ const WIND_BANDS_BY_CLASSIFICATION = {
  * - Se lo swell effettivo è 0 (rapporto indefinito) la qualità onda va a rosso:
  *   non possiamo chiamare "pulita" un'onda che non esiste; caso limite a basso
  *   impatto pratico, dato che in quello scenario "onda" è già rosso piatto.
+ *
+ * `toleranceFraction` (default 0 = nessuna tolleranza, comportamento normale)
+ * allarga le bande soglia — usato SOLO dalla scansione "finestra migliore del
+ * giorno" (src/lib/engine/bestWindow.ts) per non far spezzare una finestra di
+ * bel tempo da un valore di poco oltre soglia. Mai per il colore mostrato
+ * all'utente per una singola ora.
  */
 export function computeSurfHour(
   config: SurfSpotConfig,
   input: SurfHourlyInput,
   thresholds: SurfThresholdSet,
   weights: VariableWeight[],
+  toleranceFraction = 0,
 ): SurfComputation {
   const withinWindow = isWithinSwellWindow(
     input.swellWaveDirectionDeg,
@@ -93,16 +100,16 @@ export function computeSurfHour(
 
   const { classification } = classifyWind(input.windDirectionDeg, config.bearingDeg);
   const windBands = thresholds[WIND_BANDS_BY_CLASSIFICATION[classification]];
-  const ventoEval = evaluateThreshold(input.windSpeedKt, windBands);
-  const ondaEval = evaluateThreshold(perceivedHeightM, thresholds.onda);
+  const ventoEval = evaluateThresholdWithTolerance(input.windSpeedKt, windBands, toleranceFraction);
+  const ondaEval = evaluateThresholdWithTolerance(perceivedHeightM, thresholds.onda, toleranceFraction);
 
   const ratio = windWaveToSwellRatio(input.windWaveHeightM, swellEffectiveHeightM);
   const qualitaEval =
     ratio === null
       ? { color: "rosso" as const, isVeto: false }
-      : evaluateThreshold(ratio, thresholds.qualitaOnda);
+      : evaluateThresholdWithTolerance(ratio, thresholds.qualitaOnda, toleranceFraction);
 
-  const periodoEval = evaluateThreshold(input.swellWavePeriodS, thresholds.periodo);
+  const periodoEval = evaluateThresholdWithTolerance(input.swellWavePeriodS, thresholds.periodo, toleranceFraction);
 
   const variableColors: VariableColor[] = [
     { variableCode: "vento", color: ventoEval.color, isVeto: ventoEval.isVeto },

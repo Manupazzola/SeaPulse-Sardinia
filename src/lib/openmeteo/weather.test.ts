@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWindForecast } from "./weather";
+import { fetchDailySunTimes, fetchWindForecast } from "./weather";
 
 function fakeResponse(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as unknown as Response;
@@ -60,6 +60,34 @@ describe("fetchWindForecast", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(fakeResponse({})));
     await expect(
       fetchWindForecast({ latitude: 0, longitude: 0, forecastDays: 1 }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("fetchDailySunTimes", () => {
+  const dailyFixture = {
+    daily: {
+      time: ["2026-09-17", "2026-09-18"],
+      sunrise: ["2026-09-17T05:08", "2026-09-18T05:09"],
+      sunset: ["2026-09-17T17:32", "2026-09-18T17:30"],
+    },
+  };
+
+  it("mappa la risposta daily in un array {date, sunrise, sunset}", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(fakeResponse(dailyFixture)));
+
+    const result = await fetchDailySunTimes({ latitude: 40.82, longitude: 8.46, forecastDays: 2 });
+
+    expect(result).toEqual([
+      { date: "2026-09-17", sunrise: "2026-09-17T05:08", sunset: "2026-09-17T17:32" },
+      { date: "2026-09-18", sunrise: "2026-09-18T05:09", sunset: "2026-09-18T17:30" },
+    ]);
+  });
+
+  it("lancia un errore se la risposta non ha daily", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(fakeResponse({})));
+    await expect(
+      fetchDailySunTimes({ latitude: 0, longitude: 0, forecastDays: 1 }),
     ).rejects.toThrow();
   });
 });

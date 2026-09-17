@@ -5,15 +5,14 @@ import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import type { SurfLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
+import { computeTrend, type Trend } from "./trend";
 import type { RiskColor } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
 
 const STEP_HOURS = 3;
 const WINDOW_HOURS = 72;
-/** Sotto questa differenza (m) il trend resta "stabile": evita frecce che sballottano per rumore. */
-const TREND_EPSILON_M = 0.03;
 
-export type Trend = "crescita" | "calo" | "stabile" | null;
+export type { Trend };
 
 export type HourlyPoint = {
   hourOffset: number;
@@ -133,11 +132,7 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
         const waveHeightM = d?.swell_effective_height_m ?? null;
         const windDirectionDeg = w?.wind_direction_10m_deg ?? null;
 
-        let trend: Trend = null;
-        if (!isMissing && waveHeightM !== null && previousHeight !== null) {
-          const diff = waveHeightM - previousHeight;
-          trend = Math.abs(diff) < TREND_EPSILON_M ? "stabile" : diff > 0 ? "crescita" : "calo";
-        }
+        const trend: Trend = isMissing ? null : computeTrend(previousHeight, waveHeightM);
         if (!isMissing && waveHeightM !== null) previousHeight = waveHeightM;
 
         return {

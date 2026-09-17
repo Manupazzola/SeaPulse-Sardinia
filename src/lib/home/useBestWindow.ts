@@ -1,0 +1,186 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { hourOffsetToTimestamp } from "./hourOffset";
+import { fetchDailySunTimes } from "@/lib/openmeteo/weather";
+import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
+import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
+import { findBestWindows, THRESHOLD_TOLERANCE, type HourlyColorSample } from "@/lib/engine/bestWindow";
+import { summarizeWindows, type BestWindowSummary } from "./bestWindowSummary";
+import type { SurfLevel } from "./surfLevel";
+import type { VariableWeight } from "@/types/engine";
+
+const WINDOW_HOURS = 72;
+/** Copre 0-72h anche a ridosso di mezzanotte, con un giorno di margine. */
+const SUN_FORECAST_DAYS = 4;
+
+export type BestWindowState = {
+  loading: boolean;
+  error: string | null;
+  windows: BestWindowSummary[];
+};
+
+/**
+ * "Finestra migliore del giorno" (brief): scansiona 0-72h con tolleranza sulle
+ * soglie (src/lib/engine/bestWindow.ts, THRESHOLD_TOLERANCE) per non far
+ * spezzare un blocco buono da un valore di poco oltre soglia, poi scarta le
+ * finestre completamente notturne e marca quelle parzialmente notturne.
+ *
+ * Le ore con dati mancanti sono escluse dai campioni invece di essere finte
+ * verdi/gialle: buco nei campioni = buco nella continuità, la scansione la
+ * tratta esattamente come farebbe con un rosso (spezza il blocco).
+ */
+export function useBestWindow(spotId: number | null, level: SurfLevel): BestWindowState {
+  const [state, setState] = useState<BestWindowState>({ loading: true, error: null, windows: [] });
+
+  useEffect(() => {
+    if (spotId === null) return;
+    let cancelled = false;
+    const supabase = createClient();
+
+    const offsets: number[] = [];
+    for (let h = 0; h <= WINDOW_HOURS; h++) offsets.push(h);
+    const times = offsets.map((h) => hourOffsetToTimestamp(h));
+    const startTime = times[0];
+    const endTime = times[times.length - 1];
+
+    (async () => {
+      setState({ loading: true, error: null, windows: [] });
+
+      const spotRes = await supabase
+        .from("spots")
+        .select(
+          "lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, grid_cell_id",
+        )
+        .eq("id", spotId)
+        .single();
+      if (cancelled) return;
+      if (spotRes.error || spotRes.data.grid_cell_id === null) {
+        setState({ loading: false, error: spotRes.error?.message ?? "Spot senza cella dati", windows: [] });
+        return;
+      }
+      const spot = spotRes.data;
+      const gridCellId = spot.grid_cell_id as number;
+
+      const [windRes, marineRes, thresholdsRes, weightsRes, sunTimesResult] = await Promise.all([
+        supabase
+          .from("forecast_cache_wind")
+          .select("forecast_time, wind_speed_10m_kt, wind_direction_10m_deg, is_missing")
+          .eq("grid_cell_id", gridCellId)
+          .gte("forecast_time", startTime)
+          .lte("forecast_time", endTime),
+        supabase
+          .from("forecast_cache_marine")
+          .select(
+            "forecast_time, swell_wave_height_m, swell_wave_direction_deg, swell_wave_period_s, wind_wave_height_m, is_missing",
+          )
+          .eq("grid_cell_id", gridCellId)
+          .gte("forecast_time", startTime)
+          .lte("forecast_time", endTime),
+        supabase
+          .from("thresholds")
+          .select(
+            "sport_id, level_code, variable_code, color, min_value, min_inclusive, max_value, max_inclusive, is_veto",
+          )
+          .eq("sport_id", "surf"),
+        supabase.from("risk_weights").select("variable_code, weight").eq("sport_id", "surf"),
+        fetchDailySunTimes({ latitude: spot.lat, longitude: spot.lng, forecastDays: SUN_FORECAST_DAYS }).then(
+          (data) => ({ data, error: null }),
+          (error: Error) => ({ data: null, error }),
+        ),
+      ]);
+      if (cancelled) return;
+
+      const firstError =
+        windRes.error?.message ??
+        marineRes.error?.message ??
+        thresholdsRes.error?.message ??
+        weightsRes.error?.message ??
+        sunTimesResult.error?.message ??
+        null;
+      if (firstError || !sunTimesResult.data) {
+        setState({ loading: false, error: firstError ?? "Alba/tramonto non disponibili", windows: [] });
+        return;
+      }
+
+      const config: SurfSpotConfig = {
+        bearingDeg: spot.bearing_deg,
+        swellWindowMinDeg: spot.swell_window_min_deg,
+        swellWindowMaxDeg: spot.swell_window_max_deg,
+        swellWindowWraps: spot.swell_window_wraps,
+        bottomType: spot.bottom_type,
+        hasAsinaraShielding: spot.has_asinara_shielding,
+      };
+      const thresholdRows: ThresholdRow[] = (thresholdsRes.data ?? []).map((r) => ({
+        sportId: r.sport_id,
+        levelCode: r.level_code,
+        variableCode: r.variable_code,
+        color: r.color,
+        minValue: r.min_value,
+        minInclusive: r.min_inclusive,
+        maxValue: r.max_value,
+        maxInclusive: r.max_inclusive,
+        isVeto: r.is_veto,
+      }));
+      const thresholds = buildSurfThresholdSet(thresholdRows, level);
+      const weights: VariableWeight[] = (weightsRes.data ?? []).map((w) => ({
+        variableCode: w.variable_code,
+        weight: w.weight,
+      }));
+
+      const keyOf = (iso: string) => new Date(iso).getTime();
+      const windByTime = new Map((windRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
+      const marineByTime = new Map((marineRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
+
+      const samples: HourlyColorSample[] = [];
+      const waveHeightByHourOffset = new Map<number, number | null>();
+
+      for (let i = 0; i < offsets.length; i++) {
+        const hourOffset = offsets[i];
+        const key = keyOf(times[i]);
+        const w = windByTime.get(key);
+        const m = marineByTime.get(key);
+
+        const hasAllInputs =
+          w &&
+          m &&
+          !w.is_missing &&
+          !m.is_missing &&
+          w.wind_speed_10m_kt !== null &&
+          w.wind_direction_10m_deg !== null &&
+          m.swell_wave_height_m !== null &&
+          m.swell_wave_direction_deg !== null &&
+          m.swell_wave_period_s !== null &&
+          m.wind_wave_height_m !== null;
+
+        if (!hasAllInputs) continue; // buco = interrompe la continuità, non un colore finto
+
+        const input: SurfHourlyInput = {
+          windSpeedKt: w.wind_speed_10m_kt as number,
+          windDirectionDeg: w.wind_direction_10m_deg as number,
+          swellWaveHeightM: m.swell_wave_height_m as number,
+          swellWaveDirectionDeg: m.swell_wave_direction_deg as number,
+          swellWavePeriodS: m.swell_wave_period_s as number,
+          windWaveHeightM: m.wind_wave_height_m as number,
+        };
+
+        const result = computeSurfHour(config, input, thresholds, weights, THRESHOLD_TOLERANCE);
+        samples.push({ hourOffset, color: result.risk.color });
+        waveHeightByHourOffset.set(hourOffset, result.derived.swellEffectiveHeightM);
+      }
+
+      const rawWindows = findBestWindows(samples);
+      const summarized = summarizeWindows(rawWindows, sunTimesResult.data, waveHeightByHourOffset);
+      const windows = summarized.filter((w) => w.daylight !== "none");
+
+      setState({ loading: false, error: null, windows });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [spotId, level]);
+
+  return spotId === null ? { loading: false, error: null, windows: [] } : state;
+}
