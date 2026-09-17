@@ -17,14 +17,14 @@ export function HourSlider({ hourOffset, onChange }: Props) {
   return (
     <div className="px-4 pt-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-haze">
+        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
           Previsione
         </span>
         <span className="flex items-baseline gap-2">
-          <span className="tabular text-[15px] font-semibold leading-none text-foam">
+          <span className="tabular text-[15px] font-semibold leading-none text-ink">
             {formatHourLabel(hourOffset)}
           </span>
-          <span className="tabular text-[11px] leading-none text-cyan-300">
+          <span className="tabular text-[11px] leading-none text-accent-soft">
             {hourOffset === 0 ? "adesso" : `+${hourOffset}h`}
           </span>
         </span>
@@ -72,7 +72,7 @@ function StepButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-mist transition-colors hover:bg-ocean-800 hover:text-foam disabled:opacity-25 disabled:hover:bg-transparent"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-card-2 hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent"
     >
       {children}
     </button>

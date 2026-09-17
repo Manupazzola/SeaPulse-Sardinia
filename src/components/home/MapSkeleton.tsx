@@ -1,7 +1,7 @@
 /** Placeholder mostrato mentre la mappa/i dati caricano — mai uno schermo vuoto (brief HOME). */
 export function MapSkeleton() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-ocean-950">
+    <div className="absolute inset-0 flex items-center justify-center bg-surface">
       {/* Isobate stilizzate: riempiono il vuoto senza fingere dati */}
       <svg
         className="absolute inset-0 h-full w-full opacity-[0.16]"
@@ -19,8 +19,8 @@ export function MapSkeleton() {
           />
         ))}
       </svg>
-      <span className="relative flex items-center gap-2 text-sm text-mist">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
+      <span className="relative flex items-center gap-2 text-sm text-ink-2">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" />
         Carico la mappa…
       </span>
     </div>

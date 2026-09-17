@@ -56,18 +56,18 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
     <SheetShell scroll={false}>
       <SheetHeader title={spotName} subtitle="Vento in tempo reale" onBack={onBack} />
 
-      {wind.loading && <p className="px-4 pb-6 text-sm text-haze">Carico i dati…</p>}
+      {wind.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
       {wind.error && <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {wind.error}</p>}
 
       {!wind.loading && !wind.error && wind.data?.isMissing && (
-        <p className="mx-4 mb-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-mist">
+        <p className="mx-4 mb-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-ink-2">
           Dato vento non disponibile al momento.
         </p>
       )}
 
       {!wind.loading && !wind.error && wind.data && !wind.data.isMissing && (
         <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-5">
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-ocean-700 bg-ocean-800">
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-card-2">
             {/* w-full h-full, non absolute+inset-0: MapLibre forza position:relative sul
                 container all'init, il che disattiva "inset" (vedi MapView.tsx). */}
             <div ref={containerRef} className="h-full w-full" />
@@ -78,19 +78,19 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
             )}
           </div>
 
-          <div className="mt-3 flex items-end justify-between rounded-xl border border-ocean-700 bg-ocean-850 px-3 py-2.5">
+          <div className="mt-3 flex items-end justify-between rounded-xl border border-line bg-card px-3 py-2.5">
             <div>
-              <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-haze">
+              <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
                 Vento adesso
               </span>
               <span className="mt-1.5 flex items-baseline gap-1">
-                <span className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-foam">
+                <span className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">
                   {wind.data.windSpeedKt !== null ? Math.round(wind.data.windSpeedKt) : "—"}
                 </span>
-                <span className="text-[13px] leading-none text-mist">kt</span>
+                <span className="text-[13px] leading-none text-ink-2">kt</span>
               </span>
             </div>
-            <span className="tabular text-[12px] text-haze">
+            <span className="tabular text-[12px] text-ink-3">
               da{" "}
               {wind.data.windDirectionDeg !== null
                 ? `${Math.round(wind.data.windDirectionDeg)}°`

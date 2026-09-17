@@ -80,16 +80,16 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
     <SheetShell>
       <header className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-foam">
+          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
             {spotName}
           </h2>
-          <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-haze">Spot surf</p>
+          <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-ink-3">Spot surf</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Chiudi scheda spot"
-          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-haze transition-colors hover:bg-ocean-800 hover:text-foam"
+          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path
@@ -111,8 +111,8 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
             aria-pressed={level === l}
             className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
               level === l
-                ? "bg-ocean-700 text-foam"
-                : "text-haze hover:bg-ocean-800 hover:text-mist"
+                ? "bg-line text-ink"
+                : "text-ink-3 hover:bg-card-2 hover:text-ink-2"
             }`}
           >
             {l === "principiante" ? "Principiante" : "Praticante"}
@@ -120,11 +120,11 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
         ))}
       </div>
 
-      {loading && <p className="px-4 py-6 text-sm text-haze">Carico i dati…</p>}
+      {loading && <p className="px-4 py-6 text-sm text-ink-3">Carico i dati…</p>}
       {error && <p className="px-4 py-6 text-sm text-risk-red">Dati non disponibili: {error}</p>}
 
       {!loading && !error && data?.isMissing && (
-        <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-mist">
+        <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-ink-2">
           Dato non disponibile per quest&apos;ora.
         </p>
       )}
@@ -132,18 +132,18 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
       {!loading && !error && data && !data.isMissing && (
         <div className="flex flex-col gap-3 px-4 pt-3.5 pb-4">
           {/* Verdetto: semaforo + frase, con la bussola vento a fianco */}
-          <section className="flex items-start gap-3 rounded-xl border border-ocean-700 bg-ocean-800/70 p-2.5">
+          <section className="flex items-start gap-3 rounded-xl border border-line bg-card/70 p-2.5">
             <div className="min-w-0 flex-1">
               {data.riskColor && (
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-ocean-950"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-on-accent"
                     style={{ backgroundColor: SEMAFORO[data.riskColor].color }}
                   >
                     {SEMAFORO[data.riskColor].symbol}
                   </span>
-                  <span className="text-[13px] font-semibold uppercase tracking-[0.1em] text-foam">
+                  <span className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink">
                     {SEMAFORO[data.riskColor].label}
                   </span>
                   {data.vetoTriggered && (
@@ -154,7 +154,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
                 </div>
               )}
               {data.summaryPhrase && (
-                <p className="mt-2 text-[13px] leading-snug text-mist">{data.summaryPhrase}</p>
+                <p className="mt-2 text-[13px] leading-snug text-ink-2">{data.summaryPhrase}</p>
               )}
             </div>
 
@@ -166,7 +166,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
           </section>
 
           {/* Dati principali: label → valore → unità → contesto */}
-          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-ocean-700 bg-ocean-700">
+          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
             <Metric
               label="Onda"
               value={data.waveHeightM !== null ? data.waveHeightM.toFixed(1) : "—"}
@@ -197,11 +197,11 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
           </section>
 
           {data.seaCondition && (
-            <div className="flex items-center justify-between rounded-xl border border-ocean-700 bg-ocean-800/70 px-3 py-2">
-              <span className="text-[11px] uppercase tracking-[0.14em] text-haze">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-ink-3">
                 Condizione mare
               </span>
-              <span className="text-[13px] font-semibold text-foam">
+              <span className="text-[13px] font-semibold text-ink">
                 {SEA_CONDITION_LABEL[data.seaCondition]}
               </span>
             </div>
@@ -218,7 +218,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
             />
           </div>
 
-          <footer className="flex items-center justify-between border-t border-ocean-700 pt-3 text-[11px] text-haze">
+          <footer className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-3">
             <span className="flex items-center gap-1.5">
               Affidabilità
               <span className="flex gap-0.5" aria-label={`Affidabilità ${data.reliability}`}>
@@ -226,7 +226,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
                   <span
                     key={i}
                     className={`h-1 w-3.5 rounded-full ${
-                      i <= RELIABILITY_DOTS[data.reliability] ? "bg-cyan-400" : "bg-ocean-700"
+                      i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
                     }`}
                   />
                 ))}

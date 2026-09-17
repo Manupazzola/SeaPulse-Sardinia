@@ -29,6 +29,8 @@ export type HomeZone = ZoneBase & {
   windColor: RiskColor | null;
   /** Velocità grezza: il marker mostra il numero, così il colore non è l'unico canale. */
   windSpeedKt: number | null;
+  /** Direzione meteo (da dove arriva il vento), gradi 0-360: disegna la freccia sul marker. */
+  windDirectionDeg: number | null;
 };
 
 export type HomeDataState = {
@@ -48,7 +50,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const [spots, setSpots] = useState<HomeSpot[] | null>(null);
   const [zonesBase, setZonesBase] = useState<ZoneBase[] | null>(null);
   const [windByZoneId, setWindByZoneId] = useState<
-    Map<number, { color: RiskColor | null; speedKt: number | null }>
+    Map<number, { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }>
   >(new Map());
   const [error, setError] = useState<string | null>(null);
 
@@ -117,7 +119,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
     (async () => {
       const { data, error: fetchError } = await supabase
         .from("forecast_cache_wind")
-        .select("grid_cell_id, wind_speed_10m_kt")
+        .select("grid_cell_id, wind_speed_10m_kt, wind_direction_10m_deg")
         .in("grid_cell_id", gridCellIds)
         .eq("forecast_time", forecastTime);
       if (cancelled) return;
@@ -127,13 +129,18 @@ export function useHomeData(hourOffset: number): HomeDataState {
         return;
       }
 
-      const speedByCell = new Map(data.map((r) => [r.grid_cell_id, r.wind_speed_10m_kt]));
-      const next = new Map<number, { color: RiskColor | null; speedKt: number | null }>();
+      const rowByCell = new Map(data.map((r) => [r.grid_cell_id, r]));
+      const next = new Map<
+        number,
+        { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }
+      >();
       for (const zone of zonesBase) {
-        const speed = speedByCell.get(zone.gridCellId) ?? null;
+        const row = rowByCell.get(zone.gridCellId);
+        const speed = row?.wind_speed_10m_kt ?? null;
         next.set(zone.id, {
           color: speed !== null ? windIntensityColor(speed) : null,
           speedKt: speed,
+          directionDeg: row?.wind_direction_10m_deg ?? null,
         });
       }
       setWindByZoneId(next);
@@ -147,7 +154,12 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const zones =
     zonesBase?.map((z) => {
       const wind = windByZoneId.get(z.id);
-      return { ...z, windColor: wind?.color ?? null, windSpeedKt: wind?.speedKt ?? null };
+      return {
+        ...z,
+        windColor: wind?.color ?? null,
+        windSpeedKt: wind?.speedKt ?? null,
+        windDirectionDeg: wind?.directionDeg ?? null,
+      };
     }) ?? null;
 
   return { spots, zones, loading: spots === null || zones === null, error };

@@ -7,6 +7,7 @@ import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
 import { SportSelector } from "@/components/home/SportSelector";
 import { SpotSheet } from "@/components/home/SpotSheet";
+import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
 import { useUserLocation } from "@/lib/home/useUserLocation";
 import { useLastSport } from "@/lib/home/sportFilter";
@@ -39,12 +40,16 @@ export default function Home() {
           />
         )}
 
+        <div className="absolute left-3 top-3 z-10">
+          <ThemeToggle />
+        </div>
+
         {geo.status === "idle" && (
           <GeolocationBanner onAllow={geo.request} onDismiss={geo.dismiss} />
         )}
 
         {error && (
-          <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-ocean-900/95 px-4 py-3 text-sm text-mist shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+          <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
             <span className="font-semibold text-risk-red">Dati non disponibili</span> — non riesco a
             caricare il meteo-mare al momento: {error}
           </div>
@@ -62,7 +67,7 @@ export default function Home() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-ocean-700 bg-ocean-900 pb-[env(safe-area-inset-bottom)]">
+      <div className="shrink-0 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
         <SportSelector value={sport} onChange={setSport} />
       </div>

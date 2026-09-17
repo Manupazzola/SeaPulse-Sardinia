@@ -23,11 +23,11 @@ const TICKS = [0, 45, 90, 135, 180, 225, 270, 315];
 export function CompassArrow({ directionDeg, overPhoto = false, compact = false }: Props) {
   const arrowRotation = (directionDeg + 180) % 360;
 
-  const ring = overPhoto ? "rgba(255,255,255,0.55)" : "var(--color-ocean-700)";
-  const face = overPhoto ? "rgba(5,18,28,0.35)" : "var(--color-ocean-950)";
-  const tick = overPhoto ? "rgba(255,255,255,0.75)" : "var(--color-ocean-600)";
-  const label = overPhoto ? "#ffffff" : "var(--color-haze)";
-  const needle = overPhoto ? "#7de4f5" : "var(--color-cyan-400)";
+  const ring = overPhoto ? "rgba(255,255,255,0.55)" : "var(--color-line)";
+  const face = overPhoto ? "rgba(5,18,28,0.35)" : "var(--color-surface)";
+  const tick = overPhoto ? "rgba(255,255,255,0.75)" : "var(--color-line-strong)";
+  const label = overPhoto ? "#ffffff" : "var(--color-ink-3)";
+  const needle = overPhoto ? "#7de4f5" : "var(--color-accent-soft)";
 
   return (
     <svg
@@ -62,7 +62,7 @@ export function CompassArrow({ directionDeg, overPhoto = false, compact = false 
         <path d="M50 20 45 31h10z" fill={needle} />
       </g>
 
-      <circle cx="50" cy="50" r="2.5" fill={overPhoto ? "#ffffff" : "var(--color-foam)"} />
+      <circle cx="50" cy="50" r="2.5" fill={overPhoto ? "#ffffff" : "var(--color-ink)"} />
     </svg>
   );
 }

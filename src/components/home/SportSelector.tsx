@@ -18,7 +18,7 @@ export function SportSelector({ value, onChange }: Props) {
     <div
       role="tablist"
       aria-label="Sport"
-      className="mx-4 mt-3 mb-3 flex gap-1 rounded-xl border border-ocean-700 bg-ocean-950/60 p-1"
+      className="mx-4 mt-3 mb-3 flex gap-1 rounded-xl border border-line bg-surface/60 p-1"
     >
       {OPTIONS.map((opt) => {
         const selected = opt.value === value;
@@ -31,8 +31,8 @@ export function SportSelector({ value, onChange }: Props) {
             onClick={() => onChange(opt.value)}
             className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
               selected
-                ? "bg-cyan-500 text-ocean-950"
-                : "text-mist hover:bg-ocean-800 hover:text-foam"
+                ? "bg-data text-on-accent"
+                : "text-ink-2 hover:bg-card-2 hover:text-ink"
             }`}
           >
             {opt.label}

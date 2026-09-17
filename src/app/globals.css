@@ -1,52 +1,140 @@
 @import "tailwindcss";
 
 /*
- * Design system SeaPulse — "deep ocean instrument panel".
- * Palette validata con lo script dataviz (scripts/validate_palette.js):
- * - cyan-500 (#1795B3) è il colore-dato: passa banda di luminosità scura,
- *   chroma, contrasto ≥3:1 sulla superficie card.
- * - Il trio semaforo è una STATUS palette (esente dalla banda categorica):
- *   contrasto ≥3:1 verificato, e verde↔giallo resta nella banda CVD 6-8,
- *   legale solo con codifica secondaria — che c'è già (simboli ✓ ! ✕ +
- *   etichetta testuale, richiesti anche dal brief per i daltonici).
- * - Testi: foam 12.9-17.5:1, mist 7.4-10:1, haze 5.2-6.3:1 → tutti AA.
+ * Design system SeaPulse — "instrument panel" marino, in chiaro e in scuro.
+ *
+ * I token sono SEMANTICI (surface/panel/card/ink/accent…) e cambiano valore
+ * col tema: i componenti scrivono `bg-panel`, non `bg-ocean-900`, così il tema
+ * si ribalta in un posto solo.
+ *
+ * Palette calcolata con lo script dataviz (scripts/validate_palette.js), non a
+ * occhio. Lo scuro NON è un ribaltamento automatico del chiaro: sono due set
+ * scelti e verificati ciascuno contro la propria superficie.
+ *  - data #1795B3: mark ≥3:1 su entrambe le superfici (3.2 chiaro, 4.0 scuro).
+ *  - Testi: chiaro 4.7-15.7:1, scuro 5.2-17.5:1 → tutti AA.
+ *  - Semaforo: status palette FISSA (stessi hex nei due temi, come da
+ *    riferimento). Su fondo chiaro verde e giallo restano sotto 3:1 by design:
+ *    la mitigazione prevista è simbolo + etichetta, che ci sono già (✓ ! ✕ +
+ *    "Verde/Giallo/Rosso", richiesti dal brief per i daltonici). Verde↔giallo
+ *    resta nella banda CVD 6-8, legale solo con quella codifica secondaria.
  */
-@theme {
-  /* Superfici: dal fondale più profondo alla card in rilievo */
-  --color-ocean-950: #05121c;
-  --color-ocean-900: #0a1e2e;
-  --color-ocean-850: #0e2536;
-  --color-ocean-800: #122e44;
-  --color-ocean-700: #1a3d57;
-  --color-ocean-600: #24536f;
 
-  /* Inchiostri */
-  --color-foam: #f1f7fa;
-  --color-mist: #a8c0d0;
-  --color-haze: #83a2b8;
+/* --- Tema chiaro (default) ------------------------------------------------ */
+:root {
+  --sp-surface: #f2f7fa;
+  --sp-panel: #ffffff;
+  --sp-card: #eef4f8;
+  --sp-card-2: #e7eff5;
+  --sp-line: #d6e3ec;
+  --sp-line-strong: #bcd0de;
 
-  /* Cyan: un'unica tinta in step — accento UI e colore-dato */
-  --color-cyan-300: #7de4f5;
-  --color-cyan-400: #2fbedc;
-  --color-cyan-500: #1795b3;
-  --color-cyan-600: #14788f;
+  --sp-ink: #07253a;
+  --sp-ink-2: #3d5d74;
+  --sp-ink-3: #51708a;
 
-  /* Semaforo (status, mai da solo: sempre con simbolo + etichetta) */
+  --sp-accent: #0c7189;
+  --sp-accent-soft: #128aa6;
+  --sp-data: #1795b3;
+  --sp-data-track: #d8e6ee;
+
+  --sp-shadow: 0 -12px 40px rgb(7 37 58 / 0.14);
+  --sp-shadow-float: 0 4px 16px rgb(7 37 58 / 0.14);
+}
+
+/* --- Tema scuro: stesse tinte, step scelti per la superficie scura --------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sp-surface: #05121c;
+    --sp-panel: #0a1e2e;
+    --sp-card: #0e2536;
+    --sp-card-2: #122e44;
+    --sp-line: #1a3d57;
+    --sp-line-strong: #24536f;
+
+    --sp-ink: #f1f7fa;
+    --sp-ink-2: #a8c0d0;
+    --sp-ink-3: #83a2b8;
+
+    --sp-accent: #2fbedc;
+    --sp-accent-soft: #7de4f5;
+    --sp-data: #1795b3;
+    --sp-data-track: #14314a;
+
+    --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
+    --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
+  }
+}
+
+:root[data-theme="dark"] {
+  --sp-surface: #05121c;
+  --sp-panel: #0a1e2e;
+  --sp-card: #0e2536;
+  --sp-card-2: #122e44;
+  --sp-line: #1a3d57;
+  --sp-line-strong: #24536f;
+
+  --sp-ink: #f1f7fa;
+  --sp-ink-2: #a8c0d0;
+  --sp-ink-3: #83a2b8;
+
+  --sp-accent: #2fbedc;
+  --sp-accent-soft: #7de4f5;
+  --sp-data: #1795b3;
+  --sp-data-track: #14314a;
+
+  --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
+  --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
+}
+
+@theme inline {
+  --color-surface: var(--sp-surface);
+  --color-panel: var(--sp-panel);
+  --color-card: var(--sp-card);
+  --color-card-2: var(--sp-card-2);
+  --color-line: var(--sp-line);
+  --color-line-strong: var(--sp-line-strong);
+
+  --color-ink: var(--sp-ink);
+  --color-ink-2: var(--sp-ink-2);
+  --color-ink-3: var(--sp-ink-3);
+
+  --color-accent: var(--sp-accent);
+  --color-accent-soft: var(--sp-accent-soft);
+  --color-data: var(--sp-data);
+  --color-data-track: var(--sp-data-track);
+
+  /* Semaforo: fisso, mai tematizzato */
   --color-risk-green: #22c55e;
   --color-risk-amber: #fbbf24;
   --color-risk-red: #f4586a;
+
+  /* Inchiostro scuro fisso per testo sopra accent/data/semaforo: quei fondi
+     sono saturi e identici nei due temi, quindi il testo sopra resta fisso
+     anche lui invece di ribaltarsi col tema (diventerebbe illeggibile). */
+  --color-on-accent: #05121c;
 
   --font-sans: var(--font-geist-sans);
 }
 
 html {
-  background: var(--color-ocean-950);
+  background: var(--sp-surface);
+}
+
+:root {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
   color-scheme: dark;
 }
 
 body {
-  background: var(--color-ocean-950);
-  color: var(--color-foam);
+  background: var(--sp-surface);
+  color: var(--sp-ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -59,33 +147,46 @@ body {
 
 /* --- Controlli MapLibre rivestiti col linguaggio SeaPulse ------------------ */
 .maplibregl-ctrl-group {
-  background: color-mix(in srgb, var(--color-ocean-900) 88%, transparent) !important;
-  border: 1px solid var(--color-ocean-700) !important;
+  background: color-mix(in srgb, var(--sp-panel) 90%, transparent) !important;
+  border: 1px solid var(--sp-line) !important;
   border-radius: 10px !important;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35) !important;
+  box-shadow: var(--sp-shadow-float) !important;
   overflow: hidden;
   backdrop-filter: blur(8px);
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid var(--color-ocean-700) !important;
+  border-top: 1px solid var(--sp-line) !important;
 }
 
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+.maplibregl-ctrl-group button:hover {
+  background: var(--sp-card) !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
+:root:not([data-theme="light"]) .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+    filter: invert(1) brightness(1.6);
+    opacity: 0.75;
+  }
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1) brightness(1.6);
   opacity: 0.75;
 }
 
-.maplibregl-ctrl-group button:hover {
-  background: var(--color-ocean-800) !important;
-}
-
 /* Attribuzione: obbligatoria, quindi sempre leggibile — ma non deve competere
-   con i dati, quindi minuta e desaturata. */
+   con i dati, quindi minuta e desaturata. Sta sopra al satellite, perciò tiene
+   un fondo scuro fisso in entrambi i temi. */
 .maplibregl-ctrl-attrib {
-  background: color-mix(in srgb, var(--color-ocean-950) 70%, transparent) !important;
+  background: rgb(5 18 28 / 0.62) !important;
   border-radius: 8px 0 0 0 !important;
-  color: color-mix(in srgb, var(--color-haze) 80%, transparent) !important;
+  color: rgb(255 255 255 / 0.72) !important;
   font-size: 9px !important;
   line-height: 1.3 !important;
   /* spazio a destra per il bottone "i", altrimenti gli ultimi caratteri
@@ -94,7 +195,7 @@ body {
 }
 
 .maplibregl-ctrl-attrib a {
-  color: color-mix(in srgb, var(--color-mist) 85%, transparent) !important;
+  color: rgb(255 255 255 / 0.85) !important;
 }
 
 .maplibregl-ctrl-attrib-button {
@@ -103,19 +204,19 @@ body {
 }
 
 .maplibregl-popup-content {
-  background: var(--color-ocean-800) !important;
-  color: var(--color-foam) !important;
-  border: 1px solid var(--color-ocean-700);
+  background: var(--sp-panel) !important;
+  color: var(--sp-ink) !important;
+  border: 1px solid var(--sp-line);
   border-radius: 10px !important;
   padding: 6px 12px !important;
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5) !important;
+  box-shadow: var(--sp-shadow-float) !important;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: var(--color-ocean-800) !important;
-  border-bottom-color: var(--color-ocean-800) !important;
+  border-top-color: var(--sp-panel) !important;
+  border-bottom-color: var(--sp-panel) !important;
 }
 
 /* --- Slider orario: traccia sottile, thumb da strumento -------------------- */
@@ -131,23 +232,23 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-cyan-500) 0%,
-    var(--color-cyan-500) var(--sp-progress, 0%),
-    var(--color-ocean-700) var(--sp-progress, 0%),
-    var(--color-ocean-700) 100%
+    var(--sp-data) 0%,
+    var(--sp-data) var(--sp-progress, 0%),
+    var(--sp-data-track) var(--sp-progress, 0%),
+    var(--sp-data-track) 100%
   );
 }
 
 .sp-range::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: var(--color-ocean-700);
+  background: var(--sp-data-track);
 }
 
 .sp-range::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: var(--color-cyan-500);
+  background: var(--sp-data);
 }
 
 .sp-range::-webkit-slider-thumb {
@@ -156,9 +257,9 @@ body {
   height: 18px;
   margin-top: -7px;
   border-radius: 999px;
-  background: var(--color-foam);
-  border: 3px solid var(--color-cyan-400);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  background: var(--sp-panel);
+  border: 3px solid var(--sp-accent);
+  box-shadow: var(--sp-shadow-float);
   cursor: pointer;
 }
 
@@ -166,21 +267,45 @@ body {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--color-foam);
-  border: 3px solid var(--color-cyan-400);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  background: var(--sp-panel);
+  border: 3px solid var(--sp-accent);
+  box-shadow: var(--sp-shadow-float);
   cursor: pointer;
 }
 
 .sp-range:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--color-cyan-300);
+  outline: 2px solid var(--sp-accent-soft);
   outline-offset: 2px;
+}
+
+/* --- Toggle tema: mostra l'icona coerente col tema risolto, senza stato JS - */
+.theme-toggle .icon-sun {
+  display: none;
+}
+.theme-toggle .icon-moon {
+  display: block;
+}
+/* Scuro per preferenza di sistema (nessuna scelta esplicita) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .icon-sun {
+    display: block;
+  }
+  :root:not([data-theme="light"]) .theme-toggle .icon-moon {
+    display: none;
+  }
+}
+/* Scuro scelto esplicitamente */
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
+}
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
 }
 
 /* --- Scrollbar dei pannelli ---------------------------------------------- */
 .sp-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ocean-600) transparent;
+  scrollbar-color: var(--sp-line-strong) transparent;
 }
 
 .sp-scroll::-webkit-scrollbar {
@@ -188,6 +313,6 @@ body {
 }
 
 .sp-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-ocean-600);
+  background: var(--sp-line-strong);
   border-radius: 999px;
 }

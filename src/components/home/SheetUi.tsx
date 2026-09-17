@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  */
 export function SheetShell({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   return (
-    <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[78dvh] flex-col rounded-t-2xl border-t border-ocean-700 bg-ocean-900 shadow-[0_-12px_40px_rgb(0_0_0/0.55)]">
+    <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[78dvh] flex-col rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]">
       {scroll ? <div className="sp-scroll min-h-0 overflow-y-auto">{children}</div> : children}
     </div>
   );
@@ -31,7 +31,7 @@ export function SheetHeader({
         type="button"
         onClick={onBack}
         aria-label="Torna alla scheda spot"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-haze transition-colors hover:bg-ocean-800 hover:text-foam"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
           <path
@@ -44,8 +44,8 @@ export function SheetHeader({
         </svg>
       </button>
       <div className="min-w-0">
-        <h2 className="truncate text-[16px] font-semibold leading-tight text-foam">{title}</h2>
-        <p className="text-[11px] uppercase tracking-[0.14em] text-haze">{subtitle}</p>
+        <h2 className="truncate text-[16px] font-semibold leading-tight text-ink">{title}</h2>
+        <p className="text-[11px] uppercase tracking-[0.14em] text-ink-3">{subtitle}</p>
       </div>
     </header>
   );
@@ -70,19 +70,19 @@ export function Metric({
   alert?: boolean;
 }) {
   return (
-    <div className="bg-ocean-850 px-3 py-2">
-      <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-haze">
+    <div className="bg-card px-3 py-2">
+      <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
         {label}
       </span>
       <span className="mt-1 flex items-baseline gap-1">
-        <span className="text-[24px] font-semibold leading-none tracking-[-0.02em] text-foam">
+        <span className="text-[24px] font-semibold leading-none tracking-[-0.02em] text-ink">
           {value}
         </span>
-        <span className="text-[13px] leading-none text-mist">{unit}</span>
+        <span className="text-[13px] leading-none text-ink-2">{unit}</span>
       </span>
       {context && (
         <span
-          className={`mt-1 block truncate text-[11px] ${alert ? "text-risk-amber" : "text-haze"}`}
+          className={`mt-1 block truncate text-[11px] ${alert ? "text-risk-amber" : "text-ink-3"}`}
         >
           {alert ? `⚠ ${context}` : context}
         </span>
@@ -105,12 +105,12 @@ export function SheetNavRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center justify-between rounded-xl border border-ocean-700 bg-ocean-800/70 px-3 py-2.5 text-left transition-colors hover:border-ocean-600 hover:bg-ocean-800"
+      className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-card-2"
     >
-      <span className="text-[13px] font-medium text-foam">{label}</span>
+      <span className="text-[13px] font-medium text-ink">{label}</span>
       <span className="flex items-center gap-2">
-        {hint && <span className="text-[11px] text-haze">{hint}</span>}
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden className="text-haze">
+        {hint && <span className="text-[11px] text-ink-3">{hint}</span>}
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden className="text-ink-3">
           <path
             d="M6 3.5 10.5 8 6 12.5"
             stroke="currentColor"

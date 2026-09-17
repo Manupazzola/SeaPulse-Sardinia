@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { NO_FLASH_THEME_SCRIPT } from "@/lib/home/themePreference";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,13 +14,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#05121c",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f7fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#05121c" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="it" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-ocean-950 text-foam">{children}</body>
+      <head>
+        {/* Applica un tema scelto esplicitamente prima del primo paint, così
+            non si vede un lampo del tema di sistema mentre React idrata. */}
+        <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-surface text-ink">{children}</body>
     </html>
   );
 }

@@ -12,6 +12,8 @@ const SARDEGNA_ZOOM = 6.6;
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
 const SECRET_SPOT_MIN_ZOOM = 11;
 
+const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
+
 /** Semaforo intensità vento — allineato ai token in globals.css. */
 const RISK_COLOR: Record<RiskColor, string> = {
   verde: "#22c55e",
@@ -21,10 +23,6 @@ const RISK_COLOR: Record<RiskColor, string> = {
 
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
-
-/** Il mare deve leggersi come mare: lo stile scuro di base rende acqua e terra quasi identiche. */
-const SEA = "#0d2c44";
-const LAND = "#081119";
 
 export function MapView({
   spots,
@@ -54,30 +52,42 @@ export function MapView({
 
     const map = new MapLibreMap({
       container: containerRef.current,
-      style: "https://tiles.openfreemap.org/styles/dark",
+      // Immagini satellitari (stile "Google Maps satellite") invece di uno
+      // stile vettoriale: per un'app marina il tratto di costa reale, gli
+      // scogli e i bagnasciuga dicono più cose utili di una mappa stradale.
+      // L'overlay di etichette sopra ci mette i toponimi che la sola foto
+      // non ha.
+      style: {
+        version: 8,
+        sources: {
+          satellite: {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: SATELLITE_ATTRIBUTION,
+          },
+          labels: {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            maxzoom: 19,
+          },
+        },
+        layers: [
+          { id: "satellite", type: "raster", source: "satellite" },
+          { id: "labels", type: "raster", source: "labels" },
+        ],
+      },
       center: SARDEGNA_CENTER,
       zoom: SARDEGNA_ZOOM,
       attributionControl: { compact: true },
     });
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-
-    // Ridipinge acqua e terra nei toni SeaPulse: lo stile "dark" di base le
-    // rende quasi indistinguibili, e per un'app marina la costa è l'elemento
-    // che deve leggersi per primo.
-    const paintCoastline = () => {
-      for (const layer of map.getStyle().layers ?? []) {
-        const sourceLayer = "source-layer" in layer ? layer["source-layer"] : undefined;
-        if (layer.type === "background") {
-          map.setPaintProperty(layer.id, "background-color", LAND);
-        } else if (sourceLayer === "water" && layer.type === "fill") {
-          map.setPaintProperty(layer.id, "fill-color", SEA);
-        } else if (sourceLayer === "boundary" && layer.type === "line") {
-          // I confini marittimi disegnano un anello intorno all'isola che non
-          // dice nulla a chi cerca onde: spento, non è informazione utile qui.
-          map.setPaintProperty(layer.id, "line-opacity", 0);
-        }
-      }
-    };
 
     const applySecretSpotVisibility = () => {
       const zoom = map.getZoom();
@@ -88,10 +98,7 @@ export function MapView({
       }
     };
     map.on("zoom", applySecretSpotVisibility);
-    map.on("load", () => {
-      paintCoastline();
-      applySecretSpotVisibility();
-    });
+    map.on("load", applySecretSpotVisibility);
 
     mapRef.current = map;
     return () => {
@@ -123,14 +130,31 @@ export function MapView({
       const el = document.createElement("div");
       el.title = zone.name;
       el.style.cssText = `
-        width: 48px; height: 48px; border-radius: 999px;
+        width: 52px; height: 52px; border-radius: 999px;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 1px; cursor: pointer;
+        gap: 0px; cursor: pointer; position: relative;
         background: color-mix(in srgb, ${SURFACE} 90%, transparent);
         border: 2px solid ${color};
         box-shadow: 0 2px 12px rgb(0 0 0 / 0.45), 0 0 0 4px color-mix(in srgb, ${color} 9%, transparent);
         backdrop-filter: blur(6px);
       `;
+
+      // Freccia direzione vento: un ticchettio che gira sul bordo del cerchio,
+      // così non copre mai il numero al centro. Punta VERSO dove soffia il
+      // vento (stessa convenzione della bussola CompassArrow); il colore del
+      // bordo del marker porta già l'intensità, la freccia aggiunge solo la
+      // direzione.
+      if (zone.windDirectionDeg !== null) {
+        const arrowRotation = (zone.windDirectionDeg + 180) % 360;
+        const arrow = document.createElement("div");
+        arrow.style.cssText = `
+          position: absolute; inset: 0; pointer-events: none;
+          transform: rotate(${arrowRotation}deg);
+        `;
+        arrow.innerHTML =
+          '<svg width="52" height="52" viewBox="0 0 52 52"><path d="M26 5 21.5 14h9z" fill="#f1f7fa"/></svg>';
+        el.append(arrow);
+      }
 
       const value = document.createElement("span");
       value.textContent = zone.windSpeedKt !== null ? String(Math.round(zone.windSpeedKt)) : "–";
@@ -145,7 +169,7 @@ export function MapView({
 
       return new Marker({ element: el })
         .setLngLat([zone.centerLng, zone.centerLat])
-        .setPopup(new Popup({ offset: 26, closeButton: false }).setText(zone.name))
+        .setPopup(new Popup({ offset: 28, closeButton: false }).setText(zone.name))
         .addTo(map);
     });
   }, [zones, sport]);

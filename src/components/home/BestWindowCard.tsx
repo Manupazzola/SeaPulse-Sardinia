@@ -13,7 +13,7 @@ function formatDuration(minutes: number): string {
 export function BestWindowCard({ state }: { state: BestWindowState }) {
   if (state.loading) {
     return (
-      <div className="rounded-xl border border-ocean-700 bg-ocean-800/70 px-3 py-2.5 text-[12px] text-haze">
+      <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
         Cerco la finestra migliore…
       </div>
     );
@@ -23,15 +23,15 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   }
   if (state.windows.length === 0) {
     return (
-      <div className="rounded-xl border border-ocean-700 bg-ocean-800/70 px-3 py-2.5 text-[12px] text-haze">
+      <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
         Nessuna finestra ideale nelle prossime 72h.
       </div>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-cyan-600/50 bg-cyan-500/[0.07]">
-      <h3 className="flex items-center gap-1.5 px-3 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-300">
+    <section className="overflow-hidden rounded-xl border border-accent/50 bg-accent/[0.07]">
+      <h3 className="flex items-center gap-1.5 px-3 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent-soft">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
           <circle cx="6" cy="6" r="4.75" stroke="currentColor" strokeWidth="1.3" />
           <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
@@ -39,23 +39,23 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
         Finestre migliori
       </h3>
 
-      <ul className="mt-1.5 divide-y divide-cyan-600/20">
+      <ul className="mt-1.5 divide-y divide-accent/20">
         {state.windows.map((w) => (
           <li key={w.startHourOffset} className="flex items-baseline gap-2 px-3 py-1.5">
-            <span className="tabular flex-1 text-[13px] font-semibold text-foam">
+            <span className="tabular flex-1 text-[13px] font-semibold text-ink">
               {formatHourLabel(w.startHourOffset)}
-              <span className="px-1 text-haze">→</span>
+              <span className="px-1 text-ink-3">→</span>
               {formatHourLabel(w.endHourOffset)}
             </span>
-            <span className="tabular text-[11px] text-mist">{formatDuration(w.durationMinutes)}</span>
+            <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
             {w.daylight === "partial" && (
-              <span className="text-[11px] text-haze" title="In parte fuori dalle ore di luce">
+              <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
                 ☾
               </span>
             )}
             {w.trend && w.trend !== "stabile" && (
               <span
-                className={`text-[11px] ${w.trend === "crescita" ? "text-cyan-300" : "text-haze"}`}
+                className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
                 aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
               >
                 {w.trend === "crescita" ? "↑" : "↓"}
