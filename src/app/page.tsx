@@ -48,21 +48,12 @@ export default function Home() {
           <GeolocationBanner onAllow={geo.request} onDismiss={geo.dismiss} />
         )}
 
-        {/* Pillola ora + eventuale toast d'errore: impilate dal basso verso
-            l'alto (flex-col-reverse) così non si sovrappongono mai, qualunque
-            combinazione sia presente. La pillola sparisce quando la scheda
-            spot è aperta (occuperebbe lo stesso spazio in basso); il toast
-            resta — se c'è un errore l'utente deve vederlo comunque. */}
-        <div className="absolute inset-x-3 bottom-3 z-10 flex flex-col-reverse items-center gap-2">
-          {!selectedSpot && <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />}
-
-          {error && (
-            <div className="w-full rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
-              <span className="font-semibold text-risk-red">Dati non disponibili</span> — non
-              riesco a caricare il meteo-mare al momento: {error}
-            </div>
-          )}
-        </div>
+        {error && (
+          <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+            <span className="font-semibold text-risk-red">Dati non disponibili</span> — non riesco a
+            caricare il meteo-mare al momento: {error}
+          </div>
+        )}
 
         {selectedSpot && (
           <SpotSheet
@@ -76,7 +67,15 @@ export default function Home() {
         )}
       </div>
 
+      {/* Fuori dal contenitore mappa apposta: la scheda spot copre solo
+          quell'area (absolute, bottom:0 al suo interno), quindi qui la
+          pillola ora resta sempre raggiungibile anche a scheda aperta —
+          si può scorrere le fasce orarie mentre si guardano i dati di uno
+          spot, come prima del redesign a "isola". */}
       <div className="shrink-0 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
+        <div className="flex justify-center pt-2.5">
+          <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
+        </div>
         <SportSelector value={sport} onChange={setSport} />
       </div>
     </div>
