@@ -22,13 +22,18 @@ type Props = {
   zones: HomeZone[];
   sport: SportFilter;
   userLocation: { lat: number; lng: number } | null;
+  onSpotClick: (spot: HomeSpot) => void;
 };
 
-export function MapView({ spots, zones, sport, userLocation }: Props) {
+export function MapView({ spots, zones, sport, userLocation, onSpotClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const zoneMarkersRef = useRef<Marker[]>([]);
   const spotMarkersRef = useRef<{ marker: Marker; visibility: HomeSpot["visibility"] }[]>([]);
+  const onSpotClickRef = useRef(onSpotClick);
+  useEffect(() => {
+    onSpotClickRef.current = onSpotClick;
+  }, [onSpotClick]);
 
   // Init mappa una sola volta.
   useEffect(() => {
@@ -110,12 +115,14 @@ export function MapView({ spots, zones, sport, userLocation }: Props) {
       el.style.border = "2px solid white";
       el.style.boxShadow = "0 1px 3px rgba(0,0,0,0.4)";
       el.style.backgroundColor = "#0f172a";
+      el.style.cursor = "pointer";
       el.style.display = spot.visibility === "nascosto" ? "none" : "";
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onSpotClickRef.current(spot);
+      });
 
-      const marker = new Marker({ element: el })
-        .setLngLat([spot.lng, spot.lat])
-        .setPopup(new Popup({ offset: 12 }).setText(spot.name))
-        .addTo(map);
+      const marker = new Marker({ element: el }).setLngLat([spot.lng, spot.lat]).addTo(map);
 
       return { marker, visibility: spot.visibility };
     });

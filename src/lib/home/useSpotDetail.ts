@@ -1,0 +1,222 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { hourOffsetToTimestamp } from "./hourOffset";
+import type { SurfLevel } from "./surfLevel";
+import { classifyWind } from "@/lib/engine/wind";
+import { forecastReliability, type ForecastReliability } from "@/lib/engine/reliability";
+import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
+import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
+import { evaluateThreshold } from "@/lib/engine/thresholds";
+import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
+import type { WindClassification } from "@/types/engine";
+
+export type SpotDetailData = {
+  windSpeedKt: number | null;
+  windDirectionDeg: number | null;
+  windClassification: WindClassification | null;
+  waveHeightM: number | null;
+  periodS: number | null;
+  energyKj: number | null;
+  seaCondition: SeaCondition | null;
+  waterTempC: number | null;
+  reliability: ForecastReliability;
+  wetsuit: WetsuitRecommendation | null;
+  riskColor: RiskColor | null;
+  vetoTriggered: boolean;
+  isMissing: boolean;
+  summaryPhrase: string | null;
+};
+
+export type SpotDetailState = {
+  loading: boolean;
+  error: string | null;
+  data: SpotDetailData | null;
+};
+
+/**
+ * Tutto quello che serve alla scheda spot per un'ora + livello specifici.
+ * `spotId` null disattiva il fetch (sheet chiuso) — evita query inutili.
+ */
+export function useSpotDetail(
+  spotId: number | null,
+  hourOffset: number,
+  level: SurfLevel,
+): SpotDetailState {
+  const [state, setState] = useState<SpotDetailState>({ loading: true, error: null, data: null });
+
+  useEffect(() => {
+    // spotId null (sheet chiusa): niente da fare, il valore restituito sotto
+    // è derivato dalla prop, non serve un setState per "resettare" lo stato.
+    if (spotId === null) return;
+
+    let cancelled = false;
+    const supabase = createClient();
+    const forecastTime = hourOffsetToTimestamp(hourOffset);
+
+    (async () => {
+      setState({ loading: true, error: null, data: null });
+      const spotRes = await supabase
+        .from("spots")
+        .select("bearing_deg, grid_cell_id")
+        .eq("id", spotId)
+        .single();
+      if (cancelled) return;
+      if (spotRes.error || spotRes.data.grid_cell_id === null) {
+        setState({ loading: false, error: spotRes.error?.message ?? "Spot senza cella dati", data: null });
+        return;
+      }
+      const { bearing_deg: bearingDeg, grid_cell_id: gridCellId } = spotRes.data;
+
+      const [windRes, marineRes, derivedRes, riskRes, thresholdsRes] = await Promise.all([
+        supabase
+          .from("forecast_cache_wind")
+          .select("wind_speed_10m_kt, wind_direction_10m_deg, is_missing")
+          .eq("grid_cell_id", gridCellId)
+          .eq("forecast_time", forecastTime)
+          .maybeSingle(),
+        supabase
+          .from("forecast_cache_marine")
+          .select("sea_water_temperature_c, swell_wave_period_s, is_missing")
+          .eq("grid_cell_id", gridCellId)
+          .eq("forecast_time", forecastTime)
+          .maybeSingle(),
+        supabase
+          .from("spot_forecast_derived")
+          .select("swell_effective_height_m, energy_kj, sea_condition, is_missing")
+          .eq("spot_id", spotId)
+          .eq("forecast_time", forecastTime)
+          .maybeSingle(),
+        supabase
+          .from("forecast_risk")
+          .select("color, veto_triggered, is_missing")
+          .eq("spot_id", spotId)
+          .eq("sport_id", "surf")
+          .eq("level_code", level)
+          .eq("forecast_time", forecastTime)
+          .maybeSingle(),
+        supabase
+          .from("thresholds")
+          .select("sport_id, level_code, variable_code, color, min_value, min_inclusive, max_value, max_inclusive, is_veto")
+          .eq("sport_id", "surf")
+          .is("level_code", null)
+          .in("variable_code", ["vento_onshore", "vento_crossshore", "vento_offshore"]),
+      ]);
+      if (cancelled) return;
+
+      const firstError =
+        windRes.error?.message ??
+        marineRes.error?.message ??
+        derivedRes.error?.message ??
+        riskRes.error?.message ??
+        thresholdsRes.error?.message ??
+        null;
+      if (firstError) {
+        setState({ loading: false, error: firstError, data: null });
+        return;
+      }
+
+      const windSpeedKt = windRes.data?.wind_speed_10m_kt ?? null;
+      const windDirectionDeg = windRes.data?.wind_direction_10m_deg ?? null;
+      const windClassification =
+        windDirectionDeg !== null ? classifyWind(windDirectionDeg, bearingDeg).classification : null;
+
+      const waveHeightM = derivedRes.data?.swell_effective_height_m ?? null;
+      const periodS = marineRes.data?.swell_wave_period_s ?? null;
+      const energyKj = derivedRes.data?.energy_kj ?? null;
+      const seaCondition = (derivedRes.data?.sea_condition as SeaCondition | null) ?? null;
+      const waterTempC = marineRes.data?.sea_water_temperature_c ?? null;
+      const riskColor = (riskRes.data?.color as RiskColor | null) ?? null;
+      const vetoTriggered = riskRes.data?.veto_triggered ?? false;
+
+      const isMissing =
+        (windRes.data?.is_missing ?? true) ||
+        (marineRes.data?.is_missing ?? true) ||
+        (derivedRes.data?.is_missing ?? true) ||
+        (riskRes.data?.is_missing ?? true);
+
+      let summaryPhrase: string | null = null;
+      if (
+        !isMissing &&
+        riskColor !== null &&
+        seaCondition !== null &&
+        waveHeightM !== null &&
+        windSpeedKt !== null &&
+        windClassification !== null
+      ) {
+        const windColor = computeWindColor(thresholdsRes.data ?? [], windClassification, windSpeedKt);
+        summaryPhrase = buildSummaryPhrase({
+          color: riskColor,
+          vetoTriggered,
+          seaCondition,
+          waveHeightM,
+          windSpeedKt,
+          windClassification,
+          windColor,
+        });
+      }
+
+      setState({
+        loading: false,
+        error: null,
+        data: {
+          windSpeedKt,
+          windDirectionDeg,
+          windClassification,
+          waveHeightM,
+          periodS,
+          energyKj,
+          seaCondition,
+          waterTempC,
+          reliability: forecastReliability(hourOffset),
+          wetsuit: waterTempC !== null ? wetsuitRecommendation(waterTempC) : null,
+          riskColor,
+          vetoTriggered,
+          isMissing,
+          summaryPhrase,
+        },
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [spotId, hourOffset, level]);
+
+  return spotId === null ? { loading: false, error: null, data: null } : state;
+}
+
+type RawThresholdRow = {
+  variable_code: string;
+  color: RiskColor;
+  min_value: number | null;
+  min_inclusive: boolean;
+  max_value: number | null;
+  max_inclusive: boolean;
+  is_veto: boolean;
+};
+
+function computeWindColor(
+  thresholdRows: RawThresholdRow[],
+  classification: WindClassification,
+  windSpeedKt: number,
+): RiskColor {
+  const variableCode =
+    classification === "onshore"
+      ? "vento_onshore"
+      : classification === "cross-shore"
+        ? "vento_crossshore"
+        : "vento_offshore";
+  const bands = thresholdRows
+    .filter((r) => r.variable_code === variableCode)
+    .map((r) => ({
+      color: r.color,
+      minValue: r.min_value,
+      minInclusive: r.min_inclusive,
+      maxValue: r.max_value,
+      maxInclusive: r.max_inclusive,
+      isVeto: r.is_veto,
+    }));
+  return evaluateThreshold(windSpeedKt, bands).color;
+}
