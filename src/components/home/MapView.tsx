@@ -31,9 +31,13 @@ const ZONE_OFFSHORE_OFFSET_PX = 110;
  * basso (a zoom isola intera 110px sono già ~135km, oltre la Corsica) — qui
  * si passa al punto geografico "bearing_deg × questa distanza" non appena il
  * pixel-offset lo supererebbe, così il marker non è mai più lontano di così,
- * qualunque sia lo zoom.
+ * qualunque sia lo zoom. 35km (non 20): a zoom molto basso le 4 zone — che
+ * nella realtà distano solo 100-150km l'una dall'altra — si ammassavano
+ * comunque tra loro (segnalato dall'utente); un raggio più ampio le separa
+ * meglio restando comunque ben lontano da altre coste (Corsica ~55-60km da
+ * "nord", il vincolo più stretto).
  */
-const MAX_ZONE_OFFSHORE_KM = 20;
+const MAX_ZONE_OFFSHORE_KM = 35;
 const EARTH_RADIUS_KM = 6371;
 
 function toRad(deg: number): number {
