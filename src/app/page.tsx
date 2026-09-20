@@ -79,8 +79,12 @@ export default function Home() {
           resta sempre raggiungibile anche a scheda aperta — si può scorrere
           le fasce orarie mentre si guardano i dati di uno spot. Su desktop
           il pannello è agganciato a sinistra e non arriva mai qui in basso,
-          quindi la stessa barra funziona identica in entrambi i layout. */}
-      <div className="flex shrink-0 justify-center border-t border-line bg-panel pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5">
+          quindi la stessa barra funziona identica in entrambi i layout.
+          Sfondo trasparente apposta (niente più bg-panel/border-t): la
+          "raggiungibilità" dipende dalla posizione nel DOM (fuori dalla
+          mappa), non da uno sfondo pieno — che creava una banda bianca ben
+          visibile sotto la mappa, segnalata dall'utente. */}
+      <div className="flex shrink-0 justify-center pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5">
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
       </div>
 
