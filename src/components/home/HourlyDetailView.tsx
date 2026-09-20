@@ -52,7 +52,9 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
       )}
 
       {!detail.loading && !detail.error && (
-        <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
+        // pb-16 in variant "sheet": la pillola dell'ora galleggia sopra la
+        // scheda (z-30), questo spazio evita che l'ultima riga ci finisca sotto.
+        <div className={`sp-scroll min-h-0 overflow-y-auto ${variant === "sheet" ? "pb-16" : "pb-4"}`}>
           <div className="grid grid-cols-[46px_14px_1fr_38px_62px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
             <span>Ora</span>
             <span />

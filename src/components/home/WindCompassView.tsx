@@ -67,7 +67,9 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet" }: P
       )}
 
       {!wind.loading && !wind.error && wind.data && !wind.data.isMissing && (
-        <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-5">
+        // pb-16 in variant "sheet": la pillola dell'ora galleggia sopra la
+        // scheda (z-30), questo spazio evita che il riquadro vento ci finisca sotto.
+        <div className={`sp-scroll min-h-0 overflow-y-auto px-4 ${variant === "sheet" ? "pb-16" : "pb-5"}`}>
           <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-card-2">
             {/* w-full h-full, non absolute+inset-0: MapLibre forza position:relative sul
                 container all'init, il che disattiva "inset" (vedi MapView.tsx). */}
