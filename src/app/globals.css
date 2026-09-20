@@ -316,3 +316,14 @@ body {
   background: var(--sp-line-strong);
   border-radius: 999px;
 }
+
+/* --- Transizione "morph" badge bussola ↔ vista satellitare --------------- */
+/* Stesso view-transition-name sui due contenitori foto (SpotSheet e
+   WindCompassView non sono mai montati insieme — una vista sostituisce
+   l'altra), il browser interpola da solo posizione/forma/dimensione al
+   cambio di vista. Se il browser non supporta la View Transitions API,
+   l'apertura resta comunque istantanea (feature-detected in SpotSheet.tsx,
+   nessuna dipendenza rigida). */
+.vt-wind-photo {
+  view-transition-name: sp-wind-photo;
+}

@@ -70,7 +70,11 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet" }: P
         // pb-16 in variant "sheet": la pillola dell'ora galleggia sopra la
         // scheda (z-30), questo spazio evita che il riquadro vento ci finisca sotto.
         <div className={`sp-scroll min-h-0 overflow-y-auto px-4 ${variant === "sheet" ? "pb-16" : "pb-5"}`}>
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-card-2">
+          {/* vt-wind-photo: stesso view-transition-name del badge compatto
+              in SpotSheet.tsx — il browser anima la miniatura che "cresce"
+              fino a diventare questa foto, invece di uno switch istantaneo
+              (dove supportato; altrimenti nessuna animazione, nessun errore). */}
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-card-2 vt-wind-photo">
             {/* w-full h-full, non absolute+inset-0: MapLibre forza position:relative sul
                 container all'init, il che disattiva "inset" (vedi MapView.tsx). */}
             <div ref={containerRef} className="h-full w-full" />

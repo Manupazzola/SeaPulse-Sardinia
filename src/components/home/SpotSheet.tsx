@@ -19,6 +19,28 @@ import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 
 type SheetView = "main" | "hourly" | "satellite";
 
+/**
+ * Se il browser supporta la View Transitions API (Chromium, Safari recenti),
+ * il cambio di `view` viene animato — in particolare il badge bussola e il
+ * contenitore foto della vista satellitare condividono un
+ * view-transition-name (.vt-wind-photo in globals.css), quindi il browser fa
+ * "crescere" la miniatura fino a diventare la foto grande da solo. Altrimenti
+ * l'aggiornamento dello stato resta semplicemente istantaneo — mai un errore.
+ */
+function withViewTransition(update: () => void) {
+  if (typeof document !== "undefined" && typeof document.startViewTransition === "function") {
+    const transition = document.startViewTransition(update);
+    // L'update sopra è già eseguito in modo sincrono (lo stato React cambia
+    // comunque): se poi l'animazione viene scartata dal browser — tipico
+    // "Document hidden" se la tab perde il focus a metà — non è un errore
+    // funzionale, solo la sua promise si rifiuta. La si intercetta qui per
+    // non sporcare la console con un'unhandled rejection innocua.
+    transition.finished.catch(() => {});
+  } else {
+    update();
+  }
+}
+
 /** Status palette: il colore non è mai solo — porta sempre simbolo + etichetta. */
 const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: string }> = {
   verde: { color: "var(--color-risk-green)", symbol: "✓", label: "Verde" },
@@ -88,7 +110,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
       <WindCompassView
         spotName={spotName}
         wind={windNow}
-        onBack={() => setView("main")}
+        onBack={() => withViewTransition(() => setView("main"))}
         variant={variant}
       />
     );
@@ -163,16 +185,20 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
 
             {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
               <section className="flex items-center justify-center rounded-xl border border-line bg-card/70 p-2.5">
-                <div
-                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full"
-                  title="Vento in tempo reale"
+                {/* Cliccabile: apre la vista satellitare a schermo intero —
+                    non più dietro un bottone/nav-row separato, è la mini
+                    mappa stessa il punto d'ingresso (richiesta esplicita
+                    dell'utente). vt-wind-photo qui e nel contenitore foto di
+                    WindCompassView condividono il view-transition-name: il
+                    browser anima la miniatura che "cresce" fino a diventare
+                    la foto grande, non un semplice switch istantaneo. */}
+                <button
+                  type="button"
+                  onClick={() => withViewTransition(() => setView("satellite"))}
+                  aria-label="Apri la vista satellitare del vento"
+                  title="Vento in tempo reale — apri la vista satellitare"
+                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full vt-wind-photo"
                 >
-                  {/* Miniatura satellitare del punto esatto dietro la
-                      bussola, non più solo un quadrante astratto — stessa
-                      foto (Esri, gratuita) della vista satellitare a
-                      schermo intero, presa qui come singola immagine
-                      statica: un'istanza MapLibre live sarebbe
-                      sproporzionata per un badge di questa dimensione. */}
                   <img
                     src={satelliteThumbUrl(windNow.data.lat, windNow.data.lng)}
                     alt=""
@@ -182,7 +208,7 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
                   <div className="absolute inset-0">
                     <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact overPhoto />
                   </div>
-                </div>
+                </button>
               </section>
             )}
           </div>
@@ -233,11 +259,6 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
 
           <div className="flex flex-col gap-2">
             <SheetNavRow label="Dettaglio orario" hint="ogni 3h" onClick={() => setView("hourly")} />
-            <SheetNavRow
-              label="Vista satellitare"
-              hint="bussola sul punto"
-              onClick={() => setView("satellite")}
-            />
           </div>
 
           <footer className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-3">
