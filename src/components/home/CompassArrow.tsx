@@ -27,12 +27,17 @@ export function CompassArrow({ directionDeg, overPhoto = false, compact = false 
   const face = overPhoto ? "rgba(5,18,28,0.35)" : "var(--color-surface)";
   const tick = overPhoto ? "rgba(255,255,255,0.75)" : "var(--color-line-strong)";
   const label = overPhoto ? "#ffffff" : "var(--color-ink-3)";
+  // Un contorno scuro attorno all'ago (non solo il riempimento ciano) legge
+  // bene sopra QUALSIASI punto della foto — sabbia chiara, acqua, tetti —
+  // dove il solo ciano poteva perdersi per contrasto insufficiente.
   const needle = overPhoto ? "#7de4f5" : "var(--color-accent-soft)";
+  const needleOutline = overPhoto ? "rgba(5,18,28,0.85)" : "var(--color-surface)";
+  const pivot = overPhoto ? "#ffffff" : "var(--color-ink)";
 
   return (
     <svg
       viewBox="0 0 100 100"
-      className="h-full w-full"
+      className="h-full w-full overflow-visible"
       aria-label={`Direzione vento: ${Math.round(directionDeg)}°`}
     >
       <circle cx="50" cy="50" r="46" fill={face} stroke={ring} strokeWidth="1.5" />
@@ -57,12 +62,20 @@ export function CompassArrow({ directionDeg, overPhoto = false, compact = false 
         </text>
       )}
 
-      <g transform={`rotate(${arrowRotation} 50 50)`}>
-        <line x1="50" y1="54" x2="50" y2="30" stroke={needle} strokeWidth="2.5" strokeLinecap="round" />
-        <path d="M50 20 45 31h10z" fill={needle} />
+      {/* Ago come un unico dardo (testa + fusto), non più linea+triangolo
+          separati: un solo path con fill+stroke inquadra tutta la forma con
+          un contorno netto, niente giunzioni visibili al centro. */}
+      <g transform={`rotate(${arrowRotation} 50 50)`} style={overPhoto ? { filter: "drop-shadow(0 1px 2px rgb(0 0 0 / 0.45))" } : undefined}>
+        <path
+          d="M50 15 L58 37 L51.5 32.5 L51.5 58 L48.5 58 L48.5 32.5 L42 37 Z"
+          fill={needle}
+          stroke={needleOutline}
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
       </g>
 
-      <circle cx="50" cy="50" r="2.5" fill={overPhoto ? "#ffffff" : "var(--color-ink)"} />
+      <circle cx="50" cy="50" r="3" fill={pivot} stroke={needleOutline} strokeWidth="1.25" />
     </svg>
   );
 }

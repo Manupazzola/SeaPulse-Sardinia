@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
+import { satelliteThumbUrl } from "@/lib/home/satelliteThumb";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SurfLevel } from "@/lib/home/surfLevel";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
@@ -130,9 +131,12 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
 
       {!loading && !error && data && !data.isMissing && (
         <div className="flex flex-col gap-3 px-4 pt-3.5 pb-4">
-          {/* Verdetto: semaforo + frase, con la bussola vento a fianco */}
-          <section className="flex items-start gap-3 rounded-xl border border-line bg-card/70 p-2.5">
-            <div className="min-w-0 flex-1">
+          {/* Verdetto: due riquadri distinti invece di uno con la bussola a
+              fianco — provato su richiesta dell'utente. Sinistra semaforo +
+              frase, destra la bussola con la foto satellitare, più grande
+              di prima (96px, non più 56) ora che ha una foto vera dietro. */}
+          <div className="grid grid-cols-[1fr_auto] items-stretch gap-3">
+            <section className="min-w-0 rounded-xl border border-line bg-card/70 p-2.5">
               {data.riskColor && (
                 <div className="flex items-center gap-2">
                   <span
@@ -155,14 +159,33 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
               {data.summaryPhrase && (
                 <p className="mt-2 text-[13px] leading-snug text-ink-2">{data.summaryPhrase}</p>
               )}
-            </div>
+            </section>
 
             {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
-              <div className="h-14 w-14 shrink-0" title="Vento in tempo reale">
-                <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact />
-              </div>
+              <section className="flex items-center justify-center rounded-xl border border-line bg-card/70 p-2.5">
+                <div
+                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full"
+                  title="Vento in tempo reale"
+                >
+                  {/* Miniatura satellitare del punto esatto dietro la
+                      bussola, non più solo un quadrante astratto — stessa
+                      foto (Esri, gratuita) della vista satellitare a
+                      schermo intero, presa qui come singola immagine
+                      statica: un'istanza MapLibre live sarebbe
+                      sproporzionata per un badge di questa dimensione. */}
+                  <img
+                    src={satelliteThumbUrl(windNow.data.lat, windNow.data.lng)}
+                    alt=""
+                    aria-hidden
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0">
+                    <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact overPhoto />
+                  </div>
+                </div>
+              </section>
             )}
-          </section>
+          </div>
 
           {/* Dati principali: label → valore → unità → contesto */}
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
