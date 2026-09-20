@@ -202,7 +202,12 @@ export function MapView({
     const updateZoneMarkers = () => {
       const visible = map.getZoom() >= ZONE_MIN_ZOOM;
       for (const { marker, zone } of zoneMarkersRef.current) {
-        marker.getElement().style.display = visible ? "" : "none";
+        // "flex" esplicito, non "" — "" cancella la sola proprietà display
+        // dall'inline style impostato via cssText e ricade sul default del
+        // browser (block), rompendo il centraggio di numero+unità dentro
+        // il cerchio (il testo "si decentrava" a ogni pan/zoom, segnalato
+        // dall'utente).
+        marker.getElement().style.display = visible ? "flex" : "none";
         if (visible) marker.setLngLat(offshoreLngLat(map, zone));
       }
     };
