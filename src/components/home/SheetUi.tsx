@@ -8,8 +8,9 @@ import type { ReactNode } from "react";
  * così i pannelli sembrano parte dello stesso sistema e non tre card diverse.
  *
  * `variant="sheet"` (default, mobile): bottom sheet flottante sopra la mappa.
- * `variant="panel"` (desktop): riempie l'altezza dell'aside in cui vive, senza
- * posizionamento/arrotondamento/ombra propri — quelli li porta già l'aside.
+ * `variant="panel"` (desktop): pannello flottante agganciato a sinistra della
+ * mappa, stessa logica di apertura del bottom sheet mobile — compare solo
+ * quando c'è uno spot selezionato, la mappa resta sempre a piena larghezza.
  */
 export function SheetShell({
   children,
@@ -23,7 +24,7 @@ export function SheetShell({
   const shell =
     variant === "sheet"
       ? "absolute inset-x-0 bottom-0 z-20 max-h-[78dvh] rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]"
-      : "h-full";
+      : "absolute inset-y-0 left-0 z-20 w-[400px] border-r border-line bg-panel shadow-[12px_0_40px_rgb(0_0_0/0.35)]";
   return (
     <div className={`flex flex-col ${shell}`}>
       {scroll ? <div className="sp-scroll min-h-0 overflow-y-auto">{children}</div> : children}
