@@ -10,6 +10,15 @@ const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
 const SECRET_SPOT_MIN_ZOOM = 11;
+/**
+ * Sotto questo zoom (poco più ampio della vista isola intera) i marker zona
+ * spariscono del tutto, invece di continuare a spostarsi/riavvicinarsi tra
+ * loro: chi zooma out così tanto da vedere Corsica/Sicilia/il continente non
+ * è più interessato al vento attuale su un tratto di costa specifico (scelta
+ * dell'utente, alternativa più semplice del tentare di "posizionarle bene"
+ * a ogni zoom).
+ */
+const ZONE_MIN_ZOOM = 5.5;
 
 const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 
@@ -188,13 +197,16 @@ export function MapView({
 
     // I marker zona si aggiornano a ogni pan/zoom: la loro posizione "al
     // largo" dipende dalla proiezione corrente (vedi offshoreLngLat), quindi
-    // non è un punto fisso calcolato una volta sola.
-    const repositionZoneMarkers = () => {
+    // non è un punto fisso calcolato una volta sola. Sotto ZONE_MIN_ZOOM
+    // spariscono invece di continuare a inseguire una posizione sensata.
+    const updateZoneMarkers = () => {
+      const visible = map.getZoom() >= ZONE_MIN_ZOOM;
       for (const { marker, zone } of zoneMarkersRef.current) {
-        marker.setLngLat(offshoreLngLat(map, zone));
+        marker.getElement().style.display = visible ? "" : "none";
+        if (visible) marker.setLngLat(offshoreLngLat(map, zone));
       }
     };
-    map.on("move", repositionZoneMarkers);
+    map.on("move", updateZoneMarkers);
 
     mapRef.current = map;
     return () => {
@@ -209,9 +221,9 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone (pastiglia vento): sempre visibili insieme agli spot — niente
-  // più selettore sport, la mappa mostra subito tutto (brief: vento + spot
-  // in un colpo d'occhio). Restano comunque due linguaggi visivi distinti
+  // Marker zone (pastiglia vento): visibili insieme agli spot (niente più
+  // selettore sport, la mappa mostra subito tutto) fino a ZONE_MIN_ZOOM —
+  // sotto spariscono (vedi updateZoneMarkers). Due linguaggi visivi distinti
   // (cerchio grande con numero vs puntino piccolo) apposta per non essere
   // confusi dove sono vicini, es. Porto Torres.
   useEffect(() => {
@@ -263,6 +275,8 @@ export function MapView({
       unit.style.cssText = "font-size:9px; line-height:1; color:#83a2b8; letter-spacing:0.04em;";
 
       el.append(value, unit);
+
+      if (map.getZoom() < ZONE_MIN_ZOOM) el.style.display = "none";
 
       const marker = new Marker({ element: el })
         .setLngLat(offshoreLngLat(map, zone))
