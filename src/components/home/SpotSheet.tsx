@@ -46,22 +46,15 @@ type Props = {
   spotId: number;
   spotName: string;
   detail: SpotDetailState;
+  /** Livello dell'account (o il default se non loggato) — non più scelto qui,
+   *  vedi useAuth.ts e AuthModal.tsx. */
   level: SurfLevel;
-  onLevelChange: (level: SurfLevel) => void;
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
   variant?: "sheet" | "panel";
 };
 
-export function SpotSheet({
-  spotId,
-  spotName,
-  detail,
-  level,
-  onLevelChange,
-  onClose,
-  variant = "sheet",
-}: Props) {
+export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = "sheet" }: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
@@ -125,24 +118,6 @@ export function SpotSheet({
           </svg>
         </button>
       </header>
-
-      <div className="mt-3 flex gap-1 px-4">
-        {(["principiante", "praticante"] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            onClick={() => onLevelChange(l)}
-            aria-pressed={level === l}
-            className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-              level === l
-                ? "bg-line text-ink"
-                : "text-ink-3 hover:bg-card-2 hover:text-ink-2"
-            }`}
-          >
-            {l === "principiante" ? "Principiante" : "Praticante"}
-          </button>
-        ))}
-      </div>
 
       {loading && <p className="px-4 py-6 text-sm text-ink-3">Carico i dati…</p>}
       {error && <p className="px-4 py-6 text-sm text-risk-red">Dati non disponibili: {error}</p>}

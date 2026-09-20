@@ -7,19 +7,22 @@ import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
 import { SpotSheet } from "@/components/home/SpotSheet";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
+import { AccountButton } from "@/components/home/AccountButton";
+import { AuthModal } from "@/components/home/AuthModal";
 import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
 import { useUserLocation } from "@/lib/home/useUserLocation";
-import { useSurfLevel } from "@/lib/home/surfLevel";
+import { useAuth } from "@/lib/home/useAuth";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
-  const [level, setLevel] = useSurfLevel();
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const geo = useUserLocation();
-  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, level);
+  const { user, surfLevel } = useAuth();
+  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel);
   const isDesktop = useIsDesktop();
 
   const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
@@ -43,8 +46,9 @@ export default function Home() {
           />
         )}
 
-        <div className="absolute left-3 top-3 z-10">
+        <div className="absolute left-3 top-3 z-10 flex gap-2">
           <ThemeToggle />
+          <AccountButton user={user} onClick={() => setAuthOpen(true)} />
         </div>
 
         {geo.status === "idle" && (
@@ -63,8 +67,7 @@ export default function Home() {
             spotId={selectedSpot.id}
             spotName={selectedSpot.name}
             detail={spotDetail}
-            level={level}
-            onLevelChange={setLevel}
+            level={surfLevel}
             onClose={() => setSelectedSpot(null)}
             variant={isDesktop ? "panel" : "sheet"}
           />
@@ -80,6 +83,10 @@ export default function Home() {
       <div className="flex shrink-0 justify-center border-t border-line bg-panel pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5">
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
       </div>
+
+      {/* Mai aperto da solo: solo su tap del bottone account (nessun prompt
+          di login automatico se non loggati, come richiesto). */}
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} user={user} surfLevel={surfLevel} />
     </div>
   );
 }
