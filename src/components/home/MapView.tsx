@@ -81,12 +81,19 @@ function destinationPoint(
 }
 
 /**
- * Posizione "al largo" del marker zona per lo zoom corrente: prova prima lo
- * spostamento in pixel schermo (stesso aspetto a ogni zoom "normale"); se la
- * distanza reale che ne risulta supera `MAX_ZONE_OFFSHORE_KM` (zoom molto
- * basso), usa invece il punto geografico a quella distanza massima lungo
- * `bearingDeg` — il marker resta sempre entro un raggio sensato dalla sua
- * zona, non finisce mai scollegato in mare aperto lontano dalla costa.
+ * Posizione "al largo" del marker zona per lo zoom corrente: la DISTANZA
+ * segue il pixel-offset a schermo (stesso aspetto a ogni zoom "normale"),
+ * ma passa sempre — capped o no — per `destinationPoint` con il vero
+ * `bearingDeg` della zona, mai per il punto grezzo de-proiettato dai pixel.
+ *
+ * Prima usavano due strade diverse (punto de-proiettato sotto il tetto,
+ * `destinationPoint` sopra): la distorsione di Mercator fa sì che un
+ * offset in pixel non corrisponda esattamente al bearing geografico vero,
+ * quindi le due strade non concordavano — proprio al cambio di modalità
+ * (intorno allo zoom di apertura dell'app) il marker "saltava" (segnalato
+ * dall'utente). Passando sempre per la stessa formula, con solo la
+ * distanza che varia in modo continuo (min tra pixel-offset e tetto), non
+ * c'è più alcun salto: la direzione è sempre quella esatta di bearingDeg.
  */
 function offshoreLngLat(
   map: MapLibreMap,
@@ -100,9 +107,9 @@ function offshoreLngLat(
   ];
   const target = map.unproject(targetPx);
 
-  const distanceKm = haversineKm(zone.centerLat, zone.centerLng, target.lat, target.lng);
-  if (distanceKm <= MAX_ZONE_OFFSHORE_KM) return [target.lng, target.lat];
-  return destinationPoint(zone.centerLat, zone.centerLng, zone.bearingDeg, MAX_ZONE_OFFSHORE_KM);
+  const pixelDistanceKm = haversineKm(zone.centerLat, zone.centerLng, target.lat, target.lng);
+  const distanceKm = Math.min(pixelDistanceKm, MAX_ZONE_OFFSHORE_KM);
+  return destinationPoint(zone.centerLat, zone.centerLng, zone.bearingDeg, distanceKm);
 }
 
 export function MapView({
