@@ -33,21 +33,26 @@ function roundSpeed(kt: number): string {
  * - Verde + parzialmente_organizzato/mosso/disordinato usa lo stesso template
  *   "un po' mossa dal vento" del brief (unico caso verde oltre a vetroso/
  *   organizzato, quindi cattura tutto ciò che resta).
+ *
+ * Ogni template del brief aveva una seconda frase di commento ("Condizioni
+ * ideali.", "Va bene per allenarsi.", "Solo esperti."...) — tolta su
+ * richiesta esplicita dell'utente: ridondante col semaforo/badge già
+ * visibile nella scheda, resta solo la descrizione fattuale dell'onda.
  */
 export function buildSummaryPhrase(input: SummaryPhraseInput): string {
   let base: string;
 
   if (input.color === "verde") {
     if (input.seaCondition === "vetroso") {
-      base = "Mare a specchio, vento quasi assente. Condizioni ideali.";
+      base = "Mare a specchio, vento quasi assente.";
     } else if (input.seaCondition === "organizzato") {
-      base = `Onda ${roundHeight(input.waveHeightM)}m pulita, vento ${roundSpeed(input.windSpeedKt)}kt ${input.windClassification}. Buone condizioni.`;
+      base = `Onda ${roundHeight(input.waveHeightM)}m pulita, vento ${roundSpeed(input.windSpeedKt)}kt ${input.windClassification}.`;
     } else {
-      base = "Onda buona ma un po' mossa dal vento. Si surfa bene comunque.";
+      base = "Onda buona ma un po' mossa dal vento.";
     }
   } else if (input.color === "giallo") {
     if (input.seaCondition === "vetroso" || input.seaCondition === "organizzato") {
-      base = "Onda piccola ma pulita. Va bene per allenarsi.";
+      base = "Onda piccola ma pulita.";
     } else {
       base = "Condizioni mediocri, il vento sta disturbando l'onda.";
     }
@@ -55,9 +60,9 @@ export function buildSummaryPhrase(input: SummaryPhraseInput): string {
     if (!input.vetoTriggered) {
       base = "Mare piatto, oggi non c'è abbastanza onda.";
     } else if (input.seaCondition === "vetroso" || input.seaCondition === "organizzato") {
-      base = "Onda grande ma pulita. Potente, solo esperti.";
+      base = "Onda grande ma pulita.";
     } else {
-      base = "Onda grande e mare disordinato. Solo esperti.";
+      base = "Onda grande e mare disordinato.";
     }
   }
 
