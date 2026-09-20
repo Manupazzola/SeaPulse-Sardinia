@@ -23,19 +23,82 @@ const RISK_COLOR: Record<RiskColor, string> = {
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
 
-/** Quanto spostare il marker zona al largo, in pixel schermo:
- *  attaccato alla costa si confondeva con i puntini degli spot surf. */
+/** Quanto spostare il marker zona al largo, in pixel schermo: a zoom
+ *  normale/ravvicinato dà la distanza "giusta" (verificata in Chrome). */
 const ZONE_OFFSHORE_OFFSET_PX = 110;
+/**
+ * Tetto in km in linea d'aria: un offset in pixel puro esplode a zoom molto
+ * basso (a zoom isola intera 110px sono già ~135km, oltre la Corsica) — qui
+ * si passa al punto geografico "bearing_deg × questa distanza" non appena il
+ * pixel-offset lo supererebbe, così il marker non è mai più lontano di così,
+ * qualunque sia lo zoom.
+ */
+const MAX_ZONE_OFFSHORE_KM = 20;
+const EARTH_RADIUS_KM = 6371;
 
-/** Sposta il marker verso il mare aperto lungo `bearingDeg` (0=N, 90=E...):
- *  offset in pixel schermo, non un vero spostamento geografico — la mappa è
- *  sempre orientata a nord, quindi la conversione bussola→schermo è diretta. */
-function offshoreOffset(bearingDeg: number): [number, number] {
-  const rad = (bearingDeg * Math.PI) / 180;
-  return [
-    Math.round(Math.sin(rad) * ZONE_OFFSHORE_OFFSET_PX),
-    Math.round(-Math.cos(rad) * ZONE_OFFSHORE_OFFSET_PX),
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+function toDeg(rad: number): number {
+  return (rad * 180) / Math.PI;
+}
+
+/** Distanza in km in linea d'aria tra due punti (haversine). */
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const φ1 = toRad(lat1);
+  const φ2 = toRad(lat2);
+  const dφ = toRad(lat2 - lat1);
+  const dλ = toRad(lng2 - lng1);
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Punto a `distanceKm` da (lat,lng) lungo la rotta bussola `bearingDeg` (formula del punto di destinazione, great-circle). */
+function destinationPoint(
+  lat: number,
+  lng: number,
+  bearingDeg: number,
+  distanceKm: number,
+): [number, number] {
+  const δ = distanceKm / EARTH_RADIUS_KM;
+  const θ = toRad(bearingDeg);
+  const φ1 = toRad(lat);
+  const λ1 = toRad(lng);
+
+  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
+  const λ2 =
+    λ1 +
+    Math.atan2(
+      Math.sin(θ) * Math.sin(δ) * Math.cos(φ1),
+      Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2),
+    );
+
+  return [toDeg(λ2), toDeg(φ2)]; // [lng, lat]
+}
+
+/**
+ * Posizione "al largo" del marker zona per lo zoom corrente: prova prima lo
+ * spostamento in pixel schermo (stesso aspetto a ogni zoom "normale"); se la
+ * distanza reale che ne risulta supera `MAX_ZONE_OFFSHORE_KM` (zoom molto
+ * basso), usa invece il punto geografico a quella distanza massima lungo
+ * `bearingDeg` — il marker resta sempre entro un raggio sensato dalla sua
+ * zona, non finisce mai scollegato in mare aperto lontano dalla costa.
+ */
+function offshoreLngLat(
+  map: MapLibreMap,
+  zone: { centerLat: number; centerLng: number; bearingDeg: number },
+): [number, number] {
+  const rad = toRad(zone.bearingDeg);
+  const centerPx = map.project([zone.centerLng, zone.centerLat]);
+  const targetPx: [number, number] = [
+    centerPx.x + Math.sin(rad) * ZONE_OFFSHORE_OFFSET_PX,
+    centerPx.y - Math.cos(rad) * ZONE_OFFSHORE_OFFSET_PX,
   ];
+  const target = map.unproject(targetPx);
+
+  const distanceKm = haversineKm(zone.centerLat, zone.centerLng, target.lat, target.lng);
+  if (distanceKm <= MAX_ZONE_OFFSHORE_KM) return [target.lng, target.lat];
+  return destinationPoint(zone.centerLat, zone.centerLng, zone.bearingDeg, MAX_ZONE_OFFSHORE_KM);
 }
 
 export function MapView({
@@ -51,7 +114,7 @@ export function MapView({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const zoneMarkersRef = useRef<Marker[]>([]);
+  const zoneMarkersRef = useRef<{ marker: Marker; zone: HomeZone }[]>([]);
   const spotMarkersRef = useRef<{ marker: Marker; visibility: HomeSpot["visibility"] }[]>([]);
   const onSpotClickRef = useRef(onSpotClick);
   useEffect(() => {
@@ -112,6 +175,16 @@ export function MapView({
     map.on("zoom", applySecretSpotVisibility);
     map.on("load", applySecretSpotVisibility);
 
+    // I marker zona si aggiornano a ogni pan/zoom: la loro posizione "al
+    // largo" dipende dalla proiezione corrente (vedi offshoreLngLat), quindi
+    // non è un punto fisso calcolato una volta sola.
+    const repositionZoneMarkers = () => {
+      for (const { marker, zone } of zoneMarkersRef.current) {
+        marker.setLngLat(offshoreLngLat(map, zone));
+      }
+    };
+    map.on("move", repositionZoneMarkers);
+
     mapRef.current = map;
     return () => {
       map.remove();
@@ -134,7 +207,7 @@ export function MapView({
     const map = mapRef.current;
     if (!map) return;
 
-    zoneMarkersRef.current.forEach((m) => m.remove());
+    zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
     zoneMarkersRef.current = [];
 
     zoneMarkersRef.current = zones.map((zone) => {
@@ -180,10 +253,12 @@ export function MapView({
 
       el.append(value, unit);
 
-      return new Marker({ element: el, offset: offshoreOffset(zone.bearingDeg) })
-        .setLngLat([zone.centerLng, zone.centerLat])
+      const marker = new Marker({ element: el })
+        .setLngLat(offshoreLngLat(map, zone))
         .setPopup(new Popup({ offset: 28, closeButton: false }).setText(zone.name))
         .addTo(map);
+
+      return { marker, zone };
     });
   }, [zones]);
 
