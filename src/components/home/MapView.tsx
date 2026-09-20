@@ -23,9 +23,9 @@ const RISK_COLOR: Record<RiskColor, string> = {
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
 
-/** Quanto spostare il marker zona al largo, in pixel schermo (~1-1,5cm):
+/** Quanto spostare il marker zona al largo, in pixel schermo:
  *  attaccato alla costa si confondeva con i puntini degli spot surf. */
-const ZONE_OFFSHORE_OFFSET_PX = 60;
+const ZONE_OFFSHORE_OFFSET_PX = 110;
 
 /** Sposta il marker verso il mare aperto lungo `bearingDeg` (0=N, 90=E...):
  *  offset in pixel schermo, non un vero spostamento geografico — la mappa è
