@@ -6,10 +6,26 @@ import type { ReactNode } from "react";
  * Pezzi condivisi dei tre pannelli della scheda spot (principale, dettaglio
  * orario, satellite): stessa cornice, stesse spaziature, stessa gerarchia —
  * così i pannelli sembrano parte dello stesso sistema e non tre card diverse.
+ *
+ * `variant="sheet"` (default, mobile): bottom sheet flottante sopra la mappa.
+ * `variant="panel"` (desktop): riempie l'altezza dell'aside in cui vive, senza
+ * posizionamento/arrotondamento/ombra propri — quelli li porta già l'aside.
  */
-export function SheetShell({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function SheetShell({
+  children,
+  scroll = true,
+  variant = "sheet",
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  variant?: "sheet" | "panel";
+}) {
+  const shell =
+    variant === "sheet"
+      ? "absolute inset-x-0 bottom-0 z-20 max-h-[78dvh] rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]"
+      : "h-full";
   return (
-    <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[78dvh] flex-col rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]">
+    <div className={`flex flex-col ${shell}`}>
       {scroll ? <div className="sp-scroll min-h-0 overflow-y-auto">{children}</div> : children}
     </div>
   );

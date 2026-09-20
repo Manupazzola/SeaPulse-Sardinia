@@ -7,7 +7,7 @@ type Props = {
 
 export function GeolocationBanner({ onAllow, onDismiss }: Props) {
   return (
-    <div className="absolute left-16 right-3 top-3 z-10 flex items-start gap-3 rounded-xl border border-line bg-panel/92 px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+    <div className="absolute left-16 right-3 top-3 z-10 flex items-start gap-3 rounded-xl border border-line bg-panel/92 px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur lg:left-3 lg:max-w-sm">
       <span className="mt-0.5 shrink-0 text-accent-soft" aria-hidden>
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path

@@ -14,9 +14,10 @@ type Props = {
   spotName: string;
   wind: WindNowState;
   onBack: () => void;
+  variant?: "sheet" | "panel";
 };
 
-export function WindCompassView({ spotName, wind, onBack }: Props) {
+export function WindCompassView({ spotName, wind, onBack, variant = "sheet" }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
 
@@ -53,7 +54,7 @@ export function WindCompassView({ spotName, wind, onBack }: Props) {
   }, [wind.data]);
 
   return (
-    <SheetShell scroll={false}>
+    <SheetShell scroll={false} variant={variant}>
       <SheetHeader title={spotName} subtitle="Vento in tempo reale" onBack={onBack} />
 
       {wind.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}

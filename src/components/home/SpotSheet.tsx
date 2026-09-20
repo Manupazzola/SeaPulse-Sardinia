@@ -49,9 +49,19 @@ type Props = {
   level: SurfLevel;
   onLevelChange: (level: SurfLevel) => void;
   onClose: () => void;
+  /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
+  variant?: "sheet" | "panel";
 };
 
-export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onClose }: Props) {
+export function SpotSheet({
+  spotId,
+  spotName,
+  detail,
+  level,
+  onLevelChange,
+  onClose,
+  variant = "sheet",
+}: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
@@ -70,14 +80,28 @@ export function SpotSheet({ spotId, spotName, detail, level, onLevelChange, onCl
   const { data, loading, error } = detail;
 
   if (view === "hourly") {
-    return <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setView("main")} />;
+    return (
+      <HourlyDetailView
+        spotName={spotName}
+        detail={hourlyDetail}
+        onBack={() => setView("main")}
+        variant={variant}
+      />
+    );
   }
   if (view === "satellite") {
-    return <WindCompassView spotName={spotName} wind={windNow} onBack={() => setView("main")} />;
+    return (
+      <WindCompassView
+        spotName={spotName}
+        wind={windNow}
+        onBack={() => setView("main")}
+        variant={variant}
+      />
+    );
   }
 
   return (
-    <SheetShell>
+    <SheetShell variant={variant}>
       <header className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
           <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">

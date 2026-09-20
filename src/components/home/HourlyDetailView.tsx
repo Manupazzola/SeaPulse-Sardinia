@@ -24,9 +24,10 @@ type Props = {
   spotName: string;
   detail: HourlySpotDetailState;
   onBack: () => void;
+  variant?: "sheet" | "panel";
 };
 
-export function HourlyDetailView({ spotName, detail, onBack }: Props) {
+export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }: Props) {
   const maxWave = Math.max(
     MIN_SCALE_M,
     ...detail.points.map((p) => p.waveHeightM ?? 0),
@@ -42,7 +43,7 @@ export function HourlyDetailView({ spotName, detail, onBack }: Props) {
   }
 
   return (
-    <SheetShell scroll={false}>
+    <SheetShell scroll={false} variant={variant}>
       <SheetHeader title={spotName} subtitle="Dettaglio orario · ogni 3h" onBack={onBack} />
 
       {detail.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
