@@ -22,6 +22,9 @@ type ZoneBase = {
   centerLat: number;
   centerLng: number;
   gridCellId: number;
+  /** Rotta bussola verso il mare aperto da questa zona (0=N, 90=E...): usata
+   *  per spostare visivamente il marker al largo, lontano dalla costa. */
+  bearingDeg: number;
 };
 
 export type HomeZone = ZoneBase & {
@@ -63,7 +66,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
         supabase.from("spots").select("id, slug, name, lat, lng, visibility"),
         supabase
           .from("kayak_zones")
-          .select("id, slug, name, center_lat, center_lng, grid_cell_id")
+          .select("id, slug, name, center_lat, center_lng, grid_cell_id, bearing_deg")
           .is("parent_zone_id", null),
       ]);
       if (cancelled) return;
@@ -100,6 +103,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
             centerLat: z.center_lat,
             centerLng: z.center_lng,
             gridCellId: z.grid_cell_id,
+            bearingDeg: z.bearing_deg,
           })),
       );
     })();

@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl, Popup } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
-import type { SportFilter } from "@/lib/home/sportFilter";
 import type { RiskColor } from "@/lib/supabase/enums";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
@@ -24,16 +23,29 @@ const RISK_COLOR: Record<RiskColor, string> = {
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
 
+/** Quanto spostare il marker zona al largo, in pixel schermo (~1-1,5cm):
+ *  attaccato alla costa si confondeva con i puntini degli spot surf. */
+const ZONE_OFFSHORE_OFFSET_PX = 60;
+
+/** Sposta il marker verso il mare aperto lungo `bearingDeg` (0=N, 90=E...):
+ *  offset in pixel schermo, non un vero spostamento geografico — la mappa è
+ *  sempre orientata a nord, quindi la conversione bussola→schermo è diretta. */
+function offshoreOffset(bearingDeg: number): [number, number] {
+  const rad = (bearingDeg * Math.PI) / 180;
+  return [
+    Math.round(Math.sin(rad) * ZONE_OFFSHORE_OFFSET_PX),
+    Math.round(-Math.cos(rad) * ZONE_OFFSHORE_OFFSET_PX),
+  ];
+}
+
 export function MapView({
   spots,
   zones,
-  sport,
   userLocation,
   onSpotClick,
 }: {
   spots: HomeSpot[];
   zones: HomeZone[];
-  sport: SportFilter;
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
 }) {
@@ -113,16 +125,17 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone (pastiglia vento) — solo per kayak: su surf si vedono solo gli
-  // spot puntuali, mai sovrapposti alle zone.
+  // Marker zone (pastiglia vento): sempre visibili insieme agli spot — niente
+  // più selettore sport, la mappa mostra subito tutto (brief: vento + spot
+  // in un colpo d'occhio). Restano comunque due linguaggi visivi distinti
+  // (cerchio grande con numero vs puntino piccolo) apposta per non essere
+  // confusi dove sono vicini, es. Porto Torres.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     zoneMarkersRef.current.forEach((m) => m.remove());
     zoneMarkersRef.current = [];
-
-    if (sport === "surf") return;
 
     zoneMarkersRef.current = zones.map((zone) => {
       const color = zone.windColor ? RISK_COLOR[zone.windColor] : NO_DATA;
@@ -167,22 +180,20 @@ export function MapView({
 
       el.append(value, unit);
 
-      return new Marker({ element: el })
+      return new Marker({ element: el, offset: offshoreOffset(zone.bearingDeg) })
         .setLngLat([zone.centerLng, zone.centerLat])
         .setPopup(new Popup({ offset: 28, closeButton: false }).setText(zone.name))
         .addTo(map);
     });
-  }, [zones, sport]);
+  }, [zones]);
 
-  // Marker spot (solo per surf: kayak non ha spot puntuali, solo zone).
+  // Marker spot surf: sempre visibili, insieme alle zone kayak.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     spotMarkersRef.current.forEach(({ marker }) => marker.remove());
     spotMarkersRef.current = [];
-
-    if (sport !== "surf") return;
 
     spotMarkersRef.current = spots.map((spot) => {
       const el = document.createElement("div");
@@ -215,7 +226,7 @@ export function MapView({
         }
       }
     }
-  }, [spots, sport]);
+  }, [spots]);
 
   // w-full h-full invece di absolute+inset-0: MapLibre forza position:relative
   // sul container all'init, il che disattiva "inset" (ha effetto solo su

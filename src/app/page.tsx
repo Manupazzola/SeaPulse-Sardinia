@@ -5,19 +5,16 @@ import { MapView } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
-import { SportSelector } from "@/components/home/SportSelector";
 import { SpotSheet } from "@/components/home/SpotSheet";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
 import { useUserLocation } from "@/lib/home/useUserLocation";
-import { useLastSport } from "@/lib/home/sportFilter";
 import { useSurfLevel } from "@/lib/home/surfLevel";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
-  const [sport, setSport] = useLastSport();
   const [level, setLevel] = useSurfLevel();
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
@@ -30,9 +27,9 @@ export default function Home() {
   return (
     <div className="flex h-dvh flex-col lg:flex-row">
       {/* Pannello laterale fisso (solo desktop): ospita i controlli che su
-          mobile vivono nella barra bassa (isola ora + selettore sport) più
-          il contenuto della scheda spot — mai un bottom sheet su schermo
-          largo, la mappa resta piena e la scheda è un pannello strutturale. */}
+          mobile vivono nella barra bassa (isola ora) più il contenuto della
+          scheda spot — mai un bottom sheet su schermo largo, la mappa resta
+          piena e la scheda è un pannello strutturale. */}
       {isDesktop && (
         <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-panel">
           <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-4">
@@ -40,12 +37,11 @@ export default function Home() {
             <ThemeToggle />
           </div>
 
-          <div className="flex justify-center pb-1">
+          <div className="flex justify-center pb-3">
             <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
           </div>
-          <SportSelector value={sport} onChange={setSport} />
 
-          <div className="sp-scroll mt-3 min-h-0 flex-1 overflow-y-auto">
+          <div className="sp-scroll min-h-0 flex-1 overflow-y-auto border-t border-line">
             {selectedSpot ? (
               <SpotSheet
                 spotId={selectedSpot.id}
@@ -57,7 +53,7 @@ export default function Home() {
                 variant="panel"
               />
             ) : (
-              <SidebarEmptyState sport={sport} />
+              <SidebarEmptyState />
             )}
           </div>
         </aside>
@@ -70,7 +66,6 @@ export default function Home() {
           <MapView
             spots={spots}
             zones={zones}
-            sport={sport}
             userLocation={geo.location}
             onSpotClick={handleSpotClick}
           />
@@ -109,21 +104,17 @@ export default function Home() {
           quell'area (absolute, bottom:0 al suo interno), quindi qui la
           pillola ora resta sempre raggiungibile anche a scheda aperta —
           si può scorrere le fasce orarie mentre si guardano i dati di uno
-          spot, come prima del redesign a "isola". Solo mobile: su desktop
-          gli stessi controlli vivono nell'aside. */}
+          spot. Solo mobile: su desktop lo stesso controllo vive nell'aside. */}
       {!isDesktop && (
-        <div className="shrink-0 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
-          <div className="flex justify-center pt-2.5">
-            <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
-          </div>
-          <SportSelector value={sport} onChange={setSport} />
+        <div className="flex shrink-0 justify-center border-t border-line bg-panel pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5">
+          <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
         </div>
       )}
     </div>
   );
 }
 
-function SidebarEmptyState({ sport }: { sport: "surf" | "kayak" }) {
+function SidebarEmptyState() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden className="text-ink-3">
@@ -136,9 +127,8 @@ function SidebarEmptyState({ sport }: { sport: "surf" | "kayak" }) {
         <circle cx="12" cy="9.3" r="2.4" stroke="currentColor" strokeWidth="1.4" />
       </svg>
       <p className="text-[13px] leading-snug text-ink-3">
-        {sport === "surf"
-          ? "Seleziona uno spot sulla mappa per vedere le condizioni in dettaglio."
-          : "Le zone kayak mostrano vento e direzione direttamente sui marker della mappa."}
+        Seleziona uno spot sulla mappa per vedere le condizioni in dettaglio. Le zone kayak
+        mostrano vento e direzione direttamente sui marker.
       </p>
     </div>
   );
