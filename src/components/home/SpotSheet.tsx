@@ -49,7 +49,7 @@ const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: string
 };
 
 const SEA_CONDITION_LABEL: Record<SeaCondition, string> = {
-  vetroso: "Vetroso",
+  vetroso: "Glassy",
   organizzato: "Organizzato",
   parzialmente_organizzato: "Parz. organizzato",
   mosso: "Mosso",
