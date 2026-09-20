@@ -38,11 +38,16 @@ type Props = {
  * si apre da solo (l'utente lo apre dal bottone account), niente livello
  * scelto scheda per scheda — si sceglie una volta in fase di registrazione
  * e da lì in poi l'app lo applica in automatico (vedi useAuth.ts).
+ *
+ * Intestazione con badge+titolo+sottotitolo che cambia per stato, invece del
+ * solo tab switcher in un angolo — stesso linguaggio "instrument panel" del
+ * resto dell'app (accento ciano, sfondo con blur, card arrotondate).
  */
 export function AuthModal({ open, onClose, user, surfLevel }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [level, setLevel] = useState<SurfLevel>("principiante");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +58,7 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
   const resetAndClose = () => {
     setEmail("");
     setPassword("");
+    setShowPassword(false);
     setError(null);
     setCheckEmail(false);
     setLoading(false);
@@ -123,185 +129,313 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
     }
   };
 
+  const badge = user ? <PersonIcon /> : checkEmail ? <MailIcon /> : <WaveIcon />;
+  const title = user
+    ? "Il tuo account"
+    : checkEmail
+      ? "Controlla la tua email"
+      : mode === "login"
+        ? "Bentornato"
+        : "Crea il tuo account";
+  const subtitle = user
+    ? null
+    : checkEmail
+      ? null
+      : mode === "login"
+        ? "Le condizioni dei tuoi spot ti aspettano."
+        : "Il livello si sceglie una volta sola, poi l'app se lo ricorda.";
+
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={resetAndClose}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border border-line bg-panel p-5 shadow-[0_20px_60px_rgb(0_0_0/0.4)]"
+        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_20px_60px_rgb(0_0_0/0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {user ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start justify-between">
-              <h2 className="text-[16px] font-semibold text-ink">Il tuo account</h2>
+        <div className="relative bg-gradient-to-b from-accent/[0.12] to-transparent px-5 pb-4 pt-5">
+          <button
+            type="button"
+            onClick={resetAndClose}
+            aria-label="Chiudi"
+            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
+          >
+            <CloseIcon />
+          </button>
+
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
+            {badge}
+          </div>
+
+          <h2 className="mt-3 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+            {title}
+          </h2>
+          {subtitle && <p className="mt-1 text-[13px] leading-snug text-ink-2">{subtitle}</p>}
+
+          {!user && !checkEmail && (
+            <div className="mt-4 flex gap-1 rounded-lg bg-card p-1">
               <button
                 type="button"
-                onClick={resetAndClose}
-                aria-label="Chiudi"
-                className="-mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 hover:bg-card-2 hover:text-ink"
+                onClick={() => setMode("login")}
+                className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
+                  mode === "login" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
+                }`}
               >
-                <CloseIcon />
+                Accedi
               </button>
-            </div>
-
-            <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-              <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                Email
-              </span>
-              <span className="text-[13px] text-ink">{user.email}</span>
-            </div>
-
-            <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-              <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                Livello surf
-              </span>
-              <span className="text-[13px] text-ink">{LEVEL_LABEL[surfLevel]}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loading}
-              className="rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-card-2 hover:text-ink disabled:opacity-50"
-            >
-              Esci
-            </button>
-          </div>
-        ) : checkEmail ? (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-[16px] font-semibold text-ink">Controlla la tua email</h2>
-            <p className="text-[13px] leading-snug text-ink-2">
-              Ti abbiamo inviato un link di conferma a <strong>{email}</strong>. Apri il link per
-              attivare l&apos;account, poi torna qui ad accedere.
-            </p>
-            <button
-              type="button"
-              onClick={resetAndClose}
-              className="self-start rounded-lg bg-data px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft"
-            >
-              Ho capito
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start justify-between">
-              <div className="flex gap-1 rounded-lg bg-card p-1">
-                <button
-                  type="button"
-                  onClick={() => setMode("login")}
-                  className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
-                    mode === "login" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
-                  }`}
-                >
-                  Accedi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("signup")}
-                  className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
-                    mode === "signup" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
-                  }`}
-                >
-                  Registrati
-                </button>
-              </div>
               <button
                 type="button"
-                onClick={resetAndClose}
-                aria-label="Chiudi"
-                className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-card-2 hover:text-ink"
+                onClick={() => setMode("signup")}
+                className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
+                  mode === "signup" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
+                }`}
               >
-                <CloseIcon />
+                Registrati
               </button>
             </div>
+          )}
+        </div>
 
-            <button
-              type="button"
-              onClick={handleGoogleAuth}
-              disabled={loading}
-              className="flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-card-2 disabled:opacity-50"
-            >
-              <GoogleIcon />
-              Continua con Google
-            </button>
-
-            <div className="flex items-center gap-2 text-[11px] text-ink-3">
-              <span className="h-px flex-1 bg-line" />
-              oppure
-              <span className="h-px flex-1 bg-line" />
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+        <div className="px-5 pb-5">
+          {user ? (
+            <div className="flex flex-col gap-3">
+              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
                   Email
                 </span>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
-                />
-              </label>
+                <span className="text-[13px] text-ink">{user.email}</span>
+              </div>
 
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
-                  Password
+              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+                  Livello surf
                 </span>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
-                />
-              </label>
-
-              {mode === "signup" && (
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
-                    Livello surf
-                  </span>
-                  <div className="flex gap-1">
-                    {(["principiante", "praticante"] as const).map((l) => (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => setLevel(l)}
-                        aria-pressed={level === l}
-                        className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                          level === l
-                            ? "bg-line text-ink"
-                            : "border border-line text-ink-2 hover:bg-card-2"
-                        }`}
-                      >
-                        {LEVEL_LABEL[l]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {error && <p className="text-[12px] text-risk-red">{error}</p>}
+                <span className="text-[13px] text-ink">{LEVEL_LABEL[surfLevel]}</span>
+              </div>
 
               <button
-                type="submit"
+                type="button"
+                onClick={handleLogout}
                 disabled={loading}
-                className="mt-1 rounded-lg bg-data px-3 py-2 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+                className="rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-card-2 hover:text-ink disabled:opacity-50"
               >
-                {loading ? "Un attimo…" : mode === "login" ? "Accedi" : "Crea account"}
+                Esci
               </button>
-            </form>
-          </div>
-        )}
+            </div>
+          ) : checkEmail ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-[13px] leading-snug text-ink-2">
+                Ti abbiamo inviato un link di conferma a <strong className="text-ink">{email}</strong>.
+                Apri il link per attivare l&apos;account, poi torna qui ad accedere.
+              </p>
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="self-start rounded-lg bg-data px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft"
+              >
+                Ho capito
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={loading}
+                className="flex items-center justify-center gap-2 rounded-xl border border-line px-3 py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-card-2 disabled:opacity-50"
+              >
+                <GoogleIcon />
+                Continua con Google
+              </button>
+
+              <div className="flex items-center gap-2 text-[11px] text-ink-3">
+                <span className="h-px flex-1 bg-line" />
+                oppure
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+                    Email
+                  </span>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+                      <MailIcon small />
+                    </span>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-[13px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                    />
+                  </div>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+                    Password
+                  </span>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+                      <LockIcon />
+                    </span>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-10 text-[13px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Nascondi password" : "Mostra password"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
+                    >
+                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                    </button>
+                  </div>
+                </label>
+
+                {mode === "signup" && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+                      Livello surf
+                    </span>
+                    <div className="flex gap-1 rounded-xl bg-card p-1">
+                      {(["principiante", "praticante"] as const).map((l) => (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => setLevel(l)}
+                          aria-pressed={level === l}
+                          className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                            level === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
+                          }`}
+                        >
+                          {LEVEL_LABEL[l]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {error && <p className="text-[12px] text-risk-red">{error}</p>}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="mt-1 rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+                >
+                  {loading ? "Un attimo…" : mode === "login" ? "Accedi" : "Crea account"}
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+function WaveIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path
+        d="M2 12.5c1.4 0 1.4-2 2.8-2s1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2 16.5c1.4 0 1.4-2 2.8-2s1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.5"
+      />
+      <circle cx="14.5" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function PersonIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <circle cx="9" cy="6" r="2.9" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M3.2 15.2c.8-3.2 3.2-5.1 5.8-5.1s5 1.9 5.8 5.1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function MailIcon({ small = false }: { small?: boolean }) {
+  const s = small ? 15 : 18;
+  return (
+    <svg width={s} height={s} viewBox="0 0 18 18" fill="none" aria-hidden>
+      <rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="m2.8 4.8 6.2 5 6.2-5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <rect x="3.5" y="8" width="11" height="7.5" rx="1.8" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M5.8 8V5.8a3.2 3.2 0 0 1 6.4 0V8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <path
+        d="M1.5 9S4.5 3.5 9 3.5 16.5 9 16.5 9 13.5 14.5 9 14.5 1.5 9 1.5 9Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="9" cy="9" r="2.3" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <path
+        d="M2.6 2.6l12.8 12.8M7.6 7.75a2.3 2.3 0 0 0 3.2 3.2M5.3 5.2C3.2 6.4 1.5 9 1.5 9s3 5.5 7.5 5.5c1.3 0 2.5-.4 3.5-1.05M9 3.5c4.5 0 7.5 5.5 7.5 5.5s-.6 1.1-1.7 2.35"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
