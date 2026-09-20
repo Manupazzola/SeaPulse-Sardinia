@@ -11,14 +11,15 @@ const SARDEGNA_ZOOM = 6.6;
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
 const SECRET_SPOT_MIN_ZOOM = 11;
 /**
- * Sotto questo zoom (poco più ampio della vista isola intera) i marker zona
- * spariscono del tutto, invece di continuare a spostarsi/riavvicinarsi tra
- * loro: chi zooma out così tanto da vedere Corsica/Sicilia/il continente non
- * è più interessato al vento attuale su un tratto di costa specifico (scelta
- * dell'utente, alternativa più semplice del tentare di "posizionarle bene"
- * a ogni zoom).
+ * Sotto questo zoom i marker zona spariscono del tutto, invece di continuare
+ * a spostarsi/riavvicinarsi tra loro: chi zooma out così tanto non è più
+ * interessato al vento attuale su un tratto di costa specifico (scelta
+ * dell'utente, alternativa più semplice del tentare di "posizionarle bene" a
+ * ogni zoom). Alzata da 5.5: a quella soglia si vedeva ancora troppo
+ * movimento dei marker prima che sparissero (segnalato dall'utente) — ora
+ * spariscono prima, più vicino allo zoom di apertura dell'app (6.6).
  */
-const ZONE_MIN_ZOOM = 5.5;
+const ZONE_MIN_ZOOM = 6.1;
 
 const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 
@@ -31,6 +32,13 @@ const RISK_COLOR: Record<RiskColor, string> = {
 
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
+/** Colore neutro per la modalità onde: non esiste (ancora) una scala di
+ *  rischio onda per zona confermata con l'istruttore (solo quella vento lo
+ *  è, vedi windIntensity.ts) — l'anello in modalità onde resta quindi un
+ *  indicatore neutro "dato presente", mai un semaforo inventato. */
+const WAVE_NEUTRAL = "#2fbedc";
+
+export type ZoneMode = "wind" | "wave";
 
 /** Quanto spostare il marker zona al largo, in pixel schermo: a zoom
  *  normale/ravvicinato dà la distanza "giusta" (verificata in Chrome). */
@@ -124,11 +132,14 @@ function offshoreLngLat(
 export function MapView({
   spots,
   zones,
+  zoneMode,
   userLocation,
   onSpotClick,
 }: {
   spots: HomeSpot[];
   zones: HomeZone[];
+  /** "wind" (default logico) mostra kt+direzione vento, "wave" altezza onda in metri. */
+  zoneMode: ZoneMode;
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
 }) {
@@ -226,11 +237,13 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone (pastiglia vento): visibili insieme agli spot (niente più
+  // Marker zone ("ago strumento"): visibili insieme agli spot (niente più
   // selettore sport, la mappa mostra subito tutto) fino a ZONE_MIN_ZOOM —
   // sotto spariscono (vedi updateZoneMarkers). Due linguaggi visivi distinti
   // (cerchio grande con numero vs puntino piccolo) apposta per non essere
-  // confusi dove sono vicini, es. Porto Torres.
+  // confusi dove sono vicini, es. Porto Torres. `zoneMode` sceglie cosa il
+  // cerchio mostra (vento o onda) — stesso ago, stessa meccanica di
+  // rotazione, cambia solo quale grandezza alimenta valore/direzione.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -239,7 +252,13 @@ export function MapView({
     zoneMarkersRef.current = [];
 
     zoneMarkersRef.current = zones.map((zone) => {
-      const color = zone.windColor ? RISK_COLOR[zone.windColor] : NO_DATA;
+      const isWind = zoneMode === "wind";
+      const hasData = isWind ? zone.windSpeedKt !== null : zone.waveHeightM !== null;
+      // Vento: colore = scala di intensità confermata con l'istruttore (vedi
+      // windIntensity.ts). Onda: nessuna scala equivalente esiste ancora, quindi
+      // l'anello resta neutro (mai un semaforo inventato) — solo "dato presente / assente".
+      const color = !hasData ? NO_DATA : isWind ? RISK_COLOR[zone.windColor!] : WAVE_NEUTRAL;
+      const directionDeg = isWind ? zone.windDirectionDeg : zone.waveDirectionDeg;
 
       const el = document.createElement("div");
       el.title = zone.name;
@@ -253,33 +272,52 @@ export function MapView({
         backdrop-filter: blur(6px);
       `;
 
-      // Freccia direzione vento: un ticchettio che gira sul bordo del cerchio,
-      // così non copre mai il numero al centro. Punta VERSO dove soffia il
-      // vento (stessa convenzione della bussola CompassArrow); il colore del
-      // bordo del marker porta già l'intensità, la freccia aggiunge solo la
-      // direzione.
-      if (zone.windDirectionDeg !== null) {
-        const arrowRotation = (zone.windDirectionDeg + 180) % 360;
+      // Ago come lancetta di un tachimetro: sta SOLO nella corona esterna
+      // (raggio 16-23 dal centro, mai più vicino), il numero al centro resta
+      // sulla propria "quadrante digitale" separata. Prima l'ago arrivava
+      // quasi al centro assumendo che puntasse sempre "in su": ruotando a
+      // qualunque grado 0-360° (segnalato dall'utente — capita di puntare
+      // dritto sopra "kt"/"m"), qualunque forma che si avvicini al centro
+      // finisce PRIMA O POI sopra al testo, qualunque distanza si scelga.
+      // Tenendola sempre a raggio ≥16 (fuori dall'ingombro del testo, che è
+      // ~10×10px) la si esclude per costruzione, a ogni angolo.
+      if (directionDeg !== null) {
+        const arrowRotation = (directionDeg + 180) % 360;
         const arrow = document.createElement("div");
         arrow.style.cssText = `
           position: absolute; inset: 0; pointer-events: none;
           transform: rotate(${arrowRotation}deg);
         `;
-        arrow.innerHTML =
-          '<svg width="52" height="52" viewBox="0 0 52 52"><path d="M26 5 21.5 14h9z" fill="#f1f7fa"/></svg>';
+        arrow.innerHTML = `<svg width="52" height="52" viewBox="0 0 52 52">
+          <path d="M26 3 L31 10 L21 10 Z"
+            fill="#f1f7fa" stroke="${SURFACE}" stroke-width="1.2" stroke-linejoin="round" />
+        </svg>`;
         el.append(arrow);
       }
 
+      // Contenitore separato (position:relative + z-index) per numero+unità:
+      // un elemento posizionato dipinge SEMPRE sopra ai fratelli statici,
+      // indipendentemente dall'ordine nel DOM — senza questo l'ago (anche
+      // lui posizionato) finiva sopra al numero e lo copriva.
+      const readout = document.createElement("div");
+      readout.style.cssText =
+        "position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;";
+
       const value = document.createElement("span");
-      value.textContent = zone.windSpeedKt !== null ? String(Math.round(zone.windSpeedKt)) : "–";
+      value.textContent = !hasData
+        ? "–"
+        : isWind
+          ? String(Math.round(zone.windSpeedKt!))
+          : zone.waveHeightM!.toFixed(1);
       value.style.cssText =
         "font-size:15px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
 
       const unit = document.createElement("span");
-      unit.textContent = "kt";
+      unit.textContent = isWind ? "kt" : "m";
       unit.style.cssText = "font-size:9px; line-height:1; color:#83a2b8; letter-spacing:0.04em;";
 
-      el.append(value, unit);
+      readout.append(value, unit);
+      el.append(readout);
 
       if (map.getZoom() < ZONE_MIN_ZOOM) el.style.display = "none";
 
@@ -290,7 +328,7 @@ export function MapView({
 
       return { marker, zone };
     });
-  }, [zones]);
+  }, [zones, zoneMode]);
 
   // Marker spot surf: sempre visibili, insieme alle zone kayak.
   useEffect(() => {

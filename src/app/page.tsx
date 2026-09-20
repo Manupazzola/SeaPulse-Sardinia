@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MapView } from "@/components/home/MapView";
+import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
+import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { SpotSheet } from "@/components/home/SpotSheet";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { AccountButton } from "@/components/home/AccountButton";
@@ -17,6 +18,7 @@ import { useIsDesktop } from "@/lib/home/useIsDesktop";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
+  const [zoneMode, setZoneMode] = useState<ZoneMode>("wind");
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
@@ -57,6 +59,7 @@ export default function Home() {
         <MapView
           spots={spots}
           zones={zones}
+          zoneMode={zoneMode}
           userLocation={geo.location}
           onSpotClick={handleSpotClick}
         />
@@ -87,7 +90,15 @@ export default function Home() {
         />
       )}
 
-      <div className="absolute inset-x-0 z-30 flex justify-center bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+      <div className="absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+        <ZoneModeToggle mode={zoneMode} onChange={setZoneMode} />
+      </div>
+
+      {/* pointer-events-none sul contenitore intera-larghezza: da solo
+          intercetterebbe i click anche nelle zone vuote ai lati della
+          pillola (z-30 sopra al toggle vento/onde a z-20 sotto), bloccandolo
+          — riattivato solo sulla pillola vera e propria col figlio diretto. */}
+      <div className="absolute inset-x-0 z-30 flex justify-center bottom-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none [&>*]:pointer-events-auto">
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
       </div>
 

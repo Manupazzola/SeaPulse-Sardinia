@@ -34,6 +34,11 @@ export type HomeZone = ZoneBase & {
   windSpeedKt: number | null;
   /** Direzione meteo (da dove arriva il vento), gradi 0-360: disegna la freccia sul marker. */
   windDirectionDeg: number | null;
+  /** Altezza onda combinata (swell + wind wave, somma quadratica): stessa
+   *  grandezza mostrata nella scheda spot, qui a livello di zona. */
+  waveHeightM: number | null;
+  /** Direzione di provenienza dello swell (o, in assenza, del wind wave), gradi 0-360. */
+  waveDirectionDeg: number | null;
 };
 
 export type HomeDataState = {
@@ -54,6 +59,9 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const [zonesBase, setZonesBase] = useState<ZoneBase[] | null>(null);
   const [windByZoneId, setWindByZoneId] = useState<
     Map<number, { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }>
+  >(new Map());
+  const [waveByZoneId, setWaveByZoneId] = useState<
+    Map<number, { heightM: number | null; directionDeg: number | null }>
   >(new Map());
   const [error, setError] = useState<string | null>(null);
 
@@ -121,33 +129,68 @@ export function useHomeData(hourOffset: number): HomeDataState {
     const gridCellIds = [...new Set(zonesBase.map((z) => z.gridCellId))];
 
     (async () => {
-      const { data, error: fetchError } = await supabase
-        .from("forecast_cache_wind")
-        .select("grid_cell_id, wind_speed_10m_kt, wind_direction_10m_deg")
-        .in("grid_cell_id", gridCellIds)
-        .eq("forecast_time", forecastTime);
+      const [windRes, marineRes] = await Promise.all([
+        supabase
+          .from("forecast_cache_wind")
+          .select("grid_cell_id, wind_speed_10m_kt, wind_direction_10m_deg")
+          .in("grid_cell_id", gridCellIds)
+          .eq("forecast_time", forecastTime),
+        supabase
+          .from("forecast_cache_marine")
+          .select(
+            "grid_cell_id, swell_wave_height_m, swell_wave_direction_deg, wind_wave_height_m, wind_wave_direction_deg",
+          )
+          .in("grid_cell_id", gridCellIds)
+          .eq("forecast_time", forecastTime),
+      ]);
       if (cancelled) return;
 
-      if (fetchError) {
-        setError(fetchError.message);
+      if (windRes.error) {
+        setError(windRes.error.message);
+        return;
+      }
+      if (marineRes.error) {
+        setError(marineRes.error.message);
         return;
       }
 
-      const rowByCell = new Map(data.map((r) => [r.grid_cell_id, r]));
-      const next = new Map<
+      const windRowByCell = new Map(windRes.data.map((r) => [r.grid_cell_id, r]));
+      const nextWind = new Map<
         number,
         { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }
       >();
       for (const zone of zonesBase) {
-        const row = rowByCell.get(zone.gridCellId);
+        const row = windRowByCell.get(zone.gridCellId);
         const speed = row?.wind_speed_10m_kt ?? null;
-        next.set(zone.id, {
+        nextWind.set(zone.id, {
           color: speed !== null ? windIntensityColor(speed) : null,
           speedKt: speed,
           directionDeg: row?.wind_direction_10m_deg ?? null,
         });
       }
-      setWindByZoneId(next);
+      setWindByZoneId(nextWind);
+
+      const marineRowByCell = new Map(marineRes.data.map((r) => [r.grid_cell_id, r]));
+      const nextWave = new Map<number, { heightM: number | null; directionDeg: number | null }>();
+      for (const zone of zonesBase) {
+        const row = marineRowByCell.get(zone.gridCellId);
+        const swell = row?.swell_wave_height_m ?? null;
+        const windWave = row?.wind_wave_height_m ?? null;
+        // Somma quadratica (significant wave height combinata), stessa
+        // convenzione oceanografica di "wave_height" — qui ricostruita perché
+        // la cache persiste solo le due componenti separate, non il totale
+        // già combinato che Open-Meteo restituisce (usato solo a runtime nel
+        // cron per il rischio kayak, mai salvato).
+        const heightM =
+          swell !== null && windWave !== null
+            ? Math.sqrt(swell ** 2 + windWave ** 2)
+            : (swell ?? windWave);
+        nextWave.set(zone.id, {
+          heightM,
+          directionDeg: row?.swell_wave_direction_deg ?? row?.wind_wave_direction_deg ?? null,
+        });
+      }
+      setWaveByZoneId(nextWave);
     })();
 
     return () => {
@@ -158,11 +201,14 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const zones =
     zonesBase?.map((z) => {
       const wind = windByZoneId.get(z.id);
+      const wave = waveByZoneId.get(z.id);
       return {
         ...z,
         windColor: wind?.color ?? null,
         windSpeedKt: wind?.speedKt ?? null,
         windDirectionDeg: wind?.directionDeg ?? null,
+        waveHeightM: wave?.heightM ?? null,
+        waveDirectionDeg: wave?.directionDeg ?? null,
       };
     }) ?? null;
 
