@@ -31,25 +31,33 @@ type Props = {
   onClose: () => void;
   user: User | null;
   surfLevel: SurfLevel;
+  /** true se l'utente è loggato ma non ha ancora scelto davvero un livello
+   *  (tipico di un primo accesso con Google — vedi useAuth.ts). */
+  needsLevelSetup: boolean;
+  onSetSurfLevel: (level: SurfLevel) => Promise<void>;
 };
 
 /**
  * Un solo modale per login/registrazione/stato account: mai un prompt che
- * si apre da solo (l'utente lo apre dal bottone account), niente livello
- * scelto scheda per scheda — si sceglie una volta in fase di registrazione
- * e da lì in poi l'app lo applica in automatico (vedi useAuth.ts).
+ * si apre da solo (l'utente lo apre dal bottone account) — con un'unica
+ * eccezione voluta: se l'account è loggato ma senza un livello davvero
+ * scelto (needsLevelSetup), il modale può essere aperto una volta da
+ * page.tsx per chiederlo, perché in quel caso il default non è una
+ * comodità ma un dato mancante che serve al resto dell'app.
  *
  * Intestazione con badge+titolo+sottotitolo che cambia per stato, invece del
  * solo tab switcher in un angolo — stesso linguaggio "instrument panel" del
  * resto dell'app (accento ciano, sfondo con blur, card arrotondate).
  */
-export function AuthModal({ open, onClose, user, surfLevel }: Props) {
+export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onSetSurfLevel }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [level, setLevel] = useState<SurfLevel>("principiante");
+  const [pickedLevel, setPickedLevel] = useState<SurfLevel>("principiante");
   const [loading, setLoading] = useState(false);
+  const [levelSaving, setLevelSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
 
@@ -114,8 +122,8 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
   // l'account al primo accesso se non esiste già. Il browser lascia questa
   // pagina per andare su Google, quindi non c'è altro da gestire qui oltre
   // all'eventuale errore nell'avvio del flusso. Chi arriva così non ha
-  // scelto un livello in un form (non esiste con OAuth): parte dal default
-  // e potrà cambiarlo in futuro (vedi useAuth.ts, nessun crash o buco).
+  // potuto scegliere un livello (Google non lo sa) — vedi needsLevelSetup:
+  // l'app lo chiederà esplicitamente al ritorno, invece di indovinare.
   const handleGoogleAuth = async () => {
     setError(null);
     setLoading(true);
@@ -129,21 +137,52 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
     }
   };
 
-  const badge = user ? <PersonIcon /> : checkEmail ? <MailIcon /> : <WaveIcon />;
-  const title = user
-    ? "Il tuo account"
-    : checkEmail
-      ? "Controlla la tua email"
-      : mode === "login"
-        ? "Bentornato"
-        : "Crea il tuo account";
-  const subtitle = user
-    ? null
-    : checkEmail
+  const handleConfirmLevel = async () => {
+    setLoading(true);
+    await onSetSurfLevel(pickedLevel);
+    setLoading(false);
+    resetAndClose();
+  };
+
+  // Cambio livello dalla scheda account: si applica al tap, senza un
+  // bottone "conferma" a parte — è una modifica di un valore già impostato,
+  // non la scelta iniziale forzata di needsLevelSetup.
+  const handleChangeLevel = async (l: SurfLevel) => {
+    if (l === surfLevel || levelSaving) return;
+    setLevelSaving(true);
+    await onSetSurfLevel(l);
+    setLevelSaving(false);
+  };
+
+  const showLevelSetup = user && needsLevelSetup;
+
+  const badge = showLevelSetup ? (
+    <WaveIcon />
+  ) : user ? (
+    <PersonIcon />
+  ) : checkEmail ? (
+    <MailIcon />
+  ) : (
+    <WaveIcon />
+  );
+  const title = showLevelSetup
+    ? "Un'ultima cosa"
+    : user
+      ? "Il tuo account"
+      : checkEmail
+        ? "Controlla la tua email"
+        : mode === "login"
+          ? "Bentornato"
+          : "Crea il tuo account";
+  const subtitle = showLevelSetup
+    ? "Che livello sei in acqua? Lo usiamo per calibrare le condizioni."
+    : user
       ? null
-      : mode === "login"
-        ? "Le condizioni dei tuoi spot ti aspettano."
-        : "Il livello si sceglie una volta sola, poi l'app se lo ricorda.";
+      : checkEmail
+        ? null
+        : mode === "login"
+          ? "Le condizioni dei tuoi spot ti aspettano."
+          : "Il livello si sceglie una volta sola, poi l'app se lo ricorda.";
 
   return (
     <div
@@ -198,7 +237,33 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
         </div>
 
         <div className="px-5 pb-5">
-          {user ? (
+          {showLevelSetup ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex gap-1 rounded-xl bg-card p-1">
+                {(["principiante", "praticante"] as const).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setPickedLevel(l)}
+                    aria-pressed={pickedLevel === l}
+                    className={`flex-1 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+                      pickedLevel === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
+                    }`}
+                  >
+                    {LEVEL_LABEL[l]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleConfirmLevel}
+                disabled={loading}
+                className="rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+              >
+                {loading ? "Un attimo…" : "Conferma"}
+              </button>
+            </div>
+          ) : user ? (
             <div className="flex flex-col gap-3">
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
                 <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
@@ -211,7 +276,22 @@ export function AuthModal({ open, onClose, user, surfLevel }: Props) {
                 <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
                   Livello surf
                 </span>
-                <span className="text-[13px] text-ink">{LEVEL_LABEL[surfLevel]}</span>
+                <div className="mt-1.5 flex gap-1 rounded-lg bg-card p-1">
+                  {(["principiante", "praticante"] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => handleChangeLevel(l)}
+                      disabled={levelSaving}
+                      aria-pressed={surfLevel === l}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60 ${
+                        surfLevel === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
+                      }`}
+                    >
+                      {LEVEL_LABEL[l]}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapView } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
@@ -21,11 +21,25 @@ export default function Home() {
   const [authOpen, setAuthOpen] = useState(false);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const geo = useUserLocation();
-  const { user, surfLevel } = useAuth();
+  const { user, surfLevel, needsLevelSetup, setSurfLevel } = useAuth();
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel);
   const isDesktop = useIsDesktop();
 
   const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
+
+  // Unica eccezione al "mai un prompt che si apre da solo": un account
+  // loggato via Google non ha potuto scegliere un livello (Google non lo
+  // sa, vedi useAuth.ts) — va chiesto una volta, non tenuto in silenzio sul
+  // default. Un ref, non uno stato, per aprirlo una sola volta a sessione:
+  // se l'utente lo chiude senza scegliere, non lo riapriamo da soli di
+  // nuovo (resta comunque raggiungibile dal bottone account).
+  const autoOpenedForLevelSetup = useRef(false);
+  useEffect(() => {
+    if (user && needsLevelSetup && !autoOpenedForLevelSetup.current) {
+      autoOpenedForLevelSetup.current = true;
+      setAuthOpen(true);
+    }
+  }, [user, needsLevelSetup]);
 
   return (
     // Mappa sempre a piena altezza/larghezza, mobile e desktop: niente più
@@ -77,9 +91,17 @@ export default function Home() {
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
       </div>
 
-      {/* Mai aperto da solo: solo su tap del bottone account (nessun prompt
-          di login automatico se non loggati, come richiesto). */}
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} user={user} surfLevel={surfLevel} />
+      {/* Aperto solo su tap del bottone account, tranne l'eccezione sopra
+          (livello mancante dopo un accesso Google). Nessun prompt di login
+          automatico se non loggati, come richiesto in origine. */}
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        user={user}
+        surfLevel={surfLevel}
+        needsLevelSetup={needsLevelSetup}
+        onSetSurfLevel={setSurfLevel}
+      />
     </div>
   );
 }
