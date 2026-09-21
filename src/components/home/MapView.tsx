@@ -195,6 +195,22 @@ export function MapView({
     });
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
+    // MapLibre apre da solo il testo dell'attribuzione la prima volta che ha
+    // qualcosa da mostrare (compliance verso il fornitore dati, non un
+    // bug) — su schermi stretti quel testo esteso va a sbattere contro la
+    // pillola dell'ora, ancorata al centro proprio sopra (segnalato
+    // dall'utente). Si richiude solo quella primissima apertura automatica,
+    // una volta sola: un tap successivo dell'utente sul bottone "i" resta
+    // libero di aprirla (l'observer si disconnette subito dopo).
+    const attribEl = containerRef.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    if (attribEl) {
+      const closeFirstAutoOpen = new MutationObserver(() => {
+        attribEl.removeAttribute("open");
+        closeFirstAutoOpen.disconnect();
+      });
+      closeFirstAutoOpen.observe(attribEl, { attributes: true, attributeFilter: ["open"] });
+    }
+
     const applySecretSpotVisibility = () => {
       const zoom = map.getZoom();
       for (const { marker, visibility } of spotMarkersRef.current) {
