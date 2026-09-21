@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ActiveSession, SessionReview } from "@/lib/home/useSession";
+import { MIN_SESSION_MINUTES, type ActiveSession, type SessionReview } from "@/lib/home/useSession";
 import type { CrowdLevel } from "@/lib/supabase/enums";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
 
-function formatElapsed(startedAt: string): string {
-  const ms = Date.now() - new Date(startedAt).getTime();
-  const totalMinutes = Math.max(0, Math.floor(ms / 60000));
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
+function elapsedMinutes(startedAt: string): number {
+  return Math.max(0, (Date.now() - new Date(startedAt).getTime()) / 60_000);
+}
+
+function formatElapsed(minutes: number): string {
+  const total = Math.floor(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return h > 0 ? `${h}h ${m}min` : `${m}min`;
 }
 
@@ -24,22 +27,35 @@ type Props = {
  * la apre per chiudere la sessione con una recensione facoltativa. Un solo
  * bottone "Chiudi sessione" — se i campi sono vuoti si chiude senza
  * recensione, altrimenti la recensione è salvata insieme alla chiusura.
+ *
+ * Sotto MIN_SESSION_MINUTES niente form: chiudere una sessione aperta da
+ * pochi minuti (tap per sbaglio, ripensamento) non deve chiedere nulla —
+ * richiesta esplicita dell'utente. useSession.ts la cancella del tutto in
+ * quel caso, quindi qui basta non mostrare campi che tanto non verrebbero
+ * salvati.
  */
 export function SessionPill({ session, onEnd }: Props) {
   const [expanded, setExpanded] = useState(false);
-  const [elapsed, setElapsed] = useState(() => formatElapsed(session.startedAt));
+  const [minutes, setMinutes] = useState(() => elapsedMinutes(session.startedAt));
   const [conditions, setConditions] = useState("");
   const [crowd, setCrowd] = useState<CrowdLevel | null>(null);
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    const id = setInterval(() => setElapsed(formatElapsed(session.startedAt)), 30_000);
+    const id = setInterval(() => setMinutes(elapsedMinutes(session.startedAt)), 30_000);
     return () => clearInterval(id);
   }, [session.startedAt]);
 
+  const canReview = minutes >= MIN_SESSION_MINUTES;
+  const elapsed = formatElapsed(minutes);
+
   const handleClose = async () => {
     setClosing(true);
-    await onEnd({ perceivedConditions: conditions || undefined, crowdLevel: crowd ?? undefined });
+    await onEnd(
+      canReview
+        ? { perceivedConditions: conditions || undefined, crowdLevel: crowd ?? undefined }
+        : undefined,
+    );
     setClosing(false);
   };
 
@@ -76,41 +92,48 @@ export function SessionPill({ session, onEnd }: Props) {
         </button>
       </div>
 
-      <div className="mt-3 flex flex-col gap-2.5">
-        <label className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
-            Condizioni percepite (facoltativo)
-          </span>
-          <input
-            type="text"
-            value={conditions}
-            onChange={(e) => setConditions(e.target.value)}
-            placeholder="es. onda pulita, poco vento"
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
-          />
-        </label>
+      {canReview ? (
+        <div className="mt-3 flex flex-col gap-2.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+              Condizioni percepite (facoltativo)
+            </span>
+            <input
+              type="text"
+              value={conditions}
+              onChange={(e) => setConditions(e.target.value)}
+              placeholder="es. onda pulita, poco vento"
+              className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+            />
+          </label>
 
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
-            Affollamento (facoltativo)
-          </span>
-          <div className="flex gap-1 rounded-lg bg-card p-1">
-            {(Object.keys(CROWD_LEVEL_LABEL) as CrowdLevel[]).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCrowd((current) => (current === c ? null : c))}
-                aria-pressed={crowd === c}
-                className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                  crowd === c ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
-                }`}
-              >
-                {CROWD_LEVEL_LABEL[c]}
-              </button>
-            ))}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+              Affollamento (facoltativo)
+            </span>
+            <div className="flex gap-1 rounded-lg bg-card p-1">
+              {(Object.keys(CROWD_LEVEL_LABEL) as CrowdLevel[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCrowd((current) => (current === c ? null : c))}
+                  aria-pressed={crowd === c}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                    crowd === c ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
+                  }`}
+                >
+                  {CROWD_LEVEL_LABEL[c]}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <p className="mt-3 text-[12px] leading-snug text-ink-3">
+          Tra {Math.ceil(MIN_SESSION_MINUTES - minutes)} min puoi lasciare una recensione veloce.
+          Chiudendo ora la sessione non viene salvata.
+        </p>
+      )}
 
       <button
         type="button"
@@ -118,7 +141,7 @@ export function SessionPill({ session, onEnd }: Props) {
         disabled={closing}
         className="mt-3.5 w-full rounded-lg bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
       >
-        {closing ? "Un attimo…" : "Chiudi sessione"}
+        {closing ? "Un attimo…" : canReview ? "Chiudi sessione" : "Annulla sessione"}
       </button>
     </div>
   );

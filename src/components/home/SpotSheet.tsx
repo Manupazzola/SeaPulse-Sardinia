@@ -73,6 +73,8 @@ type Props = {
   /** Livello dell'account (o il default se non loggato) — non più scelto qui,
    *  vedi useAuth.ts e AuthModal.tsx. */
   level: SurfLevel;
+  /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
+  hourOffset: number;
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
   variant?: "sheet" | "panel";
@@ -85,6 +87,7 @@ export function SpotSheet({
   spotName,
   detail,
   level,
+  hourOffset,
   onClose,
   variant = "sheet",
   session,
@@ -93,8 +96,9 @@ export function SpotSheet({
   const [view, setView] = useState<SheetView>("main");
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
   // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
-  // bussola compatto sempre visibile nella scheda principale.
-  const windNow = useWindNow(spotId);
+  // bussola compatto sempre visibile nella scheda principale. Segue hourOffset
+  // come il resto della scheda (non più fissa su "adesso").
+  const windNow = useWindNow(spotId, hourOffset);
   const bestWindow = useBestWindow(spotId, level);
 
   useEffect(() => {
@@ -207,7 +211,7 @@ export function SpotSheet({
                   type="button"
                   onClick={() => withViewTransition(() => setView("satellite"))}
                   aria-label="Apri la vista satellitare del vento"
-                  title="Vento in tempo reale — apri la vista satellitare"
+                  title="Vento — apri la vista satellitare"
                   className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full vt-wind-photo"
                 >
                   <img
@@ -268,13 +272,13 @@ export function SpotSheet({
 
           <BestWindowCard state={bestWindow} />
 
-          {session && (
-            <StartSessionButton spotId={spotId} spotName={spotName} session={session} />
-          )}
-
           <div className="flex flex-col gap-2">
             <SheetNavRow label="Dettaglio orario" hint="ogni 3h" onClick={() => setView("hourly")} />
           </div>
+
+          {session && (
+            <StartSessionButton spotId={spotId} spotName={spotName} session={session} />
+          )}
 
           <footer className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-3">
             <span className="flex items-center gap-1.5">

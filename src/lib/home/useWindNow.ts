@@ -19,18 +19,19 @@ export type WindNowState = {
 };
 
 /**
- * Vento "in tempo reale" per la bussola (brief): sempre l'ora corrente
- * (hourOffset 0), indipendente da quale ora è selezionata sullo slider HOME —
- * la bussola mostra "adesso", non l'ora che si sta esplorando altrove.
+ * Vento per la bussola: segue l'ora selezionata sullo slider HOME, come il
+ * resto della scheda spot — prima mostrava sempre hourOffset 0 ("adesso")
+ * indipendentemente dallo slider, scelta rivista perché leggeva come un bug
+ * (il resto della scheda cambiava, la bussola no, segnalato dall'utente).
  */
-export function useWindNow(spotId: number | null): WindNowState {
+export function useWindNow(spotId: number | null, hourOffset: number): WindNowState {
   const [state, setState] = useState<WindNowState>({ loading: true, error: null, data: null });
 
   useEffect(() => {
     if (spotId === null) return;
     let cancelled = false;
     const supabase = createClient();
-    const forecastTime = hourOffsetToTimestamp(0);
+    const forecastTime = hourOffsetToTimestamp(hourOffset);
 
     (async () => {
       setState({ loading: true, error: null, data: null });
@@ -71,7 +72,7 @@ export function useWindNow(spotId: number | null): WindNowState {
     return () => {
       cancelled = true;
     };
-  }, [spotId]);
+  }, [spotId, hourOffset]);
 
   return spotId === null ? { loading: false, error: null, data: null } : state;
 }

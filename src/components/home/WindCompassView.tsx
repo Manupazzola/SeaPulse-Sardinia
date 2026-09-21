@@ -55,7 +55,7 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet" }: P
 
   return (
     <SheetShell scroll={false} variant={variant}>
-      <SheetHeader title={spotName} subtitle="Vento in tempo reale" onBack={onBack} />
+      <SheetHeader title={spotName} subtitle="Vento" onBack={onBack} />
 
       {wind.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
       {wind.error && <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {wind.error}</p>}
@@ -88,7 +88,7 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet" }: P
           <div className="mt-3 flex items-end justify-between rounded-xl border border-line bg-card px-3 py-2.5">
             <div>
               <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                Vento adesso
+                Vento
               </span>
               <span className="mt-1.5 flex items-baseline gap-1">
                 <span className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">

@@ -6,6 +6,10 @@ import { createClient } from "@/lib/supabase/client";
 import type { CrowdLevel } from "@/lib/supabase/enums";
 
 const SPORT_ID = "surf";
+/** Sotto questa soglia una sessione non conta come "vera": chiudere subito
+ *  dopo l'apertura (tap per sbaglio, ripensamento) non deve chiedere una
+ *  recensione né lasciare traccia nel diario — richiesta esplicita dell'utente. */
+export const MIN_SESSION_MINUTES = 15;
 
 export type ActiveSession = {
   id: number;
@@ -97,6 +101,17 @@ export function useSession(user: User | null): SessionState {
     async (review?: SessionReview) => {
       if (!active) return;
       const supabase = createClient();
+      const elapsedMinutes = (Date.now() - new Date(active.startedAt).getTime()) / 60_000;
+
+      if (elapsedMinutes < MIN_SESSION_MINUTES) {
+        // Troppo corta per contare: si cancella del tutto, non resta come
+        // sessione "senza recensione" nel diario — non è mai stata chiesta
+        // nessuna recensione per arrivare qui (vedi SessionPill.tsx).
+        await supabase.from("sessions").delete().eq("id", active.id);
+        setActive(null);
+        return;
+      }
+
       const conditions = review?.perceivedConditions?.trim() || null;
       const hasReview = Boolean(conditions || review?.crowdLevel);
       await supabase

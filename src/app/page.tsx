@@ -88,6 +88,7 @@ export default function Home() {
           spotName={selectedSpot.name}
           detail={spotDetail}
           level={surfLevel}
+          hourOffset={hourOffset}
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
           session={user ? session : undefined}
