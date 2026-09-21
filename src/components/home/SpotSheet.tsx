@@ -6,6 +6,7 @@ import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
 import { satelliteThumbUrl } from "@/lib/home/satelliteThumb";
 import { useBestWindow } from "@/lib/home/useBestWindow";
+import type { SessionState } from "@/lib/home/useSession";
 import type { SurfLevel } from "@/lib/home/surfLevel";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
@@ -75,9 +76,19 @@ type Props = {
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
   variant?: "sheet" | "panel";
+  /** Diario sessioni (solo se loggato — vedi useSession.ts). undefined = utente non loggato, niente bottone. */
+  session?: SessionState;
 };
 
-export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = "sheet" }: Props) {
+export function SpotSheet({
+  spotId,
+  spotName,
+  detail,
+  level,
+  onClose,
+  variant = "sheet",
+  session,
+}: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
@@ -257,6 +268,10 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
 
           <BestWindowCard state={bestWindow} />
 
+          {session && (
+            <StartSessionButton spotId={spotId} spotName={spotName} session={session} />
+          )}
+
           <div className="flex flex-col gap-2">
             <SheetNavRow label="Dettaglio orario" hint="ogni 3h" onClick={() => setView("hourly")} />
           </div>
@@ -280,5 +295,47 @@ export function SpotSheet({ spotId, spotName, detail, level, onClose, variant = 
         </div>
       )}
     </SheetShell>
+  );
+}
+
+/**
+ * "Sto entrando in acqua": nasce il diario sessioni per questo spot (vedi
+ * useSession.ts) — nascosto del tutto se c'è già una sessione in corso da
+ * qualunque parte (un utente non può essere in acqua in due posti), con una
+ * nota che spiega perché invece di sparire senza spiegazioni.
+ */
+function StartSessionButton({
+  spotId,
+  spotName,
+  session,
+}: {
+  spotId: number;
+  spotName: string;
+  session: SessionState;
+}) {
+  const [starting, setStarting] = useState(false);
+
+  if (session.active) {
+    if (session.active.spotId === spotId) return null;
+    return (
+      <p className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
+        Hai già una sessione in corso a <strong className="text-ink-2">{session.active.spotName}</strong>.
+      </p>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        setStarting(true);
+        await session.start({ id: spotId, name: spotName });
+        setStarting(false);
+      }}
+      disabled={starting || session.loading}
+      className="flex items-center justify-center gap-2 rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+    >
+      {starting ? "Un attimo…" : "Sto entrando in acqua"}
+    </button>
   );
 }

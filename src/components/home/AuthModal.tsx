@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import type { SurfLevel } from "@/lib/home/surfLevel";
+import { useSessionHistory } from "@/lib/home/useSessionHistory";
+import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
 
 type Mode = "login" | "signup";
 
@@ -25,6 +27,17 @@ const LEVEL_LABEL: Record<SurfLevel, string> = {
   principiante: "Principiante",
   praticante: "Praticante",
 };
+
+const sessionDateFormatter = new Intl.DateTimeFormat("it-IT", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatSessionDate(iso: string): string {
+  return sessionDateFormatter.format(new Date(iso));
+}
 
 type Props = {
   open: boolean;
@@ -60,6 +73,10 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
   const [levelSaving, setLevelSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
+  const { entries: sessionHistory, loading: sessionHistoryLoading } = useSessionHistory(
+    user?.id ?? null,
+    open && !!user,
+  );
 
   if (!open) return null;
 
@@ -292,6 +309,42 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+                  Le mie sessioni
+                </span>
+                {sessionHistoryLoading ? (
+                  <p className="mt-1.5 text-[12px] text-ink-3">Carico…</p>
+                ) : !sessionHistory || sessionHistory.length === 0 ? (
+                  <p className="mt-1.5 text-[12px] text-ink-3">
+                    Nessuna sessione ancora registrata — parte quando tocchi &quot;Sto entrando in
+                    acqua&quot; nella scheda di uno spot.
+                  </p>
+                ) : (
+                  <ul className="sp-scroll mt-1.5 flex max-h-44 flex-col gap-2 overflow-y-auto pr-1">
+                    {sessionHistory.map((s) => (
+                      <li key={s.id} className="rounded-lg bg-card px-2.5 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[12px] font-medium text-ink">
+                            {s.spotName}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-ink-3">
+                            {formatSessionDate(s.startedAt)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-ink-3">
+                          {s.reviewSubmitted
+                            ? [s.crowdLevel && CROWD_LEVEL_LABEL[s.crowdLevel], s.perceivedConditions]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : "Nessuna recensione"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <button

@@ -310,6 +310,7 @@ export type Database = {
         Row: {
           created_at: string
           crowd_level: string | null
+          ended_at: string | null
           id: number
           kayak_zone_id: number | null
           perceived_conditions: string | null
@@ -322,6 +323,7 @@ export type Database = {
         Insert: {
           created_at?: string
           crowd_level?: string | null
+          ended_at?: string | null
           id?: never
           kayak_zone_id?: number | null
           perceived_conditions?: string | null
@@ -334,6 +336,7 @@ export type Database = {
         Update: {
           created_at?: string
           crowd_level?: string | null
+          ended_at?: string | null
           id?: never
           kayak_zone_id?: number | null
           perceived_conditions?: string | null

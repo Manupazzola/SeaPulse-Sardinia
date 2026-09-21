@@ -7,12 +7,14 @@ import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
 import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { SpotSheet } from "@/components/home/SpotSheet";
+import { SessionPill } from "@/components/home/SessionPill";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { AccountButton } from "@/components/home/AccountButton";
 import { AuthModal } from "@/components/home/AuthModal";
 import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
 import { useUserLocation } from "@/lib/home/useUserLocation";
 import { useAuth } from "@/lib/home/useAuth";
+import { useSession } from "@/lib/home/useSession";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
 
@@ -24,6 +26,7 @@ export default function Home() {
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const geo = useUserLocation();
   const { user, surfLevel, needsLevelSetup, setSurfLevel } = useAuth();
+  const session = useSession(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel);
   const isDesktop = useIsDesktop();
 
@@ -87,12 +90,19 @@ export default function Home() {
           level={surfLevel}
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
+          session={user ? session : undefined}
         />
       )}
 
       <div className="absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
         <ZoneModeToggle mode={zoneMode} onChange={setZoneMode} />
       </div>
+
+      {session.active && (
+        <div className="absolute right-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+          <SessionPill session={session.active} onEnd={session.end} />
+        </div>
+      )}
 
       {/* pointer-events-none sul contenitore intera-larghezza: da solo
           intercetterebbe i click anche nelle zone vuote ai lati della
