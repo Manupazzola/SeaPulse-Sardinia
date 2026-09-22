@@ -49,9 +49,11 @@ export function buildWindCacheRow(gridCellId: number, record: WindHourlyRecord):
     wind_direction_10m_deg: record.windDirection10mDeg,
     cloud_cover_pct: record.cloudCoverPct,
     precipitation_mm: record.precipitationMm,
-    // Non conta per is_missing: vento/nuvole/pioggia restano la sorgente di
-    // verità per "dato assente", la probabilità è un extra informativo.
+    // Non contano per is_missing: vento/nuvole/pioggia restano la sorgente di
+    // verità per "dato assente", probabilità pioggia e temperatura aria sono
+    // extra informativi.
     precipitation_probability_pct: record.precipitationProbabilityPct,
+    air_temperature_2m_c: record.airTemperature2mC,
     is_missing: allNull(values),
   };
 }

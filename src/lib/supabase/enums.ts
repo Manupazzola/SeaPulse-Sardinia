@@ -18,3 +18,6 @@ export type SeaCondition =
   | "parzialmente_organizzato"
   | "mosso"
   | "disordinato";
+
+/** Cosa misura un temperature_points: acqua (mare) o aria (2m). */
+export type TemperatureMeasure = "acqua" | "aria";

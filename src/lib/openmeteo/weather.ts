@@ -16,6 +16,7 @@ const HOURLY_VARS = [
   "cloud_cover",
   "precipitation",
   "precipitation_probability",
+  "temperature_2m",
 ] as const;
 
 export async function fetchWindForecast(request: ForecastRequest): Promise<WindHourlyRecord[]> {
@@ -40,6 +41,7 @@ export async function fetchWindForecast(request: ForecastRequest): Promise<WindH
   const cloudCoverPct = readHourlySeries(hourly, "cloud_cover", n);
   const precipitationMm = readHourlySeries(hourly, "precipitation", n);
   const precipitationProbabilityPct = readHourlySeries(hourly, "precipitation_probability", n);
+  const airTemperature2mC = readHourlySeries(hourly, "temperature_2m", n);
 
   return time.map((t, i) => ({
     time: t,
@@ -48,6 +50,7 @@ export async function fetchWindForecast(request: ForecastRequest): Promise<WindH
     cloudCoverPct: cloudCoverPct[i],
     precipitationMm: precipitationMm[i],
     precipitationProbabilityPct: precipitationProbabilityPct[i],
+    airTemperature2mC: airTemperature2mC[i],
   }));
 }
 

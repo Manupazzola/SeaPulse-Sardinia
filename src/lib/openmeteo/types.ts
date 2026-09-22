@@ -27,6 +27,8 @@ export type WindHourlyRecord = {
   cloudCoverPct: number | null;
   precipitationMm: number | null;
   precipitationProbabilityPct: number | null;
+  /** Temperatura aria a 2m — non del mare (vedi seaWaterTemperatureC in MarineHourlyRecord). */
+  airTemperature2mC: number | null;
 };
 
 export type ForecastRequest = {

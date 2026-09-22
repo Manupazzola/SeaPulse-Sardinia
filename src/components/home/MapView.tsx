@@ -54,10 +54,11 @@ const ICE_BLUE = "#7dd3fc";
 const TEMPERATURE_YELLOW = "#eab308";
 
 /**
- * Scala colore per i badge temperatura mare — fasce scelte dall'utente
- * (≤10° / 10-20° / 20-30° / >30°), non un giudizio di sicurezza: verde e
- * rosso riusano gli hex del semaforo rischio, ma il giallo ha una tonalità
- * propria (vedi TEMPERATURE_YELLOW) per non confondersi con un avviso.
+ * Scala colore per i badge temperatura (acqua o aria, stesse fasce per
+ * entrambi) — fasce scelte dall'utente (≤10° / 10-20° / 20-30° / >30°), non
+ * un giudizio di sicurezza: verde e rosso riusano gli hex del semaforo
+ * rischio, ma il giallo ha una tonalità propria (vedi TEMPERATURE_YELLOW)
+ * per non confondersi con un avviso.
  */
 function temperatureColor(tempC: number | null): string {
   if (tempC === null) return NO_DATA;
@@ -448,7 +449,7 @@ export function MapView({
 
     temperatureMarkersRef.current.forEach((marker) => marker.remove());
     temperatureMarkersRef.current = temperaturePoints.map((point) => {
-      const color = temperatureColor(point.waterTempC);
+      const color = temperatureColor(point.temperatureC);
       const el = document.createElement("div");
       el.title = point.name;
       el.style.cssText = `
@@ -461,21 +462,30 @@ export function MapView({
         backdrop-filter: blur(6px);
       `;
 
-      // Goccia d'acqua invece del termometro (richiesta esplicita
-      // dell'utente): stessa forma "instrument panel" a contorno, ma legge
-      // meglio come "temperatura del mare" di un termometro medico generico.
+      // Icona diversa per grandezza: goccia per l'acqua (mare), termometro
+      // per l'aria — non sono la stessa cosa, l'icona lo deve dire a colpo
+      // d'occhio (prima li mostravamo tutti come acqua per errore, vedi
+      // useTemperaturePoints.ts).
       const icon = document.createElement("div");
-      icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
-        <path d="M8 1.8s5 6.2 5 9.4a5 5 0 1 1-10 0c0-3.2 5-9.4 5-9.4Z"
-          stroke="${color}" stroke-width="1.3" stroke-linejoin="round" />
-      </svg>`;
+      icon.innerHTML =
+        point.measure === "acqua"
+          ? `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M8 1.8s5 6.2 5 9.4a5 5 0 1 1-10 0c0-3.2 5-9.4 5-9.4Z"
+                stroke="${color}" stroke-width="1.3" stroke-linejoin="round" />
+            </svg>`
+          : `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M9 9.35V3.5a1.5 1.5 0 0 0-3 0v5.85a2.5 2.5 0 1 0 3 0Z"
+                stroke="${color}" stroke-width="1.3" stroke-linejoin="round" />
+              <circle cx="7.5" cy="11" r="1.1" fill="${color}" />
+            </svg>`;
 
-      // Un decimale, non arrotondato al grado intero: la temperatura del
-      // mare cambia lentissimo ora per ora (qui, ~0,4-0,6°C su tutte le 72h
-      // dello slider), Math.round() la faceva sembrare "ferma" scorrendo
-      // l'ora — segnalato dall'utente, ma il dato sotto stava già cambiando.
+      // Un decimale, non arrotondato al grado intero: sia acqua che aria
+      // cambiano lentissimo ora per ora (~0,4-0,6°C su tutte le 72h dello
+      // slider per l'acqua), Math.round() li faceva sembrare "fermi"
+      // scorrendo l'ora — segnalato dall'utente, ma il dato sotto stava già
+      // cambiando.
       const value = document.createElement("span");
-      value.textContent = point.waterTempC !== null ? `${point.waterTempC.toFixed(1)}°` : "–";
+      value.textContent = point.temperatureC !== null ? `${point.temperatureC.toFixed(1)}°` : "–";
       value.style.cssText =
         "font-size:11px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
 

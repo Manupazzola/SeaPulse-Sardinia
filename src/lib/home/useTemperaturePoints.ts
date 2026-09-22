@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
+import type { TemperatureMeasure } from "@/lib/supabase/enums";
 
 export type TemperaturePoint = {
   id: number;
@@ -10,7 +11,11 @@ export type TemperaturePoint = {
   name: string;
   lat: number;
   lng: number;
-  waterTempC: number | null;
+  /** Cosa rappresenta il valore: "acqua" = mare (forecast_cache_marine),
+   *  "aria" = temperatura a 2m (forecast_cache_wind) — due tabelle/fonti
+   *  diverse, non la stessa grandezza travestita. */
+  measure: TemperatureMeasure;
+  temperatureC: number | null;
 };
 
 type PointBase = {
@@ -20,14 +25,15 @@ type PointBase = {
   lat: number;
   lng: number;
   gridCellId: number;
+  measure: TemperatureMeasure;
 };
 
 /**
- * Badge "solo temperatura mare" sempre visibili sulla mappa (richiesta
- * esplicita dell'utente, per confrontare al volo la temperatura tra punti
- * vicini) — indipendenti dalle zone kayak/spot, riusano celle griglia già
- * scaricate per vento/onde in quella zona: nessun fetch Open-Meteo in più,
- * solo una join su forecast_cache_marine per l'ora selezionata.
+ * Badge "solo temperatura" sempre visibili sulla mappa (richiesta esplicita
+ * dell'utente) — alcuni misurano l'acqua (mare), altri l'aria: due fonti
+ * dati diverse selezionate per punto in base a `measure`, non un unico
+ * fetch generico. Prima li mostravamo tutti come acqua per errore, da qui i
+ * valori identici segnalati dall'utente.
  */
 export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | null {
   const [pointsBase, setPointsBase] = useState<PointBase[] | null>(null);
@@ -39,7 +45,7 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
       const supabase = createClient();
       const { data } = await supabase
         .from("temperature_points")
-        .select("id, slug, name, lat, lng, grid_cell_id");
+        .select("id, slug, name, lat, lng, grid_cell_id, measure");
       if (cancelled || !data) return;
       setPointsBase(
         data.map((p) => ({
@@ -49,6 +55,7 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
           lat: p.lat,
           lng: p.lng,
           gridCellId: p.grid_cell_id,
+          measure: p.measure as TemperatureMeasure,
         })),
       );
     })();
@@ -63,15 +70,44 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
     (async () => {
       const supabase = createClient();
       const forecastTime = hourOffsetToTimestamp(hourOffset);
-      const gridCellIds = [...new Set(pointsBase.map((p) => p.gridCellId))];
-      const { data } = await supabase
-        .from("forecast_cache_marine")
-        .select("grid_cell_id, sea_water_temperature_c")
-        .in("grid_cell_id", gridCellIds)
-        .eq("forecast_time", forecastTime);
+      const waterCellIds = [
+        ...new Set(pointsBase.filter((p) => p.measure === "acqua").map((p) => p.gridCellId)),
+      ];
+      const airCellIds = [
+        ...new Set(pointsBase.filter((p) => p.measure === "aria").map((p) => p.gridCellId)),
+      ];
+
+      const [marineRes, windRes] = await Promise.all([
+        waterCellIds.length > 0
+          ? supabase
+              .from("forecast_cache_marine")
+              .select("grid_cell_id, sea_water_temperature_c")
+              .in("grid_cell_id", waterCellIds)
+              .eq("forecast_time", forecastTime)
+          : Promise.resolve({ data: [] }),
+        airCellIds.length > 0
+          ? supabase
+              .from("forecast_cache_wind")
+              .select("grid_cell_id, air_temperature_2m_c")
+              .in("grid_cell_id", airCellIds)
+              .eq("forecast_time", forecastTime)
+          : Promise.resolve({ data: [] }),
+      ]);
       if (cancelled) return;
-      const tempByCell = new Map((data ?? []).map((r) => [r.grid_cell_id, r.sea_water_temperature_c]));
-      setTempByPointId(new Map(pointsBase.map((p) => [p.id, tempByCell.get(p.gridCellId) ?? null])));
+
+      const waterByCell = new Map(
+        (marineRes.data ?? []).map((r) => [r.grid_cell_id, r.sea_water_temperature_c]),
+      );
+      const airByCell = new Map(
+        (windRes.data ?? []).map((r) => [r.grid_cell_id, r.air_temperature_2m_c]),
+      );
+
+      const next = new Map<number, number | null>();
+      for (const p of pointsBase) {
+        const value = p.measure === "acqua" ? waterByCell.get(p.gridCellId) : airByCell.get(p.gridCellId);
+        next.set(p.id, value ?? null);
+      }
+      setTempByPointId(next);
     })();
     return () => {
       cancelled = true;
@@ -85,6 +121,7 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
     name: p.name,
     lat: p.lat,
     lng: p.lng,
-    waterTempC: tempByPointId.get(p.id) ?? null,
+    measure: p.measure,
+    temperatureC: tempByPointId.get(p.id) ?? null,
   }));
 }

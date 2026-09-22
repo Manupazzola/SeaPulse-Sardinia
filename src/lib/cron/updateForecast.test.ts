@@ -171,6 +171,7 @@ describe("runForecastUpdate", () => {
         cloudCoverPct: 10,
         precipitationMm: 0,
         precipitationProbabilityPct: 5,
+        airTemperature2mC: 21,
       };
       return [complete, { ...complete, time: HOUR_2 }];
     });
@@ -225,6 +226,7 @@ describe("runForecastUpdate", () => {
         cloudCoverPct: 10,
         precipitationMm: 0,
         precipitationProbabilityPct: 5,
+        airTemperature2mC: 21,
       } satisfies WindHourlyRecord,
     ]);
 

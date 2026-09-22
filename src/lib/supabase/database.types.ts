@@ -80,6 +80,7 @@ export type Database = {
       }
       forecast_cache_wind: {
         Row: {
+          air_temperature_2m_c: number | null
           cloud_cover_pct: number | null
           fetched_at: string
           forecast_time: string
@@ -92,6 +93,7 @@ export type Database = {
           wind_speed_10m_kt: number | null
         }
         Insert: {
+          air_temperature_2m_c?: number | null
           cloud_cover_pct?: number | null
           fetched_at?: string
           forecast_time: string
@@ -104,6 +106,7 @@ export type Database = {
           wind_speed_10m_kt?: number | null
         }
         Update: {
+          air_temperature_2m_c?: number | null
           cloud_cover_pct?: number | null
           fetched_at?: string
           forecast_time?: string
@@ -535,6 +538,7 @@ export type Database = {
           id: number
           lat: number
           lng: number
+          measure: string
           name: string
           slug: string
         }
@@ -543,6 +547,7 @@ export type Database = {
           id?: never
           lat: number
           lng: number
+          measure: string
           name: string
           slug: string
         }
@@ -551,6 +556,7 @@ export type Database = {
           id?: never
           lat?: number
           lng?: number
+          measure?: string
           name?: string
           slug?: string
         }
