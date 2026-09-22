@@ -87,6 +87,7 @@ export type Database = {
           id: number
           is_missing: boolean
           precipitation_mm: number | null
+          precipitation_probability_pct: number | null
           wind_direction_10m_deg: number | null
           wind_speed_10m_kt: number | null
         }
@@ -98,6 +99,7 @@ export type Database = {
           id?: never
           is_missing?: boolean
           precipitation_mm?: number | null
+          precipitation_probability_pct?: number | null
           wind_direction_10m_deg?: number | null
           wind_speed_10m_kt?: number | null
         }
@@ -109,6 +111,7 @@ export type Database = {
           id?: never
           is_missing?: boolean
           precipitation_mm?: number | null
+          precipitation_probability_pct?: number | null
           wind_direction_10m_deg?: number | null
           wind_speed_10m_kt?: number | null
         }
@@ -519,6 +522,41 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "spots_grid_cell_id_fkey"
+            columns: ["grid_cell_id"]
+            isOneToOne: false
+            referencedRelation: "grid_cells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      temperature_points: {
+        Row: {
+          grid_cell_id: number
+          id: number
+          lat: number
+          lng: number
+          name: string
+          slug: string
+        }
+        Insert: {
+          grid_cell_id: number
+          id?: never
+          lat: number
+          lng: number
+          name: string
+          slug: string
+        }
+        Update: {
+          grid_cell_id?: number
+          id?: never
+          lat?: number
+          lng?: number
+          name?: string
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "temperature_points_grid_cell_id_fkey"
             columns: ["grid_cell_id"]
             isOneToOne: false
             referencedRelation: "grid_cells"

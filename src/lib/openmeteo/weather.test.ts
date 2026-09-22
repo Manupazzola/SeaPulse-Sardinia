@@ -16,6 +16,7 @@ const fixture = {
     wind_direction_10m: [176, 184],
     cloud_cover: [12, 14],
     precipitation: [0.0, 0.2],
+    precipitation_probability: [5, 20],
   },
 };
 
@@ -33,6 +34,7 @@ describe("fetchWindForecast", () => {
         windDirection10mDeg: 176,
         cloudCoverPct: 12,
         precipitationMm: 0.0,
+        precipitationProbabilityPct: 5,
       },
       {
         time: "2026-09-16T01:00",
@@ -40,6 +42,7 @@ describe("fetchWindForecast", () => {
         windDirection10mDeg: 184,
         cloudCoverPct: 14,
         precipitationMm: 0.2,
+        precipitationProbabilityPct: 20,
       },
     ]);
   });

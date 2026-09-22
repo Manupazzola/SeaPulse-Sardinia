@@ -91,4 +91,51 @@ describe("buildSummaryPhrase", () => {
     );
     expect(buildSummaryPhrase({ ...base, seaCondition: "vetroso" })).not.toContain("nelle prossime ore");
   });
+
+  it("appende cielo+pioggia solo quando i campi sono forniti (omessi = gate chiuso o dato mancante)", () => {
+    expect(buildSummaryPhrase({ ...base, seaCondition: "vetroso" })).toBe(
+      "Mare a specchio, vento quasi assente.",
+    );
+    expect(
+      buildSummaryPhrase({
+        ...base,
+        seaCondition: "vetroso",
+        cloudCoverPct: 55,
+        precipitationProbabilityPct: 25,
+      }),
+    ).toBe("Mare a specchio, vento quasi assente. Cielo nuvoloso, pioggia poco probabile.");
+  });
+
+  it("sereno/pioggia trascurabile non aggiungono nessuna frase (non è rumore da dire sempre)", () => {
+    expect(
+      buildSummaryPhrase({
+        ...base,
+        seaCondition: "vetroso",
+        cloudCoverPct: 5,
+        precipitationProbabilityPct: 5,
+      }),
+    ).toBe("Mare a specchio, vento quasi assente.");
+  });
+
+  it("cielo molto nuvoloso e pioggia probabile usano le soglie più alte", () => {
+    expect(
+      buildSummaryPhrase({
+        ...base,
+        seaCondition: "vetroso",
+        cloudCoverPct: 90,
+        precipitationProbabilityPct: 80,
+      }),
+    ).toBe("Mare a specchio, vento quasi assente. Cielo molto nuvoloso, pioggia probabile.");
+  });
+
+  it("mostra solo la parte disponibile se uno dei due campi è null", () => {
+    expect(
+      buildSummaryPhrase({
+        ...base,
+        seaCondition: "vetroso",
+        cloudCoverPct: 55,
+        precipitationProbabilityPct: null,
+      }),
+    ).toBe("Mare a specchio, vento quasi assente. Cielo nuvoloso.");
+  });
 });

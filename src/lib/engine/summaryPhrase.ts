@@ -13,6 +13,11 @@ export type SummaryPhraseInput = {
   windColor: RiskColor;
   /** Se nota, appesa sempre in coda (brief); omessa se il trend non è ancora disponibile. */
   trend?: "crescita" | "calo";
+  /** Nuvole/pioggia: campi opzionali, non solo per dato mancante ma anche per
+   *  il gate freemium (vedi featureGates.ts) — il chiamante li omette del
+   *  tutto quando la funzione non è sbloccata, niente frase aggiunta. */
+  cloudCoverPct?: number | null;
+  precipitationProbabilityPct?: number | null;
 };
 
 function roundHeight(m: number): string {
@@ -21,6 +26,34 @@ function roundHeight(m: number): string {
 
 function roundSpeed(kt: number): string {
   return Math.round(kt).toString();
+}
+
+/** Sotto la soglia non vale la pena dirlo: cielo sereno/pioggia trascurabile
+ *  sono il caso "di base" piacevole, menzionarli sempre sarebbe rumore. */
+function cloudFragment(pct: number): string | null {
+  if (pct < 20) return null;
+  if (pct < 70) return "cielo nuvoloso";
+  return "cielo molto nuvoloso";
+}
+
+function rainFragment(pct: number): string | null {
+  if (pct < 15) return null;
+  if (pct < 40) return "pioggia poco probabile";
+  if (pct < 70) return "pioggia possibile";
+  return "pioggia probabile";
+}
+
+function buildSkyClause(
+  cloudCoverPct: number | null,
+  precipitationProbabilityPct: number | null,
+): string | null {
+  const parts = [
+    cloudCoverPct !== null ? cloudFragment(cloudCoverPct) : null,
+    precipitationProbabilityPct !== null ? rainFragment(precipitationProbabilityPct) : null,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return null;
+  const joined = parts.join(", ");
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
 /**
@@ -72,6 +105,11 @@ export function buildSummaryPhrase(input: SummaryPhraseInput): string {
 
   if (input.trend) {
     base = `${base} In ${input.trend} nelle prossime ore.`;
+  }
+
+  if (input.cloudCoverPct != null || input.precipitationProbabilityPct != null) {
+    const sky = buildSkyClause(input.cloudCoverPct ?? null, input.precipitationProbabilityPct ?? null);
+    if (sky) base = `${base} ${sky}.`;
   }
 
   return base;

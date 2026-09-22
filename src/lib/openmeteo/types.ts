@@ -26,6 +26,7 @@ export type WindHourlyRecord = {
   windDirection10mDeg: number | null;
   cloudCoverPct: number | null;
   precipitationMm: number | null;
+  precipitationProbabilityPct: number | null;
 };
 
 export type ForecastRequest = {

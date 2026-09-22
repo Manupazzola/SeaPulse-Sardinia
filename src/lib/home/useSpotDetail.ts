@@ -9,6 +9,7 @@ import { forecastReliability, type ForecastReliability } from "@/lib/engine/reli
 import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
 import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
+import { isFeatureUnlocked } from "./featureGates";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
 
@@ -27,6 +28,11 @@ export type SpotDetailData = {
   vetoTriggered: boolean;
   isMissing: boolean;
   summaryPhrase: string | null;
+  /** Nuvole/pioggia: funzione freemium (vedi featureGates.ts), oggi gratis per
+   *  tutti — il valore c'è sempre qui, sta al chiamante deciderne la resa in UI. */
+  cloudCoverPct: number | null;
+  precipitationMm: number | null;
+  precipitationProbabilityPct: number | null;
 };
 
 export type SpotDetailState = {
@@ -43,6 +49,7 @@ export function useSpotDetail(
   spotId: number | null,
   hourOffset: number,
   level: SurfLevel,
+  loggedIn: boolean,
 ): SpotDetailState {
   const [state, setState] = useState<SpotDetailState>({ loading: true, error: null, data: null });
 
@@ -72,7 +79,9 @@ export function useSpotDetail(
       const [windRes, marineRes, derivedRes, riskRes, thresholdsRes] = await Promise.all([
         supabase
           .from("forecast_cache_wind")
-          .select("wind_speed_10m_kt, wind_direction_10m_deg, is_missing")
+          .select(
+            "wind_speed_10m_kt, wind_direction_10m_deg, cloud_cover_pct, precipitation_mm, precipitation_probability_pct, is_missing",
+          )
           .eq("grid_cell_id", gridCellId)
           .eq("forecast_time", forecastTime)
           .maybeSingle(),
@@ -121,6 +130,9 @@ export function useSpotDetail(
       const windDirectionDeg = windRes.data?.wind_direction_10m_deg ?? null;
       const windClassification =
         windDirectionDeg !== null ? classifyWind(windDirectionDeg, bearingDeg).classification : null;
+      const cloudCoverPct = windRes.data?.cloud_cover_pct ?? null;
+      const precipitationMm = windRes.data?.precipitation_mm ?? null;
+      const precipitationProbabilityPct = windRes.data?.precipitation_probability_pct ?? null;
 
       const waveHeightM = derivedRes.data?.swell_effective_height_m ?? null;
       const periodS = marineRes.data?.swell_wave_period_s ?? null;
@@ -146,6 +158,7 @@ export function useSpotDetail(
         windClassification !== null
       ) {
         const windColor = computeWindColor(thresholdsRes.data ?? [], windClassification, windSpeedKt);
+        const skyUnlocked = isFeatureUnlocked("cloudsRain", loggedIn);
         summaryPhrase = buildSummaryPhrase({
           color: riskColor,
           vetoTriggered,
@@ -154,6 +167,9 @@ export function useSpotDetail(
           windSpeedKt,
           windClassification,
           windColor,
+          // Omessi del tutto (non passati) quando il gate non è sbloccato —
+          // buildSummaryPhrase non aggiunge nessuna frase in quel caso.
+          ...(skyUnlocked ? { cloudCoverPct, precipitationProbabilityPct } : {}),
         });
       }
 
@@ -175,6 +191,9 @@ export function useSpotDetail(
           vetoTriggered,
           isMissing,
           summaryPhrase,
+          cloudCoverPct,
+          precipitationMm,
+          precipitationProbabilityPct,
         },
       });
     })();
@@ -182,7 +201,7 @@ export function useSpotDetail(
     return () => {
       cancelled = true;
     };
-  }, [spotId, hourOffset, level]);
+  }, [spotId, hourOffset, level, loggedIn]);
 
   return spotId === null ? { loading: false, error: null, data: null } : state;
 }

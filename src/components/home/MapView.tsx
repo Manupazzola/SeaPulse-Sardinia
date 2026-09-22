@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl, Popup } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
+import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import type { RiskColor } from "@/lib/supabase/enums";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
@@ -20,6 +21,12 @@ const SECRET_SPOT_MIN_ZOOM = 11;
  * spariscono prima, più vicino allo zoom di apertura dell'app (6.6).
  */
 const ZONE_MIN_ZOOM = 6.1;
+/** Sotto questo zoom i badge temperatura spariscono del tutto — visibili solo
+ *  avvicinandosi a un tratto di costa specifico, non già alla vista "isola
+ *  intera" come le zone kayak (ZONE_MIN_ZOOM, molto più basso). Abbassata da
+ *  10: restavano visibili per troppo poco zoom-out prima di sparire
+ *  (richiesta esplicita dell'utente, "falle sparire da un po' più lontano"). */
+const TEMPERATURE_MIN_ZOOM = 8.5;
 
 const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 
@@ -37,6 +44,28 @@ const NO_DATA = "#24536f";
  *  è, vedi windIntensity.ts) — l'anello in modalità onde resta quindi un
  *  indicatore neutro "dato presente", mai un semaforo inventato. */
 const WAVE_NEUTRAL = "#2fbedc";
+/** Blu ghiaccio, solo per i badge temperatura — sotto i 10°C, fascia che il
+ *  semaforo rischio (verde/giallo/rosso) non copre. */
+const ICE_BLUE = "#7dd3fc";
+/** Giallo dedicato alla fascia 20-30° dei badge temperatura — volutamente
+ *  diverso dal giallo del semaforo rischio (RISK_COLOR.giallo): quello è un
+ *  avviso, questo è solo un dato descrittivo, non devono sembrare la stessa
+ *  cosa (richiesta esplicita dell'utente). Più dorato/caldo, non ambra. */
+const TEMPERATURE_YELLOW = "#eab308";
+
+/**
+ * Scala colore per i badge temperatura mare — fasce scelte dall'utente
+ * (≤10° / 10-20° / 20-30° / >30°), non un giudizio di sicurezza: verde e
+ * rosso riusano gli hex del semaforo rischio, ma il giallo ha una tonalità
+ * propria (vedi TEMPERATURE_YELLOW) per non confondersi con un avviso.
+ */
+function temperatureColor(tempC: number | null): string {
+  if (tempC === null) return NO_DATA;
+  if (tempC <= 10) return ICE_BLUE;
+  if (tempC <= 20) return RISK_COLOR.verde;
+  if (tempC <= 30) return TEMPERATURE_YELLOW;
+  return RISK_COLOR.rosso;
+}
 
 export type ZoneMode = "wind" | "wave";
 
@@ -133,6 +162,7 @@ export function MapView({
   spots,
   zones,
   zoneMode,
+  temperaturePoints,
   userLocation,
   onSpotClick,
 }: {
@@ -140,6 +170,8 @@ export function MapView({
   zones: HomeZone[];
   /** "wind" (default logico) mostra kt+direzione vento, "wave" altezza onda in metri. */
   zoneMode: ZoneMode;
+  /** Badge "solo temperatura mare", sempre visibili (indipendenti da zoneMode). */
+  temperaturePoints: TemperaturePoint[];
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
 }) {
@@ -147,6 +179,7 @@ export function MapView({
   const mapRef = useRef<MapLibreMap | null>(null);
   const zoneMarkersRef = useRef<{ marker: Marker; zone: HomeZone }[]>([]);
   const spotMarkersRef = useRef<{ marker: Marker; visibility: HomeSpot["visibility"] }[]>([]);
+  const temperatureMarkersRef = useRef<Marker[]>([]);
   const onSpotClickRef = useRef(onSpotClick);
   useEffect(() => {
     onSpotClickRef.current = onSpotClick;
@@ -239,6 +272,18 @@ export function MapView({
       }
     };
     map.on("move", updateZoneMarkers);
+
+    // Badge temperatura: posizione fissa (lat/lng del punto, presa così com'è
+    // — niente ricalcolo a ogni pan/zoom), solo visibilità legata allo zoom —
+    // "flex" esplicito per lo stesso motivo dei marker zona (mai "", rompe
+    // il centraggio).
+    const updateTemperatureMarkers = () => {
+      const visible = map.getZoom() >= TEMPERATURE_MIN_ZOOM;
+      for (const marker of temperatureMarkersRef.current) {
+        marker.getElement().style.display = visible ? "flex" : "none";
+      }
+    };
+    map.on("move", updateTemperatureMarkers);
 
     mapRef.current = map;
     return () => {
@@ -386,6 +431,59 @@ export function MapView({
       }
     }
   }, [spots]);
+
+  // Badge "solo temperatura mare": pillola con icona termometro (design
+  // diverso dai cerchi vento/onde, apposta — sono punti puramente
+  // informativi, non "istrumenti di zona"). Posizione presa così com'è da
+  // temperature_points.lat/lng — alcuni punti stanno un po' in entroterra,
+  // altri al largo, a seconda di cosa rappresentano; è il dato stesso a
+  // deciderlo, non un offset calcolato qui (era così prima, ma un offset
+  // fisso "sempre verso terra" non funzionava più coi punti "al largo"
+  // aggiunti dopo). Visibili solo sopra TEMPERATURE_MIN_ZOOM — richiesta
+  // esplicita dell'utente, compaiono solo avvicinandosi parecchio e
+  // spariscono quasi subito allo zoom out, mai alla vista isola intera.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    temperatureMarkersRef.current.forEach((marker) => marker.remove());
+    temperatureMarkersRef.current = temperaturePoints.map((point) => {
+      const color = temperatureColor(point.waterTempC);
+      const el = document.createElement("div");
+      el.title = point.name;
+      el.style.cssText = `
+        display: flex; align-items: center; gap: 4px;
+        padding: 3px 9px 3px 6px; border-radius: 999px;
+        cursor: default;
+        background: color-mix(in srgb, ${SURFACE} 90%, transparent);
+        border: 1.5px solid ${color};
+        box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+        backdrop-filter: blur(6px);
+      `;
+
+      // Goccia d'acqua invece del termometro (richiesta esplicita
+      // dell'utente): stessa forma "instrument panel" a contorno, ma legge
+      // meglio come "temperatura del mare" di un termometro medico generico.
+      const icon = document.createElement("div");
+      icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+        <path d="M8 1.8s5 6.2 5 9.4a5 5 0 1 1-10 0c0-3.2 5-9.4 5-9.4Z"
+          stroke="${color}" stroke-width="1.3" stroke-linejoin="round" />
+      </svg>`;
+
+      const value = document.createElement("span");
+      value.textContent = point.waterTempC !== null ? `${Math.round(point.waterTempC)}°` : "–";
+      value.style.cssText =
+        "font-size:11px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
+
+      el.append(icon, value);
+      if (map.getZoom() < TEMPERATURE_MIN_ZOOM) el.style.display = "none";
+
+      return new Marker({ element: el })
+        .setLngLat([point.lng, point.lat])
+        .setPopup(new Popup({ offset: 14, closeButton: false }).setText(point.name))
+        .addTo(map);
+    });
+  }, [temperaturePoints]);
 
   // w-full h-full invece di absolute+inset-0: MapLibre forza position:relative
   // sul container all'init, il che disattiva "inset" (ha effetto solo su

@@ -8,6 +8,7 @@ import { satelliteThumbUrl } from "@/lib/home/satelliteThumb";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
 import type { SurfLevel } from "@/lib/home/surfLevel";
+import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
@@ -75,6 +76,9 @@ type Props = {
   level: SurfLevel;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
+  /** Determina il gate freemium (vedi featureGates.ts) — nuvole/pioggia oggi
+   *  sono gratis per tutti, ma il controllo c'è già pronto per quando non lo sarà più. */
+  loggedIn: boolean;
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
   variant?: "sheet" | "panel";
@@ -88,6 +92,7 @@ export function SpotSheet({
   detail,
   level,
   hourOffset,
+  loggedIn,
   onClose,
   variant = "sheet",
   session,
@@ -257,6 +262,29 @@ export function SpotSheet({
               unit="°C"
               context={data.wetsuit ? (WETSUIT_LABEL[data.wetsuit] ?? data.wetsuit) : undefined}
             />
+            {isFeatureUnlocked("cloudsRain", loggedIn) && (
+              <>
+                <Metric
+                  label="Nuvole"
+                  value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
+                  unit="%"
+                />
+                <Metric
+                  label="Pioggia"
+                  value={
+                    data.precipitationProbabilityPct !== null
+                      ? String(Math.round(data.precipitationProbabilityPct))
+                      : "—"
+                  }
+                  unit="%"
+                  context={
+                    data.precipitationMm !== null && data.precipitationMm > 0
+                      ? `${data.precipitationMm.toFixed(1)}mm previsti`
+                      : undefined
+                  }
+                />
+              </>
+            )}
           </section>
 
           {data.seaCondition && (

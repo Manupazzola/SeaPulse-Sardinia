@@ -170,6 +170,7 @@ describe("runForecastUpdate", () => {
         windDirection10mDeg: 20,
         cloudCoverPct: 10,
         precipitationMm: 0,
+        precipitationProbabilityPct: 5,
       };
       return [complete, { ...complete, time: HOUR_2 }];
     });
@@ -223,6 +224,7 @@ describe("runForecastUpdate", () => {
         windDirection10mDeg: 20,
         cloudCoverPct: 10,
         precipitationMm: 0,
+        precipitationProbabilityPct: 5,
       } satisfies WindHourlyRecord,
     ]);
 

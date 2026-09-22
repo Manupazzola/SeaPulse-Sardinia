@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { AccountButton } from "@/components/home/AccountButton";
 import { AuthModal } from "@/components/home/AuthModal";
 import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
+import { useTemperaturePoints } from "@/lib/home/useTemperaturePoints";
 import { useUserLocation } from "@/lib/home/useUserLocation";
 import { useAuth } from "@/lib/home/useAuth";
 import { useSession } from "@/lib/home/useSession";
@@ -24,10 +25,11 @@ export default function Home() {
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
+  const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
   const { user, surfLevel, needsLevelSetup, setSurfLevel } = useAuth();
   const session = useSession(user);
-  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel);
+  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel, !!user);
   const isDesktop = useIsDesktop();
 
   const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
@@ -63,6 +65,7 @@ export default function Home() {
           spots={spots}
           zones={zones}
           zoneMode={zoneMode}
+          temperaturePoints={temperaturePoints ?? []}
           userLocation={geo.location}
           onSpotClick={handleSpotClick}
         />
@@ -89,6 +92,7 @@ export default function Home() {
           detail={spotDetail}
           level={surfLevel}
           hourOffset={hourOffset}
+          loggedIn={!!user}
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
           session={user ? session : undefined}
