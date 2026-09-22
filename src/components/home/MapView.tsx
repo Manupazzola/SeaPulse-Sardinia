@@ -470,8 +470,12 @@ export function MapView({
           stroke="${color}" stroke-width="1.3" stroke-linejoin="round" />
       </svg>`;
 
+      // Un decimale, non arrotondato al grado intero: la temperatura del
+      // mare cambia lentissimo ora per ora (qui, ~0,4-0,6°C su tutte le 72h
+      // dello slider), Math.round() la faceva sembrare "ferma" scorrendo
+      // l'ora — segnalato dall'utente, ma il dato sotto stava già cambiando.
       const value = document.createElement("span");
-      value.textContent = point.waterTempC !== null ? `${Math.round(point.waterTempC)}°` : "–";
+      value.textContent = point.waterTempC !== null ? `${point.waterTempC.toFixed(1)}°` : "–";
       value.style.cssText =
         "font-size:11px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
 
