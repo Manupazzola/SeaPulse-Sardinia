@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import type { RiskColor } from "@/lib/supabase/enums";
+import { waveIntensityColor, type WaveIntensityColor } from "@/lib/engine/waveIntensity";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -39,11 +40,19 @@ const RISK_COLOR: Record<RiskColor, string> = {
 
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
-/** Colore neutro per la modalità onde: non esiste (ancora) una scala di
- *  rischio onda per zona confermata con l'istruttore (solo quella vento lo
- *  è, vedi windIntensity.ts) — l'anello in modalità onde resta quindi un
- *  indicatore neutro "dato presente", mai un semaforo inventato. */
-const WAVE_NEUTRAL = "#2fbedc";
+/** Scala onda in stile Windy (vedi waveIntensity.ts) — colori DEDICATI, mai
+ *  il semaforo verde/giallo/rosso: quella scala non è il giudizio di rischio
+ *  completo per sport, solo un colpo d'occhio d'intensità, e i colori devono
+ *  restare visivamente distinti apposta per non essere scambiati per l'uno o
+ *  l'altro. Verde e rosso riusano comunque gli hex del semaforo alle due
+ *  estremità (coerenza visiva, stessa richiesta fatta per i badge temperatura). */
+const WAVE_INTENSITY_COLOR: Record<WaveIntensityColor, string> = {
+  verde: "#22c55e",
+  blu: "#3b82f6",
+  "viola-chiaro": "#a78bfa",
+  "viola-scuro": "#7c3aed",
+  rosso: "#f4586a",
+};
 /** Blu ghiaccio, solo per i badge temperatura — sotto i 10°C, fascia che il
  *  semaforo rischio (verde/giallo/rosso) non copre. */
 const ICE_BLUE = "#7dd3fc";
@@ -299,13 +308,19 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone ("ago strumento"): visibili insieme agli spot (niente più
+  // Marker zone ("cresta a strati"): visibili insieme agli spot (niente più
   // selettore sport, la mappa mostra subito tutto) fino a ZONE_MIN_ZOOM —
   // sotto spariscono (vedi updateZoneMarkers). Due linguaggi visivi distinti
-  // (cerchio grande con numero vs puntino piccolo) apposta per non essere
+  // (cerchio grande con icona vs puntino piccolo) apposta per non essere
   // confusi dove sono vicini, es. Porto Torres. `zoneMode` sceglie cosa il
-  // cerchio mostra (vento o onda) — stesso ago, stessa meccanica di
-  // rotazione, cambia solo quale grandezza alimenta valore/direzione.
+  // cerchio mostra (vento o onda): in vento l'icona è SOLO una doppia
+  // freccia (nessun riferimento all'onda) che ruota con la direzione; in
+  // onde è SOLO una doppia linea di swell (nessuna direzione mostrata),
+  // la cui ampiezza segue l'altezza reale — icona e numero vivono in due
+  // fasce separate del cerchio (non concentriche) apposta: la vecchia lancetta
+  // concentrica al numero doveva restare in una corona ≥16px di raggio per
+  // non finire mai sopra al testo a certi angoli di rotazione (bug reale,
+  // segnalato dall'utente); separando le due fasce quel vincolo sparisce.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -316,54 +331,64 @@ export function MapView({
     zoneMarkersRef.current = zones.map((zone) => {
       const isWind = zoneMode === "wind";
       const hasData = isWind ? zone.windSpeedKt !== null : zone.waveHeightM !== null;
-      // Vento: colore = scala di intensità confermata con l'istruttore (vedi
-      // windIntensity.ts). Onda: nessuna scala equivalente esiste ancora, quindi
-      // l'anello resta neutro (mai un semaforo inventato) — solo "dato presente / assente".
-      const color = !hasData ? NO_DATA : isWind ? RISK_COLOR[zone.windColor!] : WAVE_NEUTRAL;
-      const directionDeg = isWind ? zone.windDirectionDeg : zone.waveDirectionDeg;
+      // Vento: semaforo di rischio (scala confermata, vedi windIntensity.ts).
+      // Onda: scala Windy a 5 colori dedicata (vedi waveIntensity.ts), MAI il
+      // semaforo — sono colori diversi apposta per non implicare un giudizio
+      // di sicurezza che il brief non fornisce ancora per l'onda da sola.
+      const color = !hasData
+        ? NO_DATA
+        : isWind
+          ? RISK_COLOR[zone.windColor!]
+          : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
 
       const el = document.createElement("div");
       el.title = zone.name;
       el.style.cssText = `
-        width: 52px; height: 52px; border-radius: 999px;
+        width: 58px; height: 58px; border-radius: 999px;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 0px; cursor: pointer; position: relative;
+        gap: 2px; cursor: pointer; position: relative;
         background: color-mix(in srgb, ${SURFACE} 90%, transparent);
         border: 2px solid ${color};
         box-shadow: 0 2px 12px rgb(0 0 0 / 0.45), 0 0 0 4px color-mix(in srgb, ${color} 9%, transparent);
         backdrop-filter: blur(6px);
       `;
 
-      // Ago come lancetta di un tachimetro: sta SOLO nella corona esterna
-      // (raggio 16-23 dal centro, mai più vicino), il numero al centro resta
-      // sulla propria "quadrante digitale" separata. Prima l'ago arrivava
-      // quasi al centro assumendo che puntasse sempre "in su": ruotando a
-      // qualunque grado 0-360° (segnalato dall'utente — capita di puntare
-      // dritto sopra "kt"/"m"), qualunque forma che si avvicini al centro
-      // finisce PRIMA O POI sopra al testo, qualunque distanza si scelga.
-      // Tenendola sempre a raggio ≥16 (fuori dall'ingombro del testo, che è
-      // ~10×10px) la si esclude per costruzione, a ogni angolo.
-      if (directionDeg !== null) {
-        const arrowRotation = (directionDeg + 180) % 360;
-        const arrow = document.createElement("div");
-        arrow.style.cssText = `
-          position: absolute; inset: 0; pointer-events: none;
-          transform: rotate(${arrowRotation}deg);
-        `;
-        arrow.innerHTML = `<svg width="52" height="52" viewBox="0 0 52 52">
-          <path d="M26 3 L31 10 L21 10 Z"
-            fill="#f1f7fa" stroke="${SURFACE}" stroke-width="1.2" stroke-linejoin="round" />
-        </svg>`;
-        el.append(arrow);
-      }
+      // Pulsazione più veloce quanto più il dato è intenso — colpo d'occhio
+      // in più oltre al colore, mai l'unico canale (numero esatto sempre
+      // presente sotto). Range scelto a occhio (non c'è una soglia di
+      // sicurezza qui, solo un'animazione): 3.2s da fermo, 0.9s al massimo.
+      const intensityRatio = !hasData
+        ? 0
+        : isWind
+          ? Math.min(1, zone.windSpeedKt! / 30)
+          : Math.min(1, zone.waveHeightM! / 4);
+      const pulseDurationSec = 3.2 - intensityRatio * 2.3;
 
-      // Contenitore separato (position:relative + z-index) per numero+unità:
-      // un elemento posizionato dipinge SEMPRE sopra ai fratelli statici,
-      // indipendentemente dall'ordine nel DOM — senza questo l'ago (anche
-      // lui posizionato) finiva sopra al numero e lo copriva.
+      const iconBox = document.createElement("div");
+      iconBox.className = "sp-zone-icon";
+      iconBox.style.cssText = `width: 30px; height: 30px; --pulse-dur: ${pulseDurationSec}s;`;
+
+      if (isWind) {
+        const rotation = zone.windDirectionDeg !== null ? (zone.windDirectionDeg + 180) % 360 : 0;
+        iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
+          <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 24 L24 14 L33 24" />
+            <path d="M15 33 L24 23 L33 33" opacity="0.55" />
+          </g>
+        </svg>`;
+      } else {
+        const waveScale = !hasData ? 1 : Math.min(2, Math.max(0.45, zone.waveHeightM! / 1.4));
+        iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
+          <g transform="translate(24 24) scale(1 ${waveScale}) translate(-24 -24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 28 Q12 20 20 28 Q28 36 36 28 Q40 24 44 28" />
+            <path d="M6 35 Q14 30 22 35 Q30 40 38 35" opacity="0.4" />
+          </g>
+        </svg>`;
+      }
+      el.append(iconBox);
+
       const readout = document.createElement("div");
-      readout.style.cssText =
-        "position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;";
+      readout.style.cssText = "display: flex; flex-direction: column; align-items: center;";
 
       const value = document.createElement("span");
       value.textContent = !hasData
@@ -372,11 +397,11 @@ export function MapView({
           ? String(Math.round(zone.windSpeedKt!))
           : zone.waveHeightM!.toFixed(1);
       value.style.cssText =
-        "font-size:15px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
+        "font-size:13px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
 
       const unit = document.createElement("span");
       unit.textContent = isWind ? "kt" : "m";
-      unit.style.cssText = "font-size:9px; line-height:1; color:#83a2b8; letter-spacing:0.04em;";
+      unit.style.cssText = "font-size:8px; line-height:1; color:#83a2b8; letter-spacing:0.04em;";
 
       readout.append(value, unit);
       el.append(readout);

@@ -328,3 +328,28 @@ body {
 .vt-wind-photo {
   view-transition-name: sp-wind-photo;
 }
+
+/* --- Icona marker zona (vento/onda): pulsazione proporzionale all'intensità,
+   durata (--pulse-dur) impostata inline per marker in MapView.tsx ---------- */
+@keyframes sp-zone-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.sp-zone-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: sp-zone-pulse var(--pulse-dur, 2.4s) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-zone-icon {
+    animation: none;
+  }
+}
