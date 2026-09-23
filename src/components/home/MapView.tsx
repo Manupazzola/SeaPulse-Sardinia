@@ -103,6 +103,11 @@ function toDeg(rad: number): number {
   return (rad * 180) / Math.PI;
 }
 
+/** Differenza angolare minima tra due rotte bussola (0-180, mai negativa). */
+function angularDiffDeg(a: number, b: number): number {
+  return Math.abs(((a - b + 180) % 360) - 180);
+}
+
 /** Distanza in km in linea d'aria tra due punti (haversine). */
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const φ1 = toRad(lat1);
@@ -168,6 +173,127 @@ function offshoreLngLat(
   return destinationPoint(zone.centerLat, zone.centerLng, zone.bearingDeg, distanceKm);
 }
 
+/**
+ * Tracciato APPROSSIMATIVO della costa di ciascuna zona kayak, come
+ * sequenza di punti reali noti (paesi/capi costieri), in ordine lungo la
+ * costa — non un vero dataset di coastline (il progetto non ne ha uno),
+ * ma coordinate vere scelte a mano sulla base della geografia reale della
+ * Sardegna, non una linea retta artificiale. Usato SOLO per posizionare il
+ * campo di iconcine vento in modo che segua la curva reale della costa
+ * invece di un'unica fila dritta che a un certo punto esce sulla costa
+ * vera (segnalato dall'utente: "bruttissime... finiscono sulla terra").
+ * Chiave = HomeZone.slug delle 4 zone cardinali.
+ */
+const ZONE_COASTLINE: Record<string, [number, number][]> = {
+  nord: [
+    [40.567, 8.167], // Capo Caccia
+    [40.686, 8.206], // Porto Ferro
+    [40.951, 8.226], // Stintino
+    [40.846, 8.403], // Porto Torres
+    [40.9, 8.55],
+    [40.917, 8.711], // Castelsardo
+    [40.972, 8.851], // Isola Rossa / Costa Paradiso
+    [41.13, 9.05],
+    [41.235, 9.19], // Santa Teresa Gallura
+    [41.177, 9.385], // Palau
+    [41.135, 9.535], // Porto Cervo / Costa Smeralda
+    [41.0, 9.62], // Golfo Aranci
+    [40.9, 9.65], // al largo dell'imboccatura del Golfo di Olbia (mai dentro
+    // il golfo stretto: lì la perpendicolare sceglie il lato sbagliato e
+    // l'iconcina finisce sulle colline, segnalato dall'utente)
+  ],
+  est: [
+    [40.38, 9.7], // Orosei
+    [40.279, 9.634], // Cala Gonone / Golfo di Orosei
+    [40.02, 9.7], // Baunei / Ogliastra
+    [39.913, 9.706], // Arbatax / Tortolì
+    [39.5, 9.65],
+    [39.136, 9.499], // Villasimius
+  ],
+  ovest: [
+    [40.558, 8.319], // Alghero
+    [40.297, 8.5], // Bosa
+    [39.95, 8.47],
+    [39.891, 8.571], // Oristano / Torregrande
+    [39.6, 8.45], // Costa Verde / Arbus
+    [39.2, 8.38], // Sulcis occidentale
+  ],
+  sud: [
+    [39.136, 9.499], // Villasimius
+    [39.2, 9.3],
+    [39.22, 9.12], // Cagliari
+    [39.05, 8.98], // Pula
+    [38.9, 8.9], // Chia
+  ],
+};
+
+/** Lunghezza totale (km) di una spezzata lat/lng. */
+function polylineLengthKm(points: [number, number][]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += haversineKm(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+  }
+  return total;
+}
+
+/**
+ * Punto alla frazione `t` (0-1) lungo la spezzata, più la rotta bussola del
+ * segmento locale in cui cade (tangente alla costa in quel punto) — usata
+ * per spingere l'iconcina "al largo" nella direzione GIUSTA lì, non nella
+ * direzione media di tutta la zona (che su una costa curva sbaglierebbe
+ * verso terra o troppo al largo a seconda del punto).
+ */
+function polylinePointAt(
+  points: [number, number][],
+  t: number,
+): { lat: number; lng: number; tangentDeg: number } {
+  const targetKm = polylineLengthKm(points) * Math.min(1, Math.max(0, t));
+  let covered = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [lat1, lng1] = points[i - 1];
+    const [lat2, lng2] = points[i];
+    const segKm = haversineKm(lat1, lng1, lat2, lng2);
+    if (covered + segKm >= targetKm || i === points.length - 1) {
+      const segT = segKm === 0 ? 0 : (targetKm - covered) / segKm;
+      const tangentDeg =
+        toDeg(Math.atan2(toRad(lng2 - lng1) * Math.cos(toRad((lat1 + lat2) / 2)), toRad(lat2 - lat1))) %
+        360;
+      return {
+        lat: lat1 + (lat2 - lat1) * segT,
+        lng: lng1 + (lng2 - lng1) * segT,
+        tangentDeg: (tangentDeg + 360) % 360,
+      };
+    }
+    covered += segKm;
+  }
+  const [lat, lng] = points[points.length - 1];
+  return { lat, lng, tangentDeg: 0 };
+}
+
+/** Campo vento: tante iconcine sparse lungo la costa VERA della zona
+ *  (ZONE_COASTLINE) invece di un cerchio unico — richiesta esplicita
+ *  dell'utente, stile Windy. Zona = un solo punto dati (nessun campo
+ *  multi-punto reale): le iconcine ripetono lo stesso colore/direzione.
+ *  Conteggio proporzionale alla lunghezza reale della costa (una zona
+ *  lunga ne mostra di più), non uguale a caso per tutte. */
+const WIND_FIELD_KM_PER_ICON = 12;
+const WIND_FIELD_MIN_ICONS = 6;
+const WIND_FIELD_MAX_ICONS = 16;
+/** Spinta "al largo" per ogni iconcina: fissa in KM (non in pixel schermo)
+ *  apposta — un offset in pixel si riduce a pochi metri reali quando si
+ *  zooma tanto, e a quel punto basta la minima imprecisione delle
+ *  coordinate scelte a mano perché l'iconcina finisca sulla costa vera
+ *  (segnalato dall'utente). Km reali, restano in mare a qualunque zoom, in
+ *  quasi tutti i punti della costa sarda. */
+const WIND_FIELD_OFFSHORE_KM = 9;
+/** Sotto questo zoom il campo (disperso su tutta la costa della zona)
+ *  diventa illeggibile/disordinato — si torna al vecchio marker singolo a
+ *  cerchio (idea dell'utente: "altrimenti uscirebbe un patatrack"). Scelto
+ *  un po' sopra lo zoom di apertura app (SARDEGNA_ZOOM=6.6): all'apertura
+ *  si vede la panoramica pulita a cerchi, zoomando poco si rivela il campo. */
+const WIND_FIELD_MIN_ZOOM = 7.5;
+const WIND_FIELD_ICON_SIZE_PX = 38;
+
 export function MapView({
   spots,
   zones,
@@ -187,7 +313,11 @@ export function MapView({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const zoneMarkersRef = useRef<{ marker: Marker; zone: HomeZone }[]>([]);
+  // `fixed`: true per le iconcine del campo vento (posizione lat/lng vera e
+  // ferma, mai ricalcolata al pan/zoom — stabilità voluta dall'utente),
+  // false per il vecchio marker singolo a cerchio (che invece segue lo
+  // zoom via offshoreLngLat, comportamento consolidato).
+  const zoneMarkersRef = useRef<{ marker: Marker; zone: HomeZone; fixed: boolean }[]>([]);
   const spotMarkersRef = useRef<{ marker: Marker; visibility: HomeSpot["visibility"] }[]>([]);
   const temperatureMarkersRef = useRef<Marker[]>([]);
   const onSpotClickRef = useRef(onSpotClick);
@@ -265,20 +395,22 @@ export function MapView({
     map.on("zoom", applySecretSpotVisibility);
     map.on("load", applySecretSpotVisibility);
 
-    // I marker zona si aggiornano a ogni pan/zoom: la loro posizione "al
-    // largo" dipende dalla proiezione corrente (vedi offshoreLngLat), quindi
-    // non è un punto fisso calcolato una volta sola. Sotto ZONE_MIN_ZOOM
-    // spariscono invece di continuare a inseguire una posizione sensata.
+    // Il marker singolo a cerchio si aggiorna a ogni pan/zoom: la sua
+    // posizione "al largo" dipende dalla proiezione corrente (vedi
+    // offshoreLngLat), quindi non è un punto fisso calcolato una volta
+    // sola. Le iconcine del campo vento invece SONO ferme (lat/lng vera,
+    // mai ricalcolata) — solo la visibilità sotto ZONE_MIN_ZOOM le
+    // riguarda entrambe.
     const updateZoneMarkers = () => {
       const visible = map.getZoom() >= ZONE_MIN_ZOOM;
-      for (const { marker, zone } of zoneMarkersRef.current) {
+      for (const { marker, zone, fixed } of zoneMarkersRef.current) {
         // "flex" esplicito, non "" — "" cancella la sola proprietà display
         // dall'inline style impostato via cssText e ricade sul default del
         // browser (block), rompendo il centraggio di numero+unità dentro
         // il cerchio (il testo "si decentrava" a ogni pan/zoom, segnalato
         // dall'utente).
         marker.getElement().style.display = visible ? "flex" : "none";
-        if (visible) marker.setLngLat(offshoreLngLat(map, zone));
+        if (visible && !fixed) marker.setLngLat(offshoreLngLat(map, zone));
       }
     };
     map.on("move", updateZoneMarkers);
@@ -308,28 +440,85 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Marker zone ("cresta a strati"): visibili insieme agli spot (niente più
-  // selettore sport, la mappa mostra subito tutto) fino a ZONE_MIN_ZOOM —
-  // sotto spariscono (vedi updateZoneMarkers). Due linguaggi visivi distinti
-  // (cerchio grande con icona vs puntino piccolo) apposta per non essere
-  // confusi dove sono vicini, es. Porto Torres. `zoneMode` sceglie cosa il
-  // cerchio mostra (vento o onda): in vento l'icona è SOLO una doppia
-  // freccia (nessun riferimento all'onda) che ruota con la direzione; in
-  // onde è SOLO una doppia linea di swell (nessuna direzione mostrata),
-  // la cui ampiezza segue l'altezza reale — icona e numero vivono in due
-  // fasce separate del cerchio (non concentriche) apposta: la vecchia lancetta
-  // concentrica al numero doveva restare in una corona ≥16px di raggio per
-  // non finire mai sopra al testo a certi angoli di rotazione (bug reale,
-  // segnalato dall'utente); separando le due fasce quel vincolo sparisce.
+  // Marker zone: visibili insieme agli spot (niente più selettore sport, la
+  // mappa mostra subito tutto) fino a ZONE_MIN_ZOOM — sotto spariscono (vedi
+  // updateZoneMarkers). `zoneMode` sceglie cosa si vede:
+  //  - vento, zoom ≥ WIND_FIELD_MIN_ZOOM: CAMPO di iconcine (freccia) in
+  //    UNA sola fila ordinata lungo la costa, senza cerchio né numero —
+  //    stile Windy. Zona = un solo punto dati (nessun campo multi-punto
+  //    reale): le iconcine ripetono lo stesso colore/direzione.
+  //  - vento, zoom < WIND_FIELD_MIN_ZOOM, e onda sempre: il vecchio marker
+  //    singolo a cerchio con icona + numero — il campo sparso su tutta
+  //    l'isola a zoom molto basso è illeggibile/disordinato (segnalato
+  //    dall'utente, "patatrack"), quindi sotto soglia si torna al cerchio
+  //    già collaudato.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
-    zoneMarkersRef.current = [];
+    const buildWindFieldMarkers = (zone: HomeZone) => {
+      const hasData = zone.windSpeedKt !== null;
+      const coastline = ZONE_COASTLINE[zone.slug];
+      if (!hasData || !coastline) return [];
 
-    zoneMarkersRef.current = zones.map((zone) => {
-      const isWind = zoneMode === "wind";
+      const color = RISK_COLOR[zone.windColor!];
+      const rotation = zone.windDirectionDeg !== null ? (zone.windDirectionDeg + 180) % 360 : 0;
+      const intensityRatio = Math.min(1, zone.windSpeedKt! / 30);
+      const pulseDurationSec = 3.2 - intensityRatio * 2.3;
+
+      const totalKm = polylineLengthKm(coastline);
+      const count = Math.min(
+        WIND_FIELD_MAX_ICONS,
+        Math.max(WIND_FIELD_MIN_ICONS, Math.round(totalKm / WIND_FIELD_KM_PER_ICON)),
+      );
+
+      return Array.from({ length: count }, (_, i) => {
+        // Equispaziate per FRAZIONE reale della costa vera della zona (mai
+        // a caso, mai una fila dritta artificiale) — posizione geografica
+        // fissa, MAI ricalcolata al pan/zoom: la massima stabilità
+        // possibile (richiesta esplicita dell'utente).
+        const t = count === 1 ? 0.5 : i / (count - 1);
+        const { lat, lng, tangentDeg } = polylinePointAt(coastline, t);
+
+        // "Al largo" nella direzione perpendicolare alla costa LOCALE (non
+        // il bearing medio di tutta la zona, che su una costa curva
+        // sbaglierebbe verso terra in alcuni punti) — tra le due normali
+        // possibili si sceglie quella più vicina al bearing generale della
+        // zona, per restare coerenti col verso "al largo" atteso.
+        const perpA = (tangentDeg + 90) % 360;
+        const perpB = (tangentDeg + 270) % 360;
+        const offshoreBearing =
+          angularDiffDeg(perpA, zone.bearingDeg) <= angularDiffDeg(perpB, zone.bearingDeg) ? perpA : perpB;
+        const [lngOff, latOff] = destinationPoint(lat, lng, offshoreBearing, WIND_FIELD_OFFSHORE_KM);
+
+        // L'animazione di pulsazione anima `transform` (scale) su
+        // .sp-zone-icon: DEVE stare su un div figlio, mai sull'elemento
+        // radice del marker — quello lo usa MapLibre stesso per il proprio
+        // `transform` di posizionamento (translate+rotate), e i due si
+        // sovrascriverebbero a vicenda (bug reale: i marker finivano tutti
+        // ammassati nell'angolo in alto a sinistra della mappa).
+        const el = document.createElement("div");
+        el.title = zone.name;
+        el.style.cssText = `width: ${WIND_FIELD_ICON_SIZE_PX}px; height: ${WIND_FIELD_ICON_SIZE_PX}px;`;
+
+        const iconBox = document.createElement("div");
+        iconBox.className = "sp-zone-icon";
+        iconBox.style.cssText = `width: 100%; height: 100%; --pulse-dur: ${pulseDurationSec}s;`;
+        iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="${WIND_FIELD_ICON_SIZE_PX}" height="${WIND_FIELD_ICON_SIZE_PX}">
+            <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 24 L24 14 L33 24" />
+              <path d="M15 33 L24 23 L33 33" opacity="0.55" />
+            </g>
+          </svg>`;
+        el.append(iconBox);
+
+        const marker = new Marker({ element: el }).setLngLat([lngOff, latOff]).addTo(map);
+
+        return { marker, zone, fixed: true };
+      });
+    };
+
+    const buildCircleMarker = (zone: HomeZone, isWind: boolean) => {
       const hasData = isWind ? zone.windSpeedKt !== null : zone.waveHeightM !== null;
       // Vento: semaforo di rischio (scala confermata, vedi windIntensity.ts).
       // Onda: scala Windy a 5 colori dedicata (vedi waveIntensity.ts), MAI il
@@ -371,19 +560,19 @@ export function MapView({
       if (isWind) {
         const rotation = zone.windDirectionDeg !== null ? (zone.windDirectionDeg + 180) % 360 : 0;
         iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
-          <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15 24 L24 14 L33 24" />
-            <path d="M15 33 L24 23 L33 33" opacity="0.55" />
-          </g>
-        </svg>`;
+            <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 24 L24 14 L33 24" />
+              <path d="M15 33 L24 23 L33 33" opacity="0.55" />
+            </g>
+          </svg>`;
       } else {
         const waveScale = !hasData ? 1 : Math.min(2, Math.max(0.45, zone.waveHeightM! / 1.4));
         iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
-          <g transform="translate(24 24) scale(1 ${waveScale}) translate(-24 -24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 28 Q12 20 20 28 Q28 36 36 28 Q40 24 44 28" />
-            <path d="M6 35 Q14 30 22 35 Q30 40 38 35" opacity="0.4" />
-          </g>
-        </svg>`;
+            <g transform="translate(24 24) scale(1 ${waveScale}) translate(-24 -24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 28 Q12 20 20 28 Q28 36 36 28 Q40 24 44 28" />
+              <path d="M6 35 Q14 30 22 35 Q30 40 38 35" opacity="0.4" />
+            </g>
+          </svg>`;
       }
       el.append(iconBox);
 
@@ -412,8 +601,37 @@ export function MapView({
         .setLngLat(offshoreLngLat(map, zone))
         .addTo(map);
 
-      return { marker, zone };
-    });
+      return { marker, zone, fixed: false };
+    };
+
+    const showWindField = () => zoneMode === "wind" && map.getZoom() >= WIND_FIELD_MIN_ZOOM;
+
+    const rebuild = () => {
+      zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
+      zoneMarkersRef.current = showWindField()
+        ? zones.flatMap((zone) => buildWindFieldMarkers(zone))
+        : zones.map((zone) => buildCircleMarker(zone, zoneMode === "wind"));
+    };
+
+    rebuild();
+
+    if (zoneMode !== "wind") return;
+
+    // Solo il vento passa dal campo al cerchio: la soglia va ricontrollata
+    // a ogni zoom (non solo quando cambiano zone/zoneMode), altrimenti si
+    // resterebbe "incastrati" nella modalità con cui si è aperta la mappa.
+    let wasField = showWindField();
+    const handleZoom = () => {
+      const isField = showWindField();
+      if (isField !== wasField) {
+        wasField = isField;
+        rebuild();
+      }
+    };
+    map.on("zoom", handleZoom);
+    return () => {
+      map.off("zoom", handleZoom);
+    };
   }, [zones, zoneMode]);
 
   // Marker spot surf: sempre visibili, insieme alle zone kayak.
