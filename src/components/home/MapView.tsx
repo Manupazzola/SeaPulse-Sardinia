@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Map as MapLibreMap, Marker, NavigationControl, Popup } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
@@ -385,7 +385,6 @@ export function MapView({
 
       const marker = new Marker({ element: el })
         .setLngLat(offshoreLngLat(map, zone))
-        .setPopup(new Popup({ offset: 28, closeButton: false }).setText(zone.name))
         .addTo(map);
 
       return { marker, zone };
@@ -494,7 +493,6 @@ export function MapView({
 
       return new Marker({ element: el })
         .setLngLat([point.lng, point.lat])
-        .setPopup(new Popup({ offset: 14, closeButton: false }).setText(point.name))
         .addTo(map);
     });
   }, [temperaturePoints]);
