@@ -151,9 +151,14 @@ function destinationPoint(
  * distanza che varia in modo continuo (min tra pixel-offset e tetto), non
  * c'è più alcun salto: la direzione è sempre quella esatta di bearingDeg.
  */
+/** Tetto "al largo" per zona, dove quello generale (MAX_ZONE_OFFSHORE_KM)
+ *  lascerebbe il cerchio a sfiorare la costa a zoom basso: il Sud a 35 km
+ *  toccava Capo Carbonara/Pula a zoom 6.1-6.5 (misurato sul satellite). */
+const ZONE_OFFSHORE_MAX_KM_BY_SLUG: Record<string, number> = { sud: 45 };
+
 function offshoreLngLat(
   map: MapLibreMap,
-  zone: { centerLat: number; centerLng: number; bearingDeg: number },
+  zone: { slug?: string; centerLat: number; centerLng: number; bearingDeg: number },
 ): [number, number] {
   const rad = toRad(zone.bearingDeg);
   const centerPx = map.project([zone.centerLng, zone.centerLat]);
@@ -164,7 +169,8 @@ function offshoreLngLat(
   const target = map.unproject(targetPx);
 
   const pixelDistanceKm = haversineKm(zone.centerLat, zone.centerLng, target.lat, target.lng);
-  const distanceKm = Math.min(pixelDistanceKm, MAX_ZONE_OFFSHORE_KM);
+  const maxKm = (zone.slug && ZONE_OFFSHORE_MAX_KM_BY_SLUG[zone.slug]) || MAX_ZONE_OFFSHORE_KM;
+  const distanceKm = Math.min(pixelDistanceKm, maxKm);
   return destinationPoint(zone.centerLat, zone.centerLng, zone.bearingDeg, distanceKm);
 }
 
@@ -189,19 +195,20 @@ const ZONE_FIELD_POINTS: Record<string, FieldPoint[]> = {
     [40.927, 8.224, 273], // Stintino
     [40.867, 8.461, 334], // Porto Torres (una sola, prima ce n'erano due sovrapposte)
     [40.906, 8.611, 352],
-    [40.938, 8.764, 333], // Castelsardo
+    // niente iconcina a Castelsardo: a zoom 7.5-8 toccava sia la vicina a
+    // ovest sia Isola Rossa (sovrapposizioni misurate)
     [41.006, 8.894, 314], // Isola Rossa
-    [41.094, 9.005, 314],
+    [41.094, 9.005, 314, 5], // +5 km: non coprire il badge temperatura Isola Rossa (zoom 8.5)
     [41.181, 9.118, 315],
     [41.219, 9.245, 22], // Santa Teresa (niente più iconcina alla Maddalena)
     [41.127, 9.54, 65], // Costa Smeralda
     [41.017, 9.609, 65], // Golfo Aranci
     [40.9, 9.65, 77, 8], // Porto San Paolo / imboccatura Golfo di Olbia
     [40.71, 9.72, 88], // Budoni
+    [40.52, 9.78, 90], // costa sopra Cala Liberotto (Posada / Siniscola)
   ],
   est: [
     [40.38, 9.7, 116], // Orosei
-    [40.275, 9.635, 79], // Cala Gonone
     [40.161, 9.664, 79],
     [40.047, 9.693, 79],
     [39.931, 9.705, 88], // Arbatax
@@ -217,7 +224,6 @@ const ZONE_FIELD_POINTS: Record<string, FieldPoint[]> = {
     [40.558, 8.319, 242], // Alghero
     [40.451, 8.393, 242],
     [40.344, 8.467, 242], // Bosa
-    [40.23, 8.494, 274],
     [40.109, 8.484, 274, 4], // Putzu Idu
     [39.989, 8.473, 274, 10], // Putzu Idu: Mal di Ventre subito al largo, serve più distanza
     [39.9, 8.425, 270, 8], // San Salvatore (costa ovest del Sinis; Mal di Ventre vicino)
@@ -232,9 +238,10 @@ const ZONE_FIELD_POINTS: Record<string, FieldPoint[]> = {
     [39.136, 9.499, 203, 5], // Villasimius
     [39.187, 9.339, 203],
     [39.214, 9.17, 188], // Cagliari
-    [39.14, 9.054, 123],
     [39.024, 8.966, 113], // Pula
     [38.9, 8.9, 113], // Chia
+    [38.866, 8.64, 180, -7], // Capo Teulada (6 km al largo)
+    [38.93, 8.43, 200, -6], // Capo Sperone / Golfo di Palmas (7 km al largo)
   ],
 };
 
@@ -242,6 +249,37 @@ const ZONE_FIELD_POINTS: Record<string, FieldPoint[]> = {
  *  (ZONE_FIELD_POINTS) invece di un cerchio unico — richiesta esplicita
  *  dell'utente, stile Windy. Zona = un solo punto dati (nessun campo
  *  multi-punto reale): le iconcine ripetono lo stesso colore/direzione. */
+/** Icona onda "creste a punta": fronti che salgono a una cresta appuntita,
+ *  via via più piccoli e sfumati all'indietro. Disegnata con la
+ *  propagazione verso l'ALTO: va ruotata di (direzione di provenienza +
+ *  180°), come la freccia del vento. Il NUMERO di creste segue l'altezza
+ *  (soglie confermate con l'utente), così nella stessa fascia colore si
+ *  distinguono mare piatto, ondine e onda formata:
+ *   < 0.2 m   piatto: due linee quasi dritte e sbiadite, SENZA direzione
+ *   0.2–0.5   1 cresta · 0.5–1.0   2 creste · ≥ 1.0   3 creste */
+const WAVE_CRESTS = [
+  `<path d="M8 22 C14 22 18 18 21 13 C22.5 10.5 25.5 10.5 27 13 C30 18 34 22 40 22"/>`,
+  `<path d="M12 31 C17 31 20 28 22 24.5 C23 22.8 25 22.8 26 24.5 C28 28 31 31 36 31" opacity=".6"/>`,
+  `<path d="M16 39 C19.5 39 21.5 37 22.8 35 C23.4 34 24.6 34 25.2 35 C26.5 37 28.5 39 32 39" opacity=".32"/>`,
+];
+const WAVE_FLAT_MAX_M = 0.2;
+
+function isFlatSea(heightM: number): boolean {
+  return heightM < WAVE_FLAT_MAX_M;
+}
+
+function waveGlyph(heightM: number): string {
+  if (isFlatSea(heightM)) {
+    return `<g opacity=".55"><path d="M9 22 C15 20.5 20 23.5 26 22 C31 20.8 35 22.5 39 22"/>
+      <path d="M13 30 C18 29 22 31 27 30 C31 29.2 34 30.3 36 30" opacity=".6"/></g>`;
+  }
+  // Con meno creste il gruppo si ricentra verticalmente nell'icona.
+  if (heightM < 0.5) return `<g transform="translate(0 6)">${WAVE_CRESTS[0]}</g>`;
+  if (heightM < 1.0) return `<g transform="translate(0 3)">${WAVE_CRESTS[0]}${WAVE_CRESTS[1]}</g>`;
+  return WAVE_CRESTS.join("");
+}
+
+
 /** Spinta "al largo" per ogni iconcina: fissa in KM (non in pixel schermo)
  *  apposta — un offset in pixel si riduce a pochi metri reali quando si
  *  zooma tanto, e a quel punto basta la minima imprecisione delle
@@ -430,12 +468,15 @@ export function MapView({
         ? RISK_COLOR[zone.windColor!]
         : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
       const directionDeg = isWind ? zone.windDirectionDeg : zone.waveDirectionDeg;
-      const rotation = directionDeg !== null ? (directionDeg + 180) % 360 : 0;
+      // Mare piatto: nessuna direzione da mostrare, l'icona resta dritta.
+      const rotation =
+        directionDeg === null || (!isWind && isFlatSea(zone.waveHeightM!))
+          ? 0
+          : (directionDeg + 180) % 360;
       const intensityRatio = isWind
         ? Math.min(1, zone.windSpeedKt! / 30)
         : Math.min(1, zone.waveHeightM! / 4);
       const pulseDurationSec = 3.2 - intensityRatio * 2.3;
-      const waveScale = isWind ? 1 : Math.min(2, Math.max(0.45, zone.waveHeightM! / 1.4));
 
       return points.map(([lat, lng, offshoreBearing, extraKm = 0]) => {
         const [lngOff, latOff] = destinationPoint(
@@ -458,16 +499,10 @@ export function MapView({
         const iconBox = document.createElement("div");
         iconBox.className = "sp-zone-icon";
         iconBox.style.cssText = `width: 100%; height: 100%; --pulse-dur: ${pulseDurationSec}s;`;
-        // Onda: le due linee di swell restano orizzontali nell'icona e si
-        // ruotano in modo che le creste siano PERPENDICOLARI alla direzione
-        // di propagazione (come le onde vere); ampiezza = altezza reale.
         const glyph = isWind
           ? `<path d="M15 24 L24 14 L33 24" />
               <path d="M15 33 L24 23 L33 33" opacity="0.55" />`
-          : `<g transform="translate(24 24) scale(1 ${waveScale}) translate(-24 -24)">
-                <path d="M4 28 Q12 20 20 28 Q28 36 36 28 Q40 24 44 28" />
-                <path d="M6 35 Q14 30 22 35 Q30 40 38 35" opacity="0.4" />
-              </g>`;
+          : waveGlyph(zone.waveHeightM!);
         iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="${WIND_FIELD_ICON_SIZE_PX}" height="${WIND_FIELD_ICON_SIZE_PX}">
             <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
               ${glyph}
@@ -529,11 +564,12 @@ export function MapView({
             </g>
           </svg>`;
       } else {
-        const waveScale = !hasData ? 1 : Math.min(2, Math.max(0.45, zone.waveHeightM! / 1.4));
+        const heightM = zone.waveHeightM ?? 0;
+        const rotation =
+          zone.waveDirectionDeg === null || isFlatSea(heightM) ? 0 : (zone.waveDirectionDeg + 180) % 360;
         iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
-            <g transform="translate(24 24) scale(1 ${waveScale}) translate(-24 -24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 28 Q12 20 20 28 Q28 36 36 28 Q40 24 44 28" />
-              <path d="M6 35 Q14 30 22 35 Q30 40 38 35" opacity="0.4" />
+            <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              ${waveGlyph(heightM)}
             </g>
           </svg>`;
       }
