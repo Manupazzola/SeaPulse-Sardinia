@@ -6,6 +6,7 @@ import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { HourSlider } from "@/components/home/HourSlider";
 import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
+import { SkyLegend } from "@/components/home/SkyLegend";
 import { SpotSheet } from "@/components/home/SpotSheet";
 import { SessionPill } from "@/components/home/SessionPill";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
@@ -18,6 +19,8 @@ import { useAuth } from "@/lib/home/useAuth";
 import { useSession } from "@/lib/home/useSession";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
+import { useSkyGrid } from "@/lib/home/useSkyGrid";
+import { hourOffsetToTimestamp } from "@/lib/home/hourOffset";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
@@ -31,6 +34,7 @@ export default function Home() {
   const session = useSession(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel, !!user);
   const isDesktop = useIsDesktop();
+  const sky = useSkyGrid(zoneMode === "sky");
 
   const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
 
@@ -66,6 +70,8 @@ export default function Home() {
           zones={zones}
           zoneMode={zoneMode}
           temperaturePoints={temperaturePoints ?? []}
+          skyGrid={sky.grid}
+          skyHour={hourOffsetToTimestamp(hourOffset).slice(0, 13)}
           userLocation={geo.location}
           onSpotClick={handleSpotClick}
         />
@@ -99,7 +105,8 @@ export default function Home() {
         />
       )}
 
-      <div className="absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+      <div className="absolute left-3 z-20 flex flex-col items-start gap-2 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+        {zoneMode === "sky" && <SkyLegend loading={sky.loading} error={sky.error} />}
         <ZoneModeToggle mode={zoneMode} onChange={setZoneMode} />
       </div>
 

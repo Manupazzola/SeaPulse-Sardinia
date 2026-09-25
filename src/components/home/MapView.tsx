@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, NavigationControl, type ImageSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import type { RiskColor } from "@/lib/supabase/enums";
 import { waveIntensityColor, type WaveIntensityColor } from "@/lib/engine/waveIntensity";
+import { renderSkyPixels, SKY_IMAGE_COORDINATES, type SkyGrid } from "@/lib/home/skyGrid";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -77,7 +78,14 @@ function temperatureColor(tempC: number | null): string {
   return RISK_COLOR.rosso;
 }
 
-export type ZoneMode = "wind" | "wave";
+/** "sky" = livello a macchie nuvole/pioggia al posto dei marker zona. */
+export type ZoneMode = "wind" | "wave" | "sky";
+
+const SKY_SOURCE_ID = "sky-source";
+const SKY_LAYER_ID = "sky-layer";
+/** Larghezza in pixel dell'immagine nuvole/pioggia: bassa apposta, la
+ *  mappa la ingrandisce e il risultato è la macchia morbida stile Windy. */
+const SKY_IMAGE_WIDTH = 220;
 
 /** Quanto spostare il marker zona al largo, in pixel schermo: a zoom
  *  normale/ravvicinato dà la distanza "giusta" (verificata in Chrome). */
@@ -300,6 +308,8 @@ export function MapView({
   zones,
   zoneMode,
   temperaturePoints,
+  skyGrid,
+  skyHour,
   userLocation,
   onSpotClick,
 }: {
@@ -309,6 +319,10 @@ export function MapView({
   zoneMode: ZoneMode;
   /** Badge "solo temperatura mare", sempre visibili (indipendenti da zoneMode). */
   temperaturePoints: TemperaturePoint[];
+  /** Griglia nuvole/pioggia (solo modalità "sky"; null finché non arriva). */
+  skyGrid: SkyGrid | null;
+  /** Ora selezionata come "YYYY-MM-DDTHH" UTC, per scegliere l'ora della griglia. */
+  skyHour: string;
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
 }) {
@@ -607,6 +621,10 @@ export function MapView({
 
     const rebuild = () => {
       zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
+      if (zoneMode === "sky") {
+        zoneMarkersRef.current = [];
+        return;
+      }
       const isWind = zoneMode === "wind";
       zoneMarkersRef.current = showField()
         ? zones.flatMap((zone) => buildFieldMarkers(zone, isWind))
@@ -632,6 +650,45 @@ export function MapView({
       map.off("zoom", handleZoom);
     };
   }, [zones, zoneMode]);
+
+  // Livello nuvole/pioggia: un'immagine interpolata dalla griglia, messa
+  // SOTTO le etichette dei luoghi (restano leggibili) e sopra il satellite.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const apply = () => {
+      const t = skyGrid ? skyGrid.times.indexOf(skyHour) : -1;
+      if (zoneMode !== "sky" || !skyGrid || t < 0) {
+        if (map.getLayer(SKY_LAYER_ID)) map.removeLayer(SKY_LAYER_ID);
+        if (map.getSource(SKY_SOURCE_ID)) map.removeSource(SKY_SOURCE_ID);
+        return;
+      }
+      const { data, height } = renderSkyPixels(skyGrid, t, SKY_IMAGE_WIDTH);
+      const canvas = document.createElement("canvas");
+      canvas.width = SKY_IMAGE_WIDTH;
+      canvas.height = height;
+      canvas.getContext("2d")!.putImageData(new ImageData(data, SKY_IMAGE_WIDTH, height), 0, 0);
+      const url = canvas.toDataURL();
+
+      const source = map.getSource(SKY_SOURCE_ID) as ImageSource | undefined;
+      if (source) {
+        source.updateImage({ url, coordinates: SKY_IMAGE_COORDINATES });
+      } else {
+        map.addSource(SKY_SOURCE_ID, { type: "image", url, coordinates: SKY_IMAGE_COORDINATES });
+        map.addLayer(
+          { id: SKY_LAYER_ID, type: "raster", source: SKY_SOURCE_ID, paint: { "raster-fade-duration": 0 } },
+          "labels",
+        );
+      }
+    };
+
+    if (map.isStyleLoaded()) apply();
+    else map.once("load", apply);
+    return () => {
+      map.off("load", apply);
+    };
+  }, [zoneMode, skyGrid, skyHour]);
 
   // Marker spot surf: sempre visibili, insieme alle zone kayak.
   useEffect(() => {

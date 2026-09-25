@@ -7,11 +7,11 @@ type Props = {
   onChange: (mode: ZoneMode) => void;
 };
 
-const LABEL: Record<ZoneMode, string> = { wind: "Vento", wave: "Onde" };
-const NEXT: Record<ZoneMode, ZoneMode> = { wind: "wave", wave: "wind" };
+const LABEL: Record<ZoneMode, string> = { wind: "Vento", wave: "Onde", sky: "Nuvole e pioggia" };
+const NEXT: Record<ZoneMode, ZoneMode> = { wind: "wave", wave: "sky", sky: "wind" };
 
 /**
- * Interruttore globale vento/onde per i marker zona: un tap cambia cosa
+ * Interruttore globale vento → onde → nuvole/pioggia per la mappa: un tap cambia cosa
  * mostrano TUTTI i marker insieme. Bottone icona singolo (36px, stesso
  * trattamento di ThemeToggle) invece della pillola con le due etichette —
  * quella, larga ~160px e ancorata a sinistra, finiva per sovrapporsi allo
@@ -28,7 +28,7 @@ export function ZoneModeToggle({ mode, onChange }: Props) {
       aria-label={`Marker zona: ${LABEL[mode]}. Tocca per passare a ${LABEL[next]}`}
       className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-panel/90 text-ink-2 shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:text-ink"
     >
-      {mode === "wind" ? <WindIcon /> : <WaveIcon />}
+      {mode === "wind" ? <WindIcon /> : mode === "wave" ? <WaveIcon /> : <SkyIcon />}
     </button>
   );
 }
@@ -57,6 +57,20 @@ function WaveIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function SkyIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path
+        d="M4.5 10h7a2.5 2.5 0 0 0 .3-4.98A3.5 3.5 0 0 0 5 5.6 2.2 2.2 0 0 0 4.5 10Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path d="M6 12l-.6 1.6M9 12l-.6 1.6M12 12l-.6 1.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }
