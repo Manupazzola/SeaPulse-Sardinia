@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseSkyGrid, skyGridUrl, type SkyGrid } from "./skyGrid";
+import { parseWeatherGrid, weatherGridUrl, type WeatherGrid } from "./weatherGrid";
 
-type State = { grid: SkyGrid | null; loading: boolean; error: string | null };
+type State = { grid: WeatherGrid | null; loading: boolean; error: string | null };
 
 /**
- * Scarica la griglia nuvole/pioggia UNA volta, alla prima attivazione della
- * modalità cielo (non a ogni apertura dell'app: sono ~120 punti Open-Meteo,
- * inutile chiederli a chi non guarda il livello).
+ * Scarica la griglia meteo (nuvole, pioggia, vento) UNA volta, alla prima
+ * attivazione di un livello a macchie — sono ~170 punti Open-Meteo in una
+ * sola richiesta, non si ripete cambiando livello o ora.
  */
-export function useSkyGrid(enabled: boolean): State {
+export function useWeatherGrid(enabled: boolean): State {
   const [state, setState] = useState<State>({ grid: null, loading: false, error: null });
   // Ref, non stato: cambiarlo non deve ri-eseguire l'effetto (il cleanup
   // annullerebbe la richiesta appena partita).
@@ -24,9 +24,9 @@ export function useSkyGrid(enabled: boolean): State {
     (async () => {
       setState({ grid: null, loading: true, error: null });
       try {
-        const res = await fetch(skyGridUrl());
+        const res = await fetch(weatherGridUrl());
         if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-        const grid = parseSkyGrid(await res.json());
+        const grid = parseWeatherGrid(await res.json());
         done = true;
         if (!cancelled) setState({ grid, loading: false, error: null });
       } catch (e) {
@@ -36,7 +36,7 @@ export function useSkyGrid(enabled: boolean): State {
     })();
     return () => {
       cancelled = true;
-      // Uscito dalla modalità cielo a richiesta in corso: si riprova al
+      // Uscito dai livelli a macchie a richiesta in corso: si riprova al
       // prossimo ingresso invece di restare per sempre "in caricamento".
       if (!done) requested.current = false;
     };

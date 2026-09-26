@@ -1,13 +1,37 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Map as MapLibreMap, Marker, NavigationControl, type ImageSource } from "maplibre-gl";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  type CanvasSource,
+  type GeoJSONSource,
+  type ImageSource,
+} from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import type { RiskColor } from "@/lib/supabase/enums";
 import { waveIntensityColor, type WaveIntensityColor } from "@/lib/engine/waveIntensity";
-import { renderSkyPixels, SKY_IMAGE_COORDINATES, type SkyGrid } from "@/lib/home/skyGrid";
+import {
+  imagePixel,
+  renderSkyPixels,
+  renderWindPixels,
+  SKY_IMAGE_COORDINATES,
+  windArrowFeatures,
+  type WeatherGrid,
+} from "@/lib/home/weatherGrid";
+import {
+  arrowSites,
+  coastTouchTester,
+  landTester,
+  renderWavePixels,
+  WAVE_ARROW_LEVELS,
+  waveArrowFeatures,
+  type Coastline,
+  type WaveGrid,
+} from "@/lib/home/waveLayer";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -81,11 +105,83 @@ function temperatureColor(tempC: number | null): string {
 /** "sky" = livello a macchie nuvole/pioggia al posto dei marker zona. */
 export type ZoneMode = "wind" | "wave" | "sky";
 
-const SKY_SOURCE_ID = "sky-source";
-const SKY_LAYER_ID = "sky-layer";
-/** Larghezza in pixel dell'immagine nuvole/pioggia: bassa apposta, la
- *  mappa la ingrandisce e il risultato è la macchia morbida stile Windy. */
-const SKY_IMAGE_WIDTH = 220;
+/** Vento e onde come livelli a macchie (colore + frecce) da vicino, invece
+ *  delle icone lungo la costa. Prova: false per tornare subito alle icone. */
+const WIND_AS_FIELD_LAYER = true;
+const WAVE_AS_FIELD_LAYER = true;
+
+const GRID_SOURCE_ID = "grid-source";
+const GRID_LAYER_ID = "grid-layer";
+/** Frecce vento: rade da lontano, più fitte (interpolate) da vicino. Le
+ *  onde hanno i loro livelli (WAVE_ARROW_LEVELS in waveLayer.ts). */
+const WIND_ARROW_LEVELS = [
+  { stepDeg: 0.3, minzoom: 7.5, maxzoom: 9 },
+  { stepDeg: 0.1, minzoom: 9, maxzoom: 24 },
+];
+/** Id dei layer frecce (uno per livello di densità, al massimo 4). */
+const ARROW_LAYER_IDS = ["field-arrows-0", "field-arrows-1", "field-arrows-2", "field-arrows-3"];
+const WIND_ARROW_IMAGE = "wind-arrow";
+const WAVE_ARROW_IMAGE = "wave-arrow";
+/** Larghezza dell'immagine onde DOPO la maschera: alta apposta, così il
+ *  bordo sulla costa resta nitido anche da vicino (~200 m per pixel). */
+const WAVE_MASK_WIDTH = 1400;
+const OSM_ATTRIBUTION = "© OpenStreetMap contributors";
+/** Onde: tela passata direttamente alla mappa (source "canvas"). */
+const WAVE_CANVAS_SOURCE_ID = "wave-canvas-source";
+const WAVE_CANVAS_LAYER_ID = "wave-canvas-layer";
+/** Larghezza in pixel dell'immagine del livello: bassa apposta, la mappa
+ *  la ingrandisce e il risultato è la macchia morbida stile Windy. */
+const GRID_IMAGE_WIDTH = 220;
+
+/** Simbolo bianco con bordo scuro, rivolto a nord (ruotato dalla mappa). */
+function arrowImage(path: (g: CanvasRenderingContext2D) => void): { width: number; height: number; data: Uint8Array } {
+  const size = 48;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const [color, w] of [["rgba(5,18,28,0.55)", 8], ["rgba(255,255,255,0.95)", 4]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    path(g);
+    g.stroke();
+  }
+  const { data } = g.getImageData(0, 0, size, size);
+  return { width: size, height: size, data: new Uint8Array(data.buffer) };
+}
+
+/** Vento: freccia. */
+const drawWindArrow = (g: CanvasRenderingContext2D) => {
+  g.moveTo(24, 40);
+  g.lineTo(24, 9);
+  g.moveTo(15, 18);
+  g.lineTo(24, 8);
+  g.lineTo(33, 18);
+};
+
+/** Onde: la cresta a punta delle icone onda, stessa famiglia visiva. */
+const drawWaveCrest = (g: CanvasRenderingContext2D) => {
+  g.moveTo(6, 32);
+  g.bezierCurveTo(13, 32, 18, 27, 21, 19);
+  g.bezierCurveTo(22.5, 15.5, 25.5, 15.5, 27, 19);
+  g.bezierCurveTo(30, 27, 35, 32, 42, 32);
+};
+
+/** Contorno della terra in pixel della tela onde (anelli della costa vera). */
+function landPath(coast: Coastline, width: number, height: number): Path2D {
+  const path = new Path2D();
+  for (const ring of coast.rings) {
+    ring.forEach(([lng, lat], i) => {
+      const [x, y] = imagePixel(lng, lat, width, height);
+      if (i === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    });
+    path.closePath();
+  }
+  return path;
+}
 
 /** Quanto spostare il marker zona al largo, in pixel schermo: a zoom
  *  normale/ravvicinato dà la distanza "giusta" (verificata in Chrome). */
@@ -308,8 +404,10 @@ export function MapView({
   zones,
   zoneMode,
   temperaturePoints,
-  skyGrid,
-  skyHour,
+  weatherGrid,
+  waveGrid,
+  coastline,
+  gridHour,
   userLocation,
   onSpotClick,
 }: {
@@ -319,10 +417,13 @@ export function MapView({
   zoneMode: ZoneMode;
   /** Badge "solo temperatura mare", sempre visibili (indipendenti da zoneMode). */
   temperaturePoints: TemperaturePoint[];
-  /** Griglia nuvole/pioggia (solo modalità "sky"; null finché non arriva). */
-  skyGrid: SkyGrid | null;
+  /** Griglia meteo per i livelli a macchie (null finché non arriva). */
+  weatherGrid: WeatherGrid | null;
+  /** Griglia onde (Marine API) e costa per la maschera, solo modalità mare. */
+  waveGrid: WaveGrid | null;
+  coastline: Coastline | null;
   /** Ora selezionata come "YYYY-MM-DDTHH" UTC, per scegliere l'ora della griglia. */
-  skyHour: string;
+  gridHour: string;
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
 }) {
@@ -621,7 +722,15 @@ export function MapView({
 
     const rebuild = () => {
       zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
-      if (zoneMode === "sky") {
+      // Livelli a macchie: niente marker zona sopra (le macchie coprono già
+      // tutta l'area, i marker sarebbero doppioni). Il vento però, da
+      // lontano, torna ai 4 cerchi dei versanti: comodi da leggere a colpo
+      // d'occhio (richiesta dell'utente), le macchie solo da vicino.
+      if (
+        zoneMode === "sky" ||
+        (zoneMode === "wind" && WIND_AS_FIELD_LAYER && showField()) ||
+        (zoneMode === "wave" && WAVE_AS_FIELD_LAYER && showField())
+      ) {
         zoneMarkersRef.current = [];
         return;
       }
@@ -651,44 +760,266 @@ export function MapView({
     };
   }, [zones, zoneMode]);
 
-  // Livello nuvole/pioggia: un'immagine interpolata dalla griglia, messa
-  // SOTTO le etichette dei luoghi (restano leggibili) e sopra il satellite.
+  const isLand = useMemo(() => (coastline ? landTester(coastline) : null), [coastline]);
+  // Posizioni valide dei simboli onda (in mare, senza toccare la costa né
+  // coprire spot e badge temperatura): dipendono solo da costa e marker,
+  // non dall'ora — calcolate una volta, poi riusate a ogni ora.
+  const markerKey = JSON.stringify([
+    spots.map((s) => [s.lng, s.lat]),
+    temperaturePoints.map((p) => [p.lng, p.lat]),
+  ]);
+  const touchesCoast = useMemo(() => (coastline ? coastTouchTester(coastline) : null), [coastline]);
+  const waveSites = useMemo(() => {
+    if (!isLand || !touchesCoast) return null;
+    const [spotLL, tempLL] = JSON.parse(markerKey) as [number, number][][];
+    const spotPts = spotLL.map(([lng, lat]) => ({ lng, lat }));
+    const obstacles = [
+      ...spotPts.map((p) => ({ ...p, halfWpx: 7, halfHpx: 7 })),
+      ...tempLL.map(([lng, lat]) => ({ lng, lat, halfWpx: 30, halfHpx: 11 })),
+    ];
+    return WAVE_ARROW_LEVELS.map((level) => arrowSites(level, isLand, touchesCoast, spotPts, obstacles));
+  }, [isLand, touchesCoast, markerKey]);
+  // Quale simbolo stanno usando ora le frecce: cambiando livello vanno
+  // ricreate (immagine e dimensione dipendono dal livello).
+  const arrowKindRef = useRef<"wind" | "wave" | null>(null);
+  // Onde: tele riusate da un'ora all'altra (niente PNG: la tela grande va
+  // direttamente alla mappa come texture), l'ultima ora chiesta e il
+  // fotogramma già prenotato, per disegnare solo l'ora su cui ci si ferma
+  // quando si trascina lo slider.
+  const waveLowCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const landPathRef = useRef<{ coast: Coastline; w: number; h: number; path: Path2D } | null>(null);
+  const waveJobRef = useRef<{ grid: WaveGrid; t: number; coast: Coastline } | null>(null);
+  const waveFrameRef = useRef<number | null>(null);
+  // Simboli onda: si calcolano solo per il livello di densità visibile;
+  // gli altri livelli si aggiornano quando lo zoom ci arriva.
+  const waveArrowJobRef = useRef<{ grid: WaveGrid; t: number; sites: [number, number][][]; fresh: Set<number> } | null>(
+    null,
+  );
+
+  // Livelli a macchie (nuvole/pioggia, vento, onde): un'immagine
+  // interpolata dalla griglia, messa SOTTO le etichette dei luoghi (restano
+  // leggibili) e sopra il satellite; per vento e onde anche le frecce.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const apply = () => {
-      const t = skyGrid ? skyGrid.times.indexOf(skyHour) : -1;
-      if (zoneMode !== "sky" || !skyGrid || t < 0) {
-        if (map.getLayer(SKY_LAYER_ID)) map.removeLayer(SKY_LAYER_ID);
-        if (map.getSource(SKY_SOURCE_ID)) map.removeSource(SKY_SOURCE_ID);
-        return;
+    const clearArrows = () => {
+      for (const id of ARROW_LAYER_IDS) {
+        if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(id)) map.removeSource(id);
       }
-      const { data, height } = renderSkyPixels(skyGrid, t, SKY_IMAGE_WIDTH);
-      const canvas = document.createElement("canvas");
-      canvas.width = SKY_IMAGE_WIDTH;
-      canvas.height = height;
-      canvas.getContext("2d")!.putImageData(new ImageData(data, SKY_IMAGE_WIDTH, height), 0, 0);
-      const url = canvas.toDataURL();
+      arrowKindRef.current = null;
+      waveArrowJobRef.current = null;
+    };
+    const clearGridImage = () => {
+      if (map.getLayer(GRID_LAYER_ID)) map.removeLayer(GRID_LAYER_ID);
+      if (map.getSource(GRID_SOURCE_ID)) map.removeSource(GRID_SOURCE_ID);
+    };
+    const clearWaveCanvas = () => {
+      if (waveFrameRef.current !== null) cancelAnimationFrame(waveFrameRef.current);
+      waveFrameRef.current = null;
+      waveJobRef.current = null;
+      if (map.getLayer(WAVE_CANVAS_LAYER_ID)) map.removeLayer(WAVE_CANVAS_LAYER_ID);
+      if (map.getSource(WAVE_CANVAS_SOURCE_ID)) map.removeSource(WAVE_CANVAS_SOURCE_ID);
+    };
+    const clearAll = () => {
+      clearGridImage();
+      clearWaveCanvas();
+      clearArrows();
+    };
 
-      const source = map.getSource(SKY_SOURCE_ID) as ImageSource | undefined;
+    const showImage = (url: string, kind: "sky" | "wind") => {
+      clearWaveCanvas();
+      const source = map.getSource(GRID_SOURCE_ID) as ImageSource | undefined;
       if (source) {
         source.updateImage({ url, coordinates: SKY_IMAGE_COORDINATES });
       } else {
-        map.addSource(SKY_SOURCE_ID, { type: "image", url, coordinates: SKY_IMAGE_COORDINATES });
+        map.addSource(GRID_SOURCE_ID, { type: "image", url, coordinates: SKY_IMAGE_COORDINATES });
         map.addLayer(
-          { id: SKY_LAYER_ID, type: "raster", source: SKY_SOURCE_ID, paint: { "raster-fade-duration": 0 } },
+          { id: GRID_LAYER_ID, type: "raster", source: GRID_SOURCE_ID, paint: { "raster-fade-duration": 0 } },
+          "labels",
+        );
+      }
+      // Vento a macchie solo da vicino (da lontano ci sono i cerchi dei
+      // versanti); nuvole a ogni zoom.
+      map.setLayerZoomRange(GRID_LAYER_ID, kind === "sky" ? 0 : WIND_FIELD_MIN_ZOOM, 24);
+    };
+
+    /** Crea (vuoti) i layer frecce del livello scelto, se mancano. */
+    const ensureArrowLayers = (kind: "wind" | "wave", levels: { minzoom: number; maxzoom: number }[]) => {
+      if (arrowKindRef.current !== kind) clearArrows();
+      const image = kind === "wind" ? WIND_ARROW_IMAGE : WAVE_ARROW_IMAGE;
+      if (!map.hasImage(image)) {
+        map.addImage(image, arrowImage(kind === "wind" ? drawWindArrow : drawWaveCrest), { pixelRatio: 2 });
+      }
+      levels.forEach(({ minzoom, maxzoom }, i) => {
+        const id = ARROW_LAYER_IDS[i];
+        if (map.getSource(id)) return;
+        map.addSource(id, {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+          // la costa della maschera onde viene da OpenStreetMap (ODbL)
+          ...(kind === "wave" ? { attribution: OSM_ATTRIBUTION } : {}),
+        });
+        map.addLayer({
+          id,
+          type: "symbol",
+          source: id,
+          minzoom,
+          maxzoom,
+          layout: {
+            "icon-image": image,
+            "icon-rotate": ["get", "rot"],
+            "icon-rotation-alignment": "map",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+            // più intensità = simbolo un po' più grande (colpo d'occhio in
+            // più oltre al colore, mai l'unico canale)
+            "icon-size":
+              kind === "wind"
+                ? ["interpolate", ["linear"], ["get", "kt"], 0, 0.75, 25, 1.2]
+                : ["interpolate", ["linear"], ["get", "h"], 0.2, 0.75, 3, 1.2],
+          },
+          paint: { "icon-opacity": 0.9 },
+        });
+      });
+      arrowKindRef.current = kind;
+    };
+    const setArrows = (i: number, fc: GeoJSON.FeatureCollection) =>
+      (map.getSource(ARROW_LAYER_IDS[i]) as GeoJSONSource | undefined)?.setData(fc);
+
+    /** Aggiorna i simboli onda del solo livello visibile, se non già fatto per quest'ora. */
+    const refreshWaveArrows = () => {
+      const job = waveArrowJobRef.current;
+      if (!job) return;
+      const z = map.getZoom();
+      const i = WAVE_ARROW_LEVELS.findIndex((l) => z >= l.minzoom && z < l.maxzoom);
+      if (i < 0 || job.fresh.has(i)) return;
+      setArrows(i, waveArrowFeatures(job.grid, job.t, job.sites[i]));
+      job.fresh.add(i);
+    };
+
+    /** Disegna l'ultima ora chiesta delle onde (una sola volta per fotogramma). */
+    const drawWaveFrame = () => {
+      waveFrameRef.current = null;
+      const job = waveJobRef.current;
+      if (!job || mapRef.current !== map) return;
+      const { data, height } = renderWavePixels(job.grid, job.t, GRID_IMAGE_WIDTH);
+      // Macchie calcolate a bassa risoluzione (morbide), poi ingrandite su
+      // una tela grande dove la terra viene ritagliata: bordo sulla riva
+      // nitido anche da vicino, senza calcolare ogni pixel ad alta risoluzione.
+      const low = (waveLowCanvasRef.current ??= document.createElement("canvas"));
+      low.width = GRID_IMAGE_WIDTH;
+      low.height = height;
+      low.getContext("2d")!.putImageData(new ImageData(data, GRID_IMAGE_WIDTH, height), 0, 0);
+
+      const hiH = Math.round((WAVE_MASK_WIDTH * height) / GRID_IMAGE_WIDTH);
+      const hi = (waveCanvasRef.current ??= document.createElement("canvas"));
+      if (hi.width !== WAVE_MASK_WIDTH || hi.height !== hiH) {
+        hi.width = WAVE_MASK_WIDTH;
+        hi.height = hiH;
+      }
+      const g = hi.getContext("2d")!;
+      g.clearRect(0, 0, WAVE_MASK_WIDTH, hiH);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(low, 0, 0, WAVE_MASK_WIDTH, hiH);
+      // Il contorno della terra non cambia con l'ora: tracciato una volta.
+      let land = landPathRef.current;
+      if (!land || land.coast !== job.coast || land.w !== WAVE_MASK_WIDTH || land.h !== hiH) {
+        land = { coast: job.coast, w: WAVE_MASK_WIDTH, h: hiH, path: landPath(job.coast, WAVE_MASK_WIDTH, hiH) };
+        landPathRef.current = land;
+      }
+      g.save();
+      g.globalCompositeOperation = "destination-out";
+      g.fill(land.path);
+      g.restore();
+
+      const source = map.getSource(WAVE_CANVAS_SOURCE_ID) as CanvasSource | undefined;
+      if (source) {
+        // play() + pause(): la mappa rilegge la tela una volta sola (nessuna
+        // codifica/decodifica PNG, nessun aggiornamento continuo).
+        source.play();
+        source.pause();
+      } else {
+        map.addSource(WAVE_CANVAS_SOURCE_ID, {
+          type: "canvas",
+          canvas: hi,
+          coordinates: SKY_IMAGE_COORDINATES,
+          animate: false,
+        });
+        map.addLayer(
+          {
+            id: WAVE_CANVAS_LAYER_ID,
+            type: "raster",
+            source: WAVE_CANVAS_SOURCE_ID,
+            minzoom: WIND_FIELD_MIN_ZOOM,
+            paint: { "raster-fade-duration": 0 },
+          },
           "labels",
         );
       }
     };
 
+    const toCanvas = (data: Uint8ClampedArray<ArrayBuffer>, height: number) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = GRID_IMAGE_WIDTH;
+      canvas.height = height;
+      canvas.getContext("2d")!.putImageData(new ImageData(data, GRID_IMAGE_WIDTH, height), 0, 0);
+      return canvas;
+    };
+
+    const apply = () => {
+      const kind =
+        zoneMode === "sky"
+          ? "sky"
+          : zoneMode === "wind" && WIND_AS_FIELD_LAYER
+            ? "wind"
+            : zoneMode === "wave" && WAVE_AS_FIELD_LAYER
+              ? "wave"
+              : null;
+
+      if (kind === "sky" || kind === "wind") {
+        const t = weatherGrid ? weatherGrid.times.indexOf(gridHour) : -1;
+        if (!weatherGrid || t < 0) return clearAll();
+        const { data, height } =
+          kind === "sky"
+            ? renderSkyPixels(weatherGrid, t, GRID_IMAGE_WIDTH)
+            : renderWindPixels(weatherGrid, t, GRID_IMAGE_WIDTH);
+        showImage(toCanvas(data, height).toDataURL(), kind);
+        if (kind === "wind") {
+          ensureArrowLayers("wind", WIND_ARROW_LEVELS);
+          WIND_ARROW_LEVELS.forEach((l, i) => setArrows(i, windArrowFeatures(weatherGrid, t, l.stepDeg)));
+        } else clearArrows();
+        return;
+      }
+
+      if (kind === "wave") {
+        const t = waveGrid ? waveGrid.times.indexOf(gridHour) : -1;
+        if (!waveGrid || !coastline || !waveSites || t < 0) return clearAll();
+        clearGridImage();
+        // Trascinando lo slider arrivano molte ore di fila: si disegna solo
+        // l'ultima, al prossimo fotogramma, saltando quelle intermedie.
+        waveJobRef.current = { grid: waveGrid, t, coast: coastline };
+        if (waveFrameRef.current === null) waveFrameRef.current = requestAnimationFrame(drawWaveFrame);
+        ensureArrowLayers("wave", WAVE_ARROW_LEVELS);
+        waveArrowJobRef.current = { grid: waveGrid, t, sites: waveSites, fresh: new Set() };
+        refreshWaveArrows();
+        return;
+      }
+
+      clearAll();
+    };
+
     if (map.isStyleLoaded()) apply();
     else map.once("load", apply);
+    map.on("zoom", refreshWaveArrows);
     return () => {
       map.off("load", apply);
+      map.off("zoom", refreshWaveArrows);
     };
-  }, [zoneMode, skyGrid, skyHour]);
+  }, [zoneMode, weatherGrid, waveGrid, coastline, waveSites, gridHour]);
 
   // Marker spot surf: sempre visibili, insieme alle zone kayak.
   useEffect(() => {

@@ -1,35 +1,179 @@
 "use client";
 
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ZoneMode } from "./MapView";
 
 type Props = {
   mode: ZoneMode;
   onChange: (mode: ZoneMode) => void;
+  /** Contenuto sopra il bottone (es. legenda nuvole), nascosto a menu aperto
+   *  così le voci non ci finiscono sopra mescolandosi. */
+  above?: ReactNode;
 };
 
-const LABEL: Record<ZoneMode, string> = { wind: "Vento", wave: "Onde", sky: "Nuvole e pioggia" };
-const NEXT: Record<ZoneMode, ZoneMode> = { wind: "wave", wave: "sky", sky: "wind" };
+/** Sfasamento tra una voce e l'altra, in apertura e in chiusura. */
+const STAGGER_MS = 40;
+const OPEN_MS = 200;
+const CLOSE_ITEM_MS = 160;
+/** Fine dell'intera chiusura (ultima voce compresa): la scelta si applica dopo. */
+const CLOSE_MS = CLOSE_ITEM_MS + STAGGER_MS * 2;
+
+const OPTIONS: {
+  mode: ZoneMode;
+  label: string;
+  Icon: () => React.JSX.Element;
+}[] = [
+  { mode: "wind", label: "Vento", Icon: WindIcon },
+  { mode: "wave", label: "Mare", Icon: WaveIcon },
+  { mode: "sky", label: "Nuvole e pioggia", Icon: SkyIcon },
+];
 
 /**
- * Interruttore globale vento → onde → nuvole/pioggia per la mappa: un tap cambia cosa
- * mostrano TUTTI i marker insieme. Bottone icona singolo (36px, stesso
- * trattamento di ThemeToggle) invece della pillola con le due etichette —
- * quella, larga ~160px e ancorata a sinistra, finiva per sovrapporsi allo
- * slider orario centrato sulle larghezze da telefono reale (segnalato
- * dall'utente, invisibile sugli schermi larghi usati finora per i test).
+ * Selettore del livello mappa (vento / mare / nuvole-pioggia): bottone
+ * "livelli" compatto (36px, stesso trattamento di ThemeToggle — una pillola
+ * larga finiva sopra lo slider orario sui telefoni) che apre verso l'alto
+ * un menu verticale animato con le tre voci. Si chiude scegliendo, toccando
+ * fuori o con Esc.
  */
-export function ZoneModeToggle({ mode, onChange }: Props) {
-  const next = NEXT[mode];
+export function ZoneModeToggle({ mode, onChange, above }: Props) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pendingChange = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const current = OPTIONS.find((o) => o.mode === mode)!;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      if (pendingChange.current) clearTimeout(pendingChange.current);
+    },
+    [],
+  );
+
+  // Il cambio di livello costa (la mappa ricrea i marker o disegna
+  // l'immagine nuvole sul thread principale): fatto nello stesso istante
+  // della chiusura faceva scattare l'animazione (segnalato dall'utente).
+  // Si chiude prima il menu e si applica la scelta a animazione finita.
+  const choose = (m: ZoneMode) => {
+    setOpen(false);
+    if (m === mode) return;
+    if (pendingChange.current) clearTimeout(pendingChange.current);
+    pendingChange.current = setTimeout(() => onChange(m), CLOSE_MS);
+  };
+
   return (
-    <button
-      type="button"
-      onClick={() => onChange(next)}
-      title={`Marker zona: ${LABEL[mode]} — tocca per passare a ${LABEL[next]}`}
-      aria-label={`Marker zona: ${LABEL[mode]}. Tocca per passare a ${LABEL[next]}`}
-      className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-panel/90 text-ink-2 shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:text-ink"
-    >
-      {mode === "wind" ? <WindIcon /> : mode === "wave" ? <WaveIcon /> : <SkyIcon />}
-    </button>
+    <div ref={rootRef} className="flex flex-col items-start gap-2">
+      {/* La legenda resta nel layout e sfuma soltanto: se sparisse e
+          ricomparisse spostarebbe il menu a metà animazione. */}
+      {above && (
+        <div
+          aria-hidden={open}
+          className={`transition-opacity duration-200 motion-reduce:transition-none ${open ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        >
+          {above}
+        </div>
+      )}
+      <div className="relative">
+        <div
+          role="menu"
+          aria-label="Livello della mappa"
+          aria-hidden={!open}
+          inert={!open}
+          className="absolute bottom-full left-0 z-10 mb-2 flex flex-col gap-1.5"
+        >
+          {OPTIONS.map(({ mode: m, label, Icon }, i) => {
+            const active = m === mode;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => choose(m)}
+                // Apertura: salgono una dopo l'altra dal basso (la più vicina
+                // al bottone per prima). Chiusura speculare: scende prima la
+                // più in alto. Chiudere tutte insieme di colpo, mentre
+                // l'apertura era sfalsata, dava un'impressione di scatto.
+                style={{
+                  transitionDelay: `${(open ? OPTIONS.length - 1 - i : i) * STAGGER_MS}ms`,
+                  transitionDuration: `${open ? OPEN_MS : CLOSE_ITEM_MS}ms`,
+                  transitionTimingFunction: open ? "cubic-bezier(0.2, 0.8, 0.2, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
+                }}
+                className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-medium shadow-[var(--sp-shadow-float)] transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none ${
+                  open
+                    ? "translate-y-0 opacity-100"
+                    : "pointer-events-none translate-y-2 opacity-0"
+                } ${
+                  active
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-line bg-panel/95 text-ink-2 hover:text-ink"
+                }`}
+              >
+                <Icon />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title={`Livello mappa: ${current.label}`}
+          aria-label={`Livello mappa: ${current.label}. Tocca per cambiare`}
+          className={`flex h-9 w-9 items-center justify-center rounded-lg border shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors ${
+            open
+              ? "border-accent bg-panel text-accent"
+              : "border-line bg-panel/90 text-ink-2 hover:text-ink"
+          }`}
+        >
+          <LayersIcon />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LayersIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path
+        d="M8 2 14 5.2 8 8.4 2 5.2 8 2Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2 8.1 8 11.3 14 8.1"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2 10.9 8 14.1 14 10.9"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -70,7 +214,12 @@ function SkyIcon() {
         strokeWidth="1.4"
         strokeLinejoin="round"
       />
-      <path d="M6 12l-.6 1.6M9 12l-.6 1.6M12 12l-.6 1.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path
+        d="M6 12l-.6 1.6M9 12l-.6 1.6M12 12l-.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
