@@ -8,7 +8,7 @@ import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLo
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { findBestWindows, THRESHOLD_TOLERANCE, type HourlyColorSample } from "@/lib/engine/bestWindow";
 import { summarizeWindows, type BestWindowSummary } from "./bestWindowSummary";
-import type { SurfLevel } from "./surfLevel";
+import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import type { VariableWeight } from "@/types/engine";
 
 const WINDOW_HOURS = 72;
@@ -18,8 +18,11 @@ const SUN_FORECAST_DAYS = 4;
 export type BestWindowState = {
   loading: boolean;
   error: string | null;
-  windows: BestWindowSummary[];
+  /** Finestre per livello: le soglie cambiano, quindi anche le finestre. */
+  windows: ByLevel<BestWindowSummary[]>;
 };
+
+const NO_WINDOWS: ByLevel<BestWindowSummary[]> = { principiante: [], praticante: [] };
 
 /**
  * "Finestra migliore del giorno" (brief): scansiona 0-72h con tolleranza sulle
@@ -31,8 +34,8 @@ export type BestWindowState = {
  * verdi/gialle: buco nei campioni = buco nella continuità, la scansione la
  * tratta esattamente come farebbe con un rosso (spezza il blocco).
  */
-export function useBestWindow(spotId: number | null, level: SurfLevel): BestWindowState {
-  const [state, setState] = useState<BestWindowState>({ loading: true, error: null, windows: [] });
+export function useBestWindow(spotId: number | null): BestWindowState {
+  const [state, setState] = useState<BestWindowState>({ loading: true, error: null, windows: NO_WINDOWS });
 
   useEffect(() => {
     if (spotId === null) return;
@@ -46,7 +49,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
     const endTime = times[times.length - 1];
 
     (async () => {
-      setState({ loading: true, error: null, windows: [] });
+      setState({ loading: true, error: null, windows: NO_WINDOWS });
 
       const spotRes = await supabase
         .from("spots")
@@ -57,7 +60,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
         .single();
       if (cancelled) return;
       if (spotRes.error || spotRes.data.grid_cell_id === null) {
-        setState({ loading: false, error: spotRes.error?.message ?? "Spot senza cella dati", windows: [] });
+        setState({ loading: false, error: spotRes.error?.message ?? "Spot senza cella dati", windows: NO_WINDOWS });
         return;
       }
       const spot = spotRes.data;
@@ -100,7 +103,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
         sunTimesResult.error?.message ??
         null;
       if (firstError || !sunTimesResult.data) {
-        setState({ loading: false, error: firstError ?? "Alba/tramonto non disponibili", windows: [] });
+        setState({ loading: false, error: firstError ?? "Alba/tramonto non disponibili", windows: NO_WINDOWS });
         return;
       }
 
@@ -123,7 +126,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
         maxInclusive: r.max_inclusive,
         isVeto: r.is_veto,
       }));
-      const thresholds = buildSurfThresholdSet(thresholdRows, level);
+      const thresholdsByLevel = SURF_LEVELS.map((level) => buildSurfThresholdSet(thresholdRows, level));
       const weights: VariableWeight[] = (weightsRes.data ?? []).map((w) => ({
         variableCode: w.variable_code,
         weight: w.weight,
@@ -133,7 +136,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
       const windByTime = new Map((windRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
       const marineByTime = new Map((marineRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
 
-      const samples: HourlyColorSample[] = [];
+      const samplesByLevel: HourlyColorSample[][] = SURF_LEVELS.map(() => []);
       const waveHeightByHourOffset = new Map<number, number | null>();
 
       for (let i = 0; i < offsets.length; i++) {
@@ -165,14 +168,23 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
           windWaveHeightM: m.wind_wave_height_m as number,
         };
 
-        const result = computeSurfHour(config, input, thresholds, weights, THRESHOLD_TOLERANCE);
-        samples.push({ hourOffset, color: result.risk.color });
-        waveHeightByHourOffset.set(hourOffset, result.derived.swellEffectiveHeightM);
+        SURF_LEVELS.forEach((_, i) => {
+          const result = computeSurfHour(config, input, thresholdsByLevel[i], weights, THRESHOLD_TOLERANCE);
+          samplesByLevel[i].push({ hourOffset, color: result.risk.color });
+          // l'altezza derivata non dipende dal livello
+          if (i === 0) waveHeightByHourOffset.set(hourOffset, result.derived.swellEffectiveHeightM);
+        });
       }
 
-      const rawWindows = findBestWindows(samples);
-      const summarized = summarizeWindows(rawWindows, sunTimesResult.data, waveHeightByHourOffset);
-      const windows = summarized.filter((w) => w.daylight !== "none");
+      const sunTimes = sunTimesResult.data;
+      const windows = Object.fromEntries(
+        SURF_LEVELS.map((level, i) => [
+          level,
+          summarizeWindows(findBestWindows(samplesByLevel[i]), sunTimes, waveHeightByHourOffset).filter(
+            (w) => w.daylight !== "none",
+          ),
+        ]),
+      ) as ByLevel<BestWindowSummary[]>;
 
       setState({ loading: false, error: null, windows });
     })();
@@ -180,7 +192,7 @@ export function useBestWindow(spotId: number | null, level: SurfLevel): BestWind
     return () => {
       cancelled = true;
     };
-  }, [spotId, level]);
+  }, [spotId]);
 
-  return spotId === null ? { loading: false, error: null, windows: [] } : state;
+  return spotId === null ? { loading: false, error: null, windows: NO_WINDOWS } : state;
 }

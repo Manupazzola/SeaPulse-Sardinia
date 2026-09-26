@@ -3,6 +3,7 @@
 import type { HourlyPoint, HourlySpotDetailState, Trend } from "@/lib/home/useHourlySpotDetail";
 import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
 import type { RiskColor } from "@/lib/supabase/enums";
+import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { SheetShell, SheetHeader } from "./SheetUi";
 
 const RISK_COLOR: Record<RiskColor, string> = {
@@ -55,9 +56,16 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
         // pb-16 in variant "sheet": la pillola dell'ora galleggia sopra la
         // scheda (z-30), questo spazio evita che l'ultima riga ci finisca sotto.
         <div className={`sp-scroll min-h-0 overflow-y-auto ${variant === "sheet" ? "pb-16" : "pb-4"}`}>
-          <div className="grid grid-cols-[46px_14px_1fr_38px_62px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+          <div className="grid grid-cols-[46px_34px_1fr_38px_62px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
             <span>Ora</span>
-            <span />
+            {/* iniziali dei livelli sopra i due pallini: B(eginner) S(urfer) */}
+            <span className="flex justify-center gap-1.5" aria-hidden>
+              {SURF_LEVELS.map((level) => (
+                <span key={level} className="w-3.5 text-center">
+                  {SURF_LEVEL_LABEL[level][0]}
+                </span>
+              ))}
+            </span>
             <span>Onda</span>
             <span className="text-right">Per.</span>
             <span className="text-right">Vento</span>
@@ -84,19 +92,25 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
     point.waveHeightM !== null ? Math.max(2, (point.waveHeightM / maxWave) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-[46px_14px_1fr_38px_62px] items-center gap-x-2 border-t border-line px-4 py-2">
+    <div className="grid grid-cols-[46px_34px_1fr_38px_62px] items-center gap-x-2 border-t border-line px-4 py-2">
       <span className="tabular text-[12px] text-ink-2">{formatTimeLabel(point.hourOffset)}</span>
 
-      <span className="flex justify-center">
-        {point.color && (
-          <span
-            className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-on-accent"
-            style={{ backgroundColor: RISK_COLOR[point.color] }}
-            aria-label={point.color}
-          >
-            {RISK_SYMBOL[point.color]}
-          </span>
-        )}
+      <span className="flex justify-center gap-1.5">
+        {SURF_LEVELS.map((level) => {
+          const color = point.colors[level];
+          return color ? (
+            <span
+              key={level}
+              className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-on-accent"
+              style={{ backgroundColor: RISK_COLOR[color] }}
+              aria-label={`${SURF_LEVEL_LABEL[level]}: ${color}`}
+            >
+              {RISK_SYMBOL[color]}
+            </span>
+          ) : (
+            <span key={level} className="h-3.5 w-3.5" />
+          );
+        })}
       </span>
 
       {/* Barra: cresce da una baseline comune a sinistra, estremità arrotondata */}

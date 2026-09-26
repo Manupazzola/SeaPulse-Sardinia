@@ -2,14 +2,12 @@ import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
 
 export type SummaryPhraseInput = {
-  color: RiskColor;
-  /** true solo se il veto ("onda pericolosa") ha scattato — distingue rosso piatto da rosso pericoloso. */
-  vetoTriggered: boolean;
   seaCondition: SeaCondition;
   waveHeightM: number;
   windSpeedKt: number;
   windClassification: WindClassification;
-  /** Colore della sola variabile vento (non l'aggregato): serve solo per l'addon onshore forte. */
+  /** Colore della sola variabile vento (non l'aggregato, uguale per tutti i
+   *  livelli): serve solo per l'addon onshore forte. */
   windColor: RiskColor;
   /** Se nota, appesa sempre in coda (brief); omessa se il trend non è ancora disponibile. */
   trend?: "crescita" | "calo";
@@ -19,6 +17,10 @@ export type SummaryPhraseInput = {
   cloudCoverPct?: number | null;
   precipitationProbabilityPct?: number | null;
 };
+
+/** Sotto quest'altezza il mare si descrive come piatto: stessa soglia del
+ *  livello onde in mappa (lì niente simbolo sotto 0.2 m). */
+const FLAT_SEA_MAX_M = 0.2;
 
 function roundHeight(m: number): string {
   return m.toFixed(1).replace(/\.0$/, "");
@@ -57,50 +59,35 @@ function buildSkyClause(
 }
 
 /**
- * Template dal brief (sezione "Frase riassuntiva automatica"), esplicitamente
- * "in fase di validazione, possono essere affinati" — due estensioni assunte
- * dove il brief lascia un buco:
- * - Giallo + vetroso/parzialmente_organizzato non hanno un template dedicato:
- *   vetroso raggruppato con "organizzato" (entrambi puliti), parzialmente
- *   organizzato con "mosso/disordinato" (entrambi già "sporcati" dal vento).
- * - Verde + parzialmente_organizzato/mosso/disordinato usa lo stesso template
- *   "un po' mossa dal vento" del brief (unico caso verde oltre a vetroso/
- *   organizzato, quindi cattura tutto ciò che resta).
+ * Frase oggettiva sul mare, UGUALE per tutti i livelli: la scheda spot mostra
+ * due semafori (Beginner e Surfer) e il giudizio sta lì, quindi la frase non
+ * dipende più dal colore — descrive solo onda, vento e cielo.
  *
- * Ogni template del brief aveva una seconda frase di commento ("Condizioni
- * ideali.", "Va bene per allenarsi.", "Solo esperti."...) — tolta su
- * richiesta esplicita dell'utente: ridondante col semaforo/badge già
- * visibile nella scheda, resta solo la descrizione fattuale dell'onda.
+ * Nata dai template del brief (sezione "Frase riassuntiva automatica", "in
+ * fase di validazione, possono essere affinati"), senza la parte di giudizio
+ * ("Condizioni ideali.", "Solo esperti."...) già tolta prima su richiesta
+ * dell'utente perché ridondante col semaforo.
  */
 export function buildSummaryPhrase(input: SummaryPhraseInput): string {
+  const h = roundHeight(input.waveHeightM);
+  const strongOnshore = input.windClassification === "onshore" && input.windColor !== "verde";
+  const wind = `vento ${roundSpeed(input.windSpeedKt)}kt ${input.windClassification}${strongOnshore ? " forte" : ""}`;
   let base: string;
-
-  if (input.color === "verde") {
-    if (input.seaCondition === "vetroso") {
-      base = "Mare a specchio, vento quasi assente.";
-    } else if (input.seaCondition === "organizzato") {
-      base = `Onda ${roundHeight(input.waveHeightM)}m pulita, vento ${roundSpeed(input.windSpeedKt)}kt ${input.windClassification}.`;
-    } else {
-      base = "Onda buona ma un po' mossa dal vento.";
-    }
-  } else if (input.color === "giallo") {
-    if (input.seaCondition === "vetroso" || input.seaCondition === "organizzato") {
-      base = "Onda piccola ma pulita.";
-    } else {
-      base = "Condizioni mediocri, il vento sta disturbando l'onda.";
-    }
+  if (input.waveHeightM < FLAT_SEA_MAX_M) {
+    base = input.seaCondition === "vetroso" ? "Mare piatto e a specchio." : `Mare quasi piatto, ${wind}.`;
+  } else if (input.seaCondition === "vetroso") {
+    base = `Onda ${h}m a specchio, vento quasi assente.`;
+  } else if (input.seaCondition === "organizzato") {
+    base = `Onda ${h}m pulita, ${wind}.`;
+  } else if (input.seaCondition === "parzialmente_organizzato") {
+    base = `Onda ${h}m un po' mossa, ${wind}.`;
   } else {
-    if (!input.vetoTriggered) {
-      base = "Mare piatto, oggi non c'è abbastanza onda.";
-    } else if (input.seaCondition === "vetroso" || input.seaCondition === "organizzato") {
-      base = "Onda grande ma pulita.";
-    } else {
-      base = "Onda grande e mare disordinato.";
-    }
+    base = `Onda ${h}m disordinata, ${wind}.`;
   }
 
-  if (input.windClassification === "onshore" && input.windColor !== "verde") {
-    base = `${base.replace(/\.$/, "")}, ma il vento onshore forte ne penalizza la qualità.`;
+  // Onda vera + onshore forte: si dice che la rovina (sul mare piatto non c'è niente da rovinare).
+  if (strongOnshore && input.waveHeightM >= FLAT_SEA_MAX_M && input.seaCondition !== "vetroso") {
+    base = `${base.replace(/\.$/, "")}, che ne penalizza la qualità.`;
   }
 
   if (input.trend) {

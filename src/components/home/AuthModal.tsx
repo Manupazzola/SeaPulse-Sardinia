@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import type { SurfLevel } from "@/lib/home/surfLevel";
 import { useSessionHistory } from "@/lib/home/useSessionHistory";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
+import { avatarUrl, CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
+import { Avatar } from "./Avatar";
 
 type Mode = "login" | "signup";
 
@@ -23,11 +24,6 @@ function describeSignUpError(error: AuthError): string {
   return "Non sono riuscito a creare l'account. Riprova.";
 }
 
-const LEVEL_LABEL: Record<SurfLevel, string> = {
-  principiante: "Principiante",
-  praticante: "Praticante",
-};
-
 const sessionDateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "numeric",
   month: "short",
@@ -43,36 +39,27 @@ type Props = {
   open: boolean;
   onClose: () => void;
   user: User | null;
-  surfLevel: SurfLevel;
-  /** true se l'utente è loggato ma non ha ancora scelto davvero un livello
-   *  (tipico di un primo accesso con Google — vedi useAuth.ts). */
-  needsLevelSetup: boolean;
-  onSetSurfLevel: (level: SurfLevel) => Promise<void>;
 };
 
 /**
  * Un solo modale per login/registrazione/stato account: mai un prompt che
- * si apre da solo (l'utente lo apre dal bottone account) — con un'unica
- * eccezione voluta: se l'account è loggato ma senza un livello davvero
- * scelto (needsLevelSetup), il modale può essere aperto una volta da
- * page.tsx per chiederlo, perché in quel caso il default non è una
- * comodità ma un dato mancante che serve al resto dell'app.
+ * si apre da solo (l'utente lo apre dal bottone account).
  *
  * Intestazione con badge+titolo+sottotitolo che cambia per stato, invece del
  * solo tab switcher in un angolo — stesso linguaggio "instrument panel" del
  * resto dell'app (accento ciano, sfondo con blur, card arrotondate).
  */
-export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onSetSurfLevel }: Props) {
+export function AuthModal({ open, onClose, user }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [level, setLevel] = useState<SurfLevel>("principiante");
-  const [pickedLevel, setPickedLevel] = useState<SurfLevel>("principiante");
   const [loading, setLoading] = useState(false);
-  const [levelSaving, setLevelSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInput = useRef<HTMLInputElement>(null);
   const { entries: sessionHistory, loading: sessionHistoryLoading } = useSessionHistory(
     user?.id ?? null,
     open && !!user,
@@ -86,6 +73,7 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
     setShowPassword(false);
     setError(null);
     setCheckEmail(false);
+    setAvatarError(null);
     setLoading(false);
     onClose();
   };
@@ -107,15 +95,7 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
       return;
     }
 
-    // Registrazione: il livello scelto qui viaggia in user_metadata — non
-    // possiamo ancora scrivere su user_sport_levels perché senza conferma
-    // email non c'è una sessione autenticata (RLS lo impedirebbe). Verrà
-    // sincronizzato in automatico al primo login (useAuth.ts).
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { surf_level: level } },
-    });
+    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
     setLoading(false);
     if (signUpError) {
       setError(describeSignUpError(signUpError));
@@ -138,9 +118,7 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
   // Login e registrazione sono la stessa cosa con OAuth: Supabase crea
   // l'account al primo accesso se non esiste già. Il browser lascia questa
   // pagina per andare su Google, quindi non c'è altro da gestire qui oltre
-  // all'eventuale errore nell'avvio del flusso. Chi arriva così non ha
-  // potuto scegliere un livello (Google non lo sa) — vedi needsLevelSetup:
-  // l'app lo chiederà esplicitamente al ritorno, invece di indovinare.
+  // all'eventuale errore nell'avvio del flusso.
   const handleGoogleAuth = async () => {
     setError(null);
     setLoading(true);
@@ -154,52 +132,73 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
     }
   };
 
-  const handleConfirmLevel = async () => {
-    setLoading(true);
-    await onSetSurfLevel(pickedLevel);
-    setLoading(false);
-    resetAndClose();
+  // Foto profilo: il file passa da /api/avatar (storage), poi il link si
+  // salva in user_metadata con updateUser — che aggiorna subito la sessione,
+  // quindi bottone account e scheda cambiano da soli (useAuth).
+  const withAccessToken = async () => {
+    const { data } = await createClient().auth.getSession();
+    return data.session?.access_token ?? null;
   };
 
-  // Cambio livello dalla scheda account: si applica al tap, senza un
-  // bottone "conferma" a parte — è una modifica di un valore già impostato,
-  // non la scelta iniziale forzata di needsLevelSetup.
-  const handleChangeLevel = async (l: SurfLevel) => {
-    if (l === surfLevel || levelSaving) return;
-    setLevelSaving(true);
-    await onSetSurfLevel(l);
-    setLevelSaving(false);
+  const handlePickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAvatarError(null);
+    setAvatarBusy(true);
+    try {
+      const token = await withAccessToken();
+      if (!token) throw new Error("no session");
+      const body = new FormData();
+      body.append("file", await resizeToAvatar(file), "avatar.webp");
+      const res = await fetch("/api/avatar", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body });
+      if (!res.ok) throw new Error(`upload ${res.status}`);
+      const { url } = (await res.json()) as { url: string };
+      const { error: updateError } = await createClient().auth.updateUser({ data: { [CUSTOM_AVATAR_KEY]: url } });
+      if (updateError) throw updateError;
+    } catch {
+      setAvatarError("Non sono riuscito a caricare la foto. Prova con un'altra immagine.");
+    } finally {
+      setAvatarBusy(false);
+    }
   };
 
-  const showLevelSetup = user && needsLevelSetup;
+  const handleRemoveAvatar = async () => {
+    setAvatarError(null);
+    setAvatarBusy(true);
+    try {
+      const token = await withAccessToken();
+      if (!token) throw new Error("no session");
+      await fetch("/api/avatar", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      const { error: updateError } = await createClient().auth.updateUser({ data: { [CUSTOM_AVATAR_KEY]: null } });
+      if (updateError) throw updateError;
+    } catch {
+      setAvatarError("Non sono riuscito a rimuovere la foto. Riprova.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
-  const badge = showLevelSetup ? (
-    <WaveIcon />
-  ) : user ? (
+  const badge = user ? (
     <PersonIcon />
   ) : checkEmail ? (
     <MailIcon />
   ) : (
     <WaveIcon />
   );
-  const title = showLevelSetup
-    ? "Un'ultima cosa"
-    : user
-      ? "Il tuo account"
-      : checkEmail
-        ? "Controlla la tua email"
-        : mode === "login"
-          ? "Bentornato"
-          : "Crea il tuo account";
-  const subtitle = showLevelSetup
-    ? "Che livello sei in acqua? Lo usiamo per calibrare le condizioni."
-    : user
+  const title = user
+    ? "Il tuo account"
+    : checkEmail
+      ? "Controlla la tua email"
+      : mode === "login"
+        ? "Bentornato"
+        : "Crea il tuo account";
+  const subtitle =
+    user || checkEmail
       ? null
-      : checkEmail
-        ? null
-        : mode === "login"
-          ? "Le condizioni dei tuoi spot ti aspettano."
-          : "Il livello si sceglie una volta sola, poi l'app se lo ricorda.";
+      : mode === "login"
+        ? "Le condizioni dei tuoi spot ti aspettano."
+        : "Bastano email e password.";
 
   return (
     <div
@@ -220,9 +219,13 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
             <CloseIcon />
           </button>
 
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
-            {badge}
-          </div>
+          {user && avatarUrl(user) ? (
+            <Avatar user={user} size={44} className="border border-accent/30" />
+          ) : (
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
+              {badge}
+            </div>
+          )}
 
           <h2 className="mt-3 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
             {title}
@@ -254,61 +257,49 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
         </div>
 
         <div className="px-5 pb-5">
-          {showLevelSetup ? (
+          {user ? (
             <div className="flex flex-col gap-3">
-              <div className="flex gap-1 rounded-xl bg-card p-1">
-                {(["principiante", "praticante"] as const).map((l) => (
+              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+                  Foto profilo
+                </span>
+                <div className="mt-1.5 flex items-center gap-3">
+                  <Avatar user={user} size={40} className="shrink-0 bg-card-2" />
+                  <span className="flex-1" />
+                  <input
+                    ref={avatarInput}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePickAvatar}
+                  />
                   <button
-                    key={l}
                     type="button"
-                    onClick={() => setPickedLevel(l)}
-                    aria-pressed={pickedLevel === l}
-                    className={`flex-1 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
-                      pickedLevel === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
-                    }`}
+                    onClick={() => avatarInput.current?.click()}
+                    disabled={avatarBusy}
+                    className="rounded-md bg-card px-2.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-line disabled:opacity-60"
                   >
-                    {LEVEL_LABEL[l]}
+                    {avatarBusy ? "Un attimo…" : "Cambia"}
                   </button>
-                ))}
+                  {hasCustomAvatar(user) && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      disabled={avatarBusy}
+                      className="rounded-md px-2 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-60"
+                    >
+                      Rimuovi
+                    </button>
+                  )}
+                </div>
+                {avatarError && <p className="mt-1.5 text-[12px] text-risk-red">{avatarError}</p>}
               </div>
-              <button
-                type="button"
-                onClick={handleConfirmLevel}
-                disabled={loading}
-                className="rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
-              >
-                {loading ? "Un attimo…" : "Conferma"}
-              </button>
-            </div>
-          ) : user ? (
-            <div className="flex flex-col gap-3">
+
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
                 <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
                   Email
                 </span>
                 <span className="text-[13px] text-ink">{user.email}</span>
-              </div>
-
-              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                  Livello surf
-                </span>
-                <div className="mt-1.5 flex gap-1 rounded-lg bg-card p-1">
-                  {(["principiante", "praticante"] as const).map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => handleChangeLevel(l)}
-                      disabled={levelSaving}
-                      aria-pressed={surfLevel === l}
-                      className={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60 ${
-                        surfLevel === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
-                      }`}
-                    >
-                      {LEVEL_LABEL[l]}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
@@ -435,29 +426,6 @@ export function AuthModal({ open, onClose, user, surfLevel, needsLevelSetup, onS
                     </button>
                   </div>
                 </label>
-
-                {mode === "signup" && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
-                      Livello surf
-                    </span>
-                    <div className="flex gap-1 rounded-xl bg-card p-1">
-                      {(["principiante", "praticante"] as const).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          onClick={() => setLevel(l)}
-                          aria-pressed={level === l}
-                          className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                            level === l ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
-                          }`}
-                        >
-                          {LEVEL_LABEL[l]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {error && <p className="text-[12px] text-risk-red">{error}</p>}
 

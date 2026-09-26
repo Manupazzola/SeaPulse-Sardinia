@@ -9,6 +9,8 @@ type Props = {
   /** Contenuto sopra il bottone (es. legenda nuvole), nascosto a menu aperto
    *  così le voci non ci finiscono sopra mescolandosi. */
   above?: ReactNode;
+  /** Nasconde la legenda (es. con la scheda spot aperta) senza toglierla dal layout. */
+  hideAbove?: boolean;
 };
 
 /** Sfasamento tra una voce e l'altra, in apertura e in chiusura. */
@@ -35,7 +37,7 @@ const OPTIONS: {
  * un menu verticale animato con le tre voci. Si chiude scegliendo, toccando
  * fuori o con Esc.
  */
-export function ZoneModeToggle({ mode, onChange, above }: Props) {
+export function ZoneModeToggle({ mode, onChange, above, hideAbove = false }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingChange = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,8 +83,8 @@ export function ZoneModeToggle({ mode, onChange, above }: Props) {
           ricomparisse spostarebbe il menu a metà animazione. */}
       {above && (
         <div
-          aria-hidden={open}
-          className={`transition-opacity duration-200 motion-reduce:transition-none ${open ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          aria-hidden={open || hideAbove}
+          className={`transition-opacity duration-200 motion-reduce:transition-none ${open || hideAbove ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           {above}
         </div>

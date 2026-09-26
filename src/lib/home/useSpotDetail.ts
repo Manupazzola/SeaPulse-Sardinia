@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
-import type { SurfLevel } from "./surfLevel";
+import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
 import { forecastReliability, type ForecastReliability } from "@/lib/engine/reliability";
 import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
@@ -24,8 +24,8 @@ export type SpotDetailData = {
   waterTempC: number | null;
   reliability: ForecastReliability;
   wetsuit: WetsuitRecommendation | null;
-  riskColor: RiskColor | null;
-  vetoTriggered: boolean;
+  /** Giudizio per livello (null = nessun dato di rischio per quel livello). */
+  verdicts: ByLevel<LevelVerdict | null>;
   isMissing: boolean;
   summaryPhrase: string | null;
   /** Nuvole/pioggia: funzione freemium (vedi featureGates.ts), oggi gratis per
@@ -35,6 +35,8 @@ export type SpotDetailData = {
   precipitationProbabilityPct: number | null;
 };
 
+export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean };
+
 export type SpotDetailState = {
   loading: boolean;
   error: string | null;
@@ -42,13 +44,12 @@ export type SpotDetailState = {
 };
 
 /**
- * Tutto quello che serve alla scheda spot per un'ora + livello specifici.
+ * Tutto quello che serve alla scheda spot per un'ora, col giudizio di ogni livello.
  * `spotId` null disattiva il fetch (sheet chiuso) — evita query inutili.
  */
 export function useSpotDetail(
   spotId: number | null,
   hourOffset: number,
-  level: SurfLevel,
   loggedIn: boolean,
 ): SpotDetailState {
   const [state, setState] = useState<SpotDetailState>({ loading: true, error: null, data: null });
@@ -99,12 +100,11 @@ export function useSpotDetail(
           .maybeSingle(),
         supabase
           .from("forecast_risk")
-          .select("color, veto_triggered, is_missing")
+          .select("level_code, color, veto_triggered, is_missing")
           .eq("spot_id", spotId)
           .eq("sport_id", "surf")
-          .eq("level_code", level)
-          .eq("forecast_time", forecastTime)
-          .maybeSingle(),
+          .in("level_code", [...SURF_LEVELS])
+          .eq("forecast_time", forecastTime),
         supabase
           .from("thresholds")
           .select("sport_id, level_code, variable_code, color, min_value, min_inclusive, max_value, max_inclusive, is_veto")
@@ -139,19 +139,28 @@ export function useSpotDetail(
       const energyKj = derivedRes.data?.energy_kj ?? null;
       const seaCondition = (derivedRes.data?.sea_condition as SeaCondition | null) ?? null;
       const waterTempC = marineRes.data?.sea_water_temperature_c ?? null;
-      const riskColor = (riskRes.data?.color as RiskColor | null) ?? null;
-      const vetoTriggered = riskRes.data?.veto_triggered ?? false;
+      const riskRows = riskRes.data ?? [];
+      const verdicts = Object.fromEntries(
+        SURF_LEVELS.map((level) => {
+          const row = riskRows.find((r) => r.level_code === level);
+          return [
+            level,
+            row && !row.is_missing && row.color
+              ? { color: row.color as RiskColor, vetoTriggered: row.veto_triggered ?? false }
+              : null,
+          ];
+        }),
+      ) as ByLevel<LevelVerdict | null>;
 
       const isMissing =
         (windRes.data?.is_missing ?? true) ||
         (marineRes.data?.is_missing ?? true) ||
         (derivedRes.data?.is_missing ?? true) ||
-        (riskRes.data?.is_missing ?? true);
+        SURF_LEVELS.every((level) => verdicts[level] === null);
 
       let summaryPhrase: string | null = null;
       if (
         !isMissing &&
-        riskColor !== null &&
         seaCondition !== null &&
         waveHeightM !== null &&
         windSpeedKt !== null &&
@@ -160,8 +169,6 @@ export function useSpotDetail(
         const windColor = computeWindColor(thresholdsRes.data ?? [], windClassification, windSpeedKt);
         const skyUnlocked = isFeatureUnlocked("cloudsRain", loggedIn);
         summaryPhrase = buildSummaryPhrase({
-          color: riskColor,
-          vetoTriggered,
           seaCondition,
           waveHeightM,
           windSpeedKt,
@@ -187,8 +194,7 @@ export function useSpotDetail(
           waterTempC,
           reliability: forecastReliability(hourOffset),
           wetsuit: waterTempC !== null ? wetsuitRecommendation(waterTempC) : null,
-          riskColor,
-          vetoTriggered,
+          verdicts,
           isMissing,
           summaryPhrase,
           cloudCoverPct,
@@ -201,7 +207,7 @@ export function useSpotDetail(
     return () => {
       cancelled = true;
     };
-  }, [spotId, hourOffset, level, loggedIn]);
+  }, [spotId, hourOffset, loggedIn]);
 
   return spotId === null ? { loading: false, error: null, data: null } : state;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
-import type { SurfLevel } from "./surfLevel";
+import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
 import { computeTrend, type Trend } from "./trend";
 import type { RiskColor } from "@/lib/supabase/enums";
@@ -17,7 +17,8 @@ export type { Trend };
 export type HourlyPoint = {
   hourOffset: number;
   forecastTime: string;
-  color: RiskColor | null;
+  /** Semaforo per livello (null = dato mancante per quel livello). */
+  colors: ByLevel<RiskColor | null>;
   waveHeightM: number | null;
   periodS: number | null;
   windSpeedKt: number | null;
@@ -43,7 +44,7 @@ function keyOf(iso: string): number {
  * la panoramica dell'intera finestra disponibile, non un dettaglio di un
  * singolo istante.
  */
-export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): HourlySpotDetailState {
+export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailState {
   const [state, setState] = useState<HourlySpotDetailState>({ loading: true, error: null, points: [] });
 
   useEffect(() => {
@@ -93,10 +94,10 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
           .lte("forecast_time", endTime),
         supabase
           .from("forecast_risk")
-          .select("forecast_time, color, is_missing")
+          .select("forecast_time, level_code, color, is_missing")
           .eq("spot_id", spotId)
           .eq("sport_id", "surf")
-          .eq("level_code", level)
+          .in("level_code", [...SURF_LEVELS])
           .gte("forecast_time", startTime)
           .lte("forecast_time", endTime),
       ]);
@@ -116,7 +117,7 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
       const windByTime = new Map((windRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
       const marineByTime = new Map((marineRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
       const derivedByTime = new Map((derivedRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
-      const riskByTime = new Map((riskRes.data ?? []).map((r) => [keyOf(r.forecast_time), r]));
+      const riskByTimeLevel = new Map((riskRes.data ?? []).map((r) => [`${keyOf(r.forecast_time)}|${r.level_code}`, r]));
 
       let previousHeight: number | null = null;
       const points: HourlyPoint[] = offsets.map((hourOffset, i) => {
@@ -125,10 +126,18 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
         const w = windByTime.get(key);
         const m = marineByTime.get(key);
         const d = derivedByTime.get(key);
-        const r = riskByTime.get(key);
+        const colors = Object.fromEntries(
+          SURF_LEVELS.map((level) => {
+            const r = riskByTimeLevel.get(`${key}|${level}`);
+            return [level, r && !r.is_missing ? ((r.color as RiskColor | null) ?? null) : null];
+          }),
+        ) as ByLevel<RiskColor | null>;
 
         const isMissing =
-          (w?.is_missing ?? true) || (m?.is_missing ?? true) || (d?.is_missing ?? true) || (r?.is_missing ?? true);
+          (w?.is_missing ?? true) ||
+          (m?.is_missing ?? true) ||
+          (d?.is_missing ?? true) ||
+          SURF_LEVELS.every((level) => colors[level] === null);
 
         const waveHeightM = d?.swell_effective_height_m ?? null;
         const windDirectionDeg = w?.wind_direction_10m_deg ?? null;
@@ -139,7 +148,7 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
         return {
           hourOffset,
           forecastTime,
-          color: isMissing ? null : ((r?.color as RiskColor | undefined) ?? null),
+          colors,
           waveHeightM: isMissing ? null : waveHeightM,
           periodS: isMissing ? null : (m?.swell_wave_period_s ?? null),
           windSpeedKt: isMissing ? null : (w?.wind_speed_10m_kt ?? null),
@@ -157,7 +166,7 @@ export function useHourlySpotDetail(spotId: number | null, level: SurfLevel): Ho
     return () => {
       cancelled = true;
     };
-  }, [spotId, level]);
+  }, [spotId]);
 
   return spotId === null ? { loading: false, error: null, points: [] } : state;
 }

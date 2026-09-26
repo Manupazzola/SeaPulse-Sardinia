@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
@@ -31,29 +31,15 @@ export default function Home() {
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
-  const { user, surfLevel, needsLevelSetup, setSurfLevel } = useAuth();
+  const { user } = useAuth();
   const session = useSession(user);
-  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, surfLevel, !!user);
+  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
   // Vento e nuvole usano la stessa griglia: una sola richiesta per entrambi.
   const grid = useWeatherGrid(zoneMode === "sky" || zoneMode === "wind");
   const waves = useWaveLayer(zoneMode === "wave");
 
   const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
-
-  // Unica eccezione al "mai un prompt che si apre da solo": un account
-  // loggato via Google non ha potuto scegliere un livello (Google non lo
-  // sa, vedi useAuth.ts) — va chiesto una volta, non tenuto in silenzio sul
-  // default. Un ref, non uno stato, per aprirlo una sola volta a sessione:
-  // se l'utente lo chiude senza scegliere, non lo riapriamo da soli di
-  // nuovo (resta comunque raggiungibile dal bottone account).
-  const autoOpenedForLevelSetup = useRef(false);
-  useEffect(() => {
-    if (user && needsLevelSetup && !autoOpenedForLevelSetup.current) {
-      autoOpenedForLevelSetup.current = true;
-      setAuthOpen(true);
-    }
-  }, [user, needsLevelSetup]);
 
   return (
     // Mappa sempre a piena altezza/larghezza, mobile e desktop: niente più
@@ -101,7 +87,6 @@ export default function Home() {
           spotId={selectedSpot.id}
           spotName={selectedSpot.name}
           detail={spotDetail}
-          level={surfLevel}
           hourOffset={hourOffset}
           loggedIn={!!user}
           onClose={() => setSelectedSpot(null)}
@@ -114,6 +99,7 @@ export default function Home() {
         <ZoneModeToggle
           mode={zoneMode}
           onChange={setZoneMode}
+          hideAbove={!!selectedSpot}
           above={
             zoneMode === "sky" ? (
               <SkyLegend loading={grid.loading} error={grid.error} />
@@ -140,16 +126,12 @@ export default function Home() {
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
       </div>
 
-      {/* Aperto solo su tap del bottone account, tranne l'eccezione sopra
-          (livello mancante dopo un accesso Google). Nessun prompt di login
-          automatico se non loggati, come richiesto in origine. */}
+      {/* Aperto solo su tap del bottone account: nessun prompt di login
+          automatico, come richiesto in origine. */}
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
-        surfLevel={surfLevel}
-        needsLevelSetup={needsLevelSetup}
-        onSetSurfLevel={setSurfLevel}
       />
     </div>
   );

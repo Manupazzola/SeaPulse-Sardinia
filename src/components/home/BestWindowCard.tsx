@@ -2,6 +2,8 @@
 
 import type { BestWindowState } from "@/lib/home/useBestWindow";
 import { formatHourLabel } from "@/lib/home/hourOffset";
+import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
+import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
 
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -21,7 +23,7 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   if (state.error) {
     return null; // non blocca il resto della scheda per un dato accessorio
   }
-  if (state.windows.length === 0) {
+  if (SURF_LEVELS.every((level) => state.windows[level].length === 0)) {
     return (
       <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
         Nessuna finestra ideale nelle prossime 72h.
@@ -39,31 +41,51 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
         Finestre migliori
       </h3>
 
-      <ul className="mt-1.5 divide-y divide-accent/20">
-        {state.windows.map((w) => (
-          <li key={w.startHourOffset} className="flex items-baseline gap-2 px-3 py-1.5">
-            <span className="tabular flex-1 text-[13px] font-semibold text-ink">
-              {formatHourLabel(w.startHourOffset)}
-              <span className="px-1 text-ink-3">→</span>
-              {formatHourLabel(w.endHourOffset)}
+      {/* Una sezione per livello: le soglie sono diverse, quindi anche le finestre. */}
+      <div className="mt-1 pb-1">
+        {SURF_LEVELS.map((level) => (
+          <div key={level} className="px-3 pt-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+              {SURF_LEVEL_LABEL[level]}
             </span>
-            <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
-            {w.daylight === "partial" && (
-              <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
-                ☾
-              </span>
+            {state.windows[level].length === 0 ? (
+              <p className="py-1 text-[12px] text-ink-3">Nessuna finestra ideale nelle prossime 72h.</p>
+            ) : (
+              <ul className="divide-y divide-accent/20">
+                {state.windows[level].map((w) => (
+                  <WindowRow key={w.startHourOffset} window={w} />
+                ))}
+              </ul>
             )}
-            {w.trend && w.trend !== "stabile" && (
-              <span
-                className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
-                aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
-              >
-                {w.trend === "crescita" ? "↑" : "↓"}
-              </span>
-            )}
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
+  );
+}
+
+function WindowRow({ window: w }: { window: BestWindowSummary }) {
+  return (
+    <li className="flex items-baseline gap-2 py-1.5">
+      <span className="tabular flex-1 text-[13px] font-semibold text-ink">
+        {formatHourLabel(w.startHourOffset)}
+        <span className="px-1 text-ink-3">→</span>
+        {formatHourLabel(w.endHourOffset)}
+      </span>
+      <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
+      {w.daylight === "partial" && (
+        <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
+          ☾
+        </span>
+      )}
+      {w.trend && w.trend !== "stabile" && (
+        <span
+          className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
+          aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
+        >
+          {w.trend === "crescita" ? "↑" : "↓"}
+        </span>
+      )}
+    </li>
   );
 }

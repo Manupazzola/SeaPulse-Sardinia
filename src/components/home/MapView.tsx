@@ -6,6 +6,7 @@ import {
   Marker,
   NavigationControl,
   type CanvasSource,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type ImageSource,
 } from "maplibre-gl";
@@ -133,8 +134,10 @@ const WAVE_CANVAS_LAYER_ID = "wave-canvas-layer";
  *  la ingrandisce e il risultato è la macchia morbida stile Windy. */
 const GRID_IMAGE_WIDTH = 220;
 
+type Stroke = { path: (g: CanvasRenderingContext2D) => void; alpha?: number };
+
 /** Simbolo bianco con bordo scuro, rivolto a nord (ruotato dalla mappa). */
-function arrowImage(path: (g: CanvasRenderingContext2D) => void): { width: number; height: number; data: Uint8Array } {
+function arrowImage(strokes: Stroke[]): { width: number; height: number; data: Uint8Array } {
   const size = 48;
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -144,9 +147,12 @@ function arrowImage(path: (g: CanvasRenderingContext2D) => void): { width: numbe
   for (const [color, w] of [["rgba(5,18,28,0.55)", 8], ["rgba(255,255,255,0.95)", 4]] as const) {
     g.strokeStyle = color;
     g.lineWidth = w;
-    g.beginPath();
-    path(g);
-    g.stroke();
+    for (const { path, alpha = 1 } of strokes) {
+      g.globalAlpha = alpha;
+      g.beginPath();
+      path(g);
+      g.stroke();
+    }
   }
   const { data } = g.getImageData(0, 0, size, size);
   return { width: size, height: size, data: new Uint8Array(data.buffer) };
@@ -161,13 +167,29 @@ const drawWindArrow = (g: CanvasRenderingContext2D) => {
   g.lineTo(33, 18);
 };
 
-/** Onde: la cresta a punta delle icone onda, stessa famiglia visiva. */
-const drawWaveCrest = (g: CanvasRenderingContext2D) => {
-  g.moveTo(6, 32);
-  g.bezierCurveTo(13, 32, 18, 27, 21, 19);
-  g.bezierCurveTo(22.5, 15.5, 25.5, 15.5, 27, 19);
-  g.bezierCurveTo(30, 27, 35, 32, 42, 32);
-};
+/**
+ * Onde: "treno d'onde" visto dall'alto — fronti curvi che avanzano verso
+ * l'alto, il primo pieno e gli altri sempre più sbiaditi dietro. Quanti
+ * fronti dipende dall'altezza, con le stesse soglie delle creste del cerchio
+ * zona: < 0.5 m uno, < 1.0 m due, altrimenti tre.
+ */
+const WAVE_FRONTS = [
+  { y: 16, halfW: 14, alpha: 1 },
+  { y: 25, halfW: 11.5, alpha: 0.62 },
+  { y: 34, halfW: 9, alpha: 0.34 },
+];
+function waveFrontStrokes(count: number): Stroke[] {
+  // con meno fronti il gruppo si ricentra verticalmente nell'icona
+  const shift = (WAVE_FRONTS.length - count) * 4.5;
+  return WAVE_FRONTS.slice(0, count).map(({ y, halfW, alpha }) => ({
+    alpha,
+    path: (g) => {
+      g.moveTo(24 - halfW, y + shift + 6);
+      g.quadraticCurveTo(24, y + shift - 6, 24 + halfW, y + shift + 6);
+    },
+  }));
+}
+const waveArrowImageId = (count: number) => `${WAVE_ARROW_IMAGE}-${count}`;
 
 /** Contorno della terra in pixel della tela onde (anelli della costa vera). */
 function landPath(coast: Coastline, width: number, height: number): Path2D {
@@ -372,11 +394,25 @@ function isFlatSea(heightM: number): boolean {
   return heightM < WAVE_FLAT_MAX_M;
 }
 
-function waveGlyph(heightM: number): string {
-  if (isFlatSea(heightM)) {
-    return `<g opacity=".55"><path d="M9 22 C15 20.5 20 23.5 26 22 C31 20.8 35 22.5 39 22"/>
+/** Mare piatto: due linee quasi dritte e sbiadite, senza direzione. */
+const WAVE_FLAT_GLYPH = `<g opacity=".55"><path d="M9 22 C15 20.5 20 23.5 26 22 C31 20.8 35 22.5 39 22"/>
       <path d="M13 30 C18 29 22 31 27 30 C31 29.2 34 30.3 36 30" opacity=".6"/></g>`;
-  }
+
+/** Cerchio zona onde: onda che si arriccia + schiuma sotto, mai ruotata. */
+const WAVE_CURL_GLYPH = `<path d="M5 34 C11 34 14 29 16 24 C19 16 25 11 32 11 C38 11 42 15 42 20 C42 24.5 38.5 27 35 26 C32 25 31 22 33 20"/>
+      <path d="M5 40 C10 38 15 42 21 40 C27 38 32 42 38 40" opacity=".55"/>`;
+
+/** Tacca a bussola sul bordo del cerchio zona (58 px), rivolta verso `rotDeg`. */
+function directionNotch(color: string, rotDeg: number): string {
+  return `<svg viewBox="0 0 74 74" style="position:absolute; inset:-8px; pointer-events:none;" aria-hidden="true">
+      <g transform="rotate(${rotDeg} 37 37)">
+        <path d="M31 8 L37 1 L43 8 Z" fill="${color}" stroke="rgba(5,18,28,.6)" stroke-width="1"/>
+      </g>
+    </svg>`;
+}
+
+function waveGlyph(heightM: number): string {
+  if (isFlatSea(heightM)) return WAVE_FLAT_GLYPH;
   // Con meno creste il gruppo si ricentra verticalmente nell'icona.
   if (heightM < 0.5) return `<g transform="translate(0 6)">${WAVE_CRESTS[0]}</g>`;
   if (heightM < 1.0) return `<g transform="translate(0 3)">${WAVE_CRESTS[0]}${WAVE_CRESTS[1]}</g>`;
@@ -679,14 +715,18 @@ export function MapView({
             </g>
           </svg>`;
       } else {
+        // Onda che si frange, sempre dritta; la direzione la dà la tacca
+        // sul bordo (così non si confonde coi fronti ruotati della mappa).
         const heightM = zone.waveHeightM ?? 0;
-        const rotation =
-          zone.waveDirectionDeg === null || isFlatSea(heightM) ? 0 : (zone.waveDirectionDeg + 180) % 360;
+        const flat = !hasData || isFlatSea(heightM);
         iconBox.innerHTML = `<svg viewBox="0 0 48 48" width="30" height="30">
-            <g transform="rotate(${rotation} 24 24)" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-              ${waveGlyph(heightM)}
+            <g fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              ${flat ? WAVE_FLAT_GLYPH : WAVE_CURL_GLYPH}
             </g>
           </svg>`;
+        if (!flat && zone.waveDirectionDeg !== null) {
+          el.insertAdjacentHTML("beforeend", directionNotch(color, (zone.waveDirectionDeg + 180) % 360));
+        }
       }
       el.append(iconBox);
 
@@ -849,10 +889,19 @@ export function MapView({
     /** Crea (vuoti) i layer frecce del livello scelto, se mancano. */
     const ensureArrowLayers = (kind: "wind" | "wave", levels: { minzoom: number; maxzoom: number }[]) => {
       if (arrowKindRef.current !== kind) clearArrows();
-      const image = kind === "wind" ? WIND_ARROW_IMAGE : WAVE_ARROW_IMAGE;
-      if (!map.hasImage(image)) {
-        map.addImage(image, arrowImage(kind === "wind" ? drawWindArrow : drawWaveCrest), { pixelRatio: 2 });
+      if (kind === "wind" && !map.hasImage(WIND_ARROW_IMAGE)) {
+        map.addImage(WIND_ARROW_IMAGE, arrowImage([{ path: drawWindArrow }]), { pixelRatio: 2 });
       }
+      if (kind === "wave") {
+        for (const count of [1, 2, 3]) {
+          const id = waveArrowImageId(count);
+          if (!map.hasImage(id)) map.addImage(id, arrowImage(waveFrontStrokes(count)), { pixelRatio: 2 });
+        }
+      }
+      const image: ExpressionSpecification | string =
+        kind === "wind"
+          ? WIND_ARROW_IMAGE
+          : ["step", ["get", "h"], waveArrowImageId(1), 0.5, waveArrowImageId(2), 1.0, waveArrowImageId(3)];
       levels.forEach(({ minzoom, maxzoom }, i) => {
         const id = ARROW_LAYER_IDS[i];
         if (map.getSource(id)) return;

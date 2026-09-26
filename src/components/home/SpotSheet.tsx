@@ -7,7 +7,7 @@ import { useWindNow } from "@/lib/home/useWindNow";
 import { satelliteThumbUrl } from "@/lib/home/satelliteThumb";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
-import type { SurfLevel } from "@/lib/home/surfLevel";
+import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
@@ -71,9 +71,6 @@ type Props = {
   spotId: number;
   spotName: string;
   detail: SpotDetailState;
-  /** Livello dell'account (o il default se non loggato) — non più scelto qui,
-   *  vedi useAuth.ts e AuthModal.tsx. */
-  level: SurfLevel;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
   /** Determina il gate freemium (vedi featureGates.ts) — nuvole/pioggia oggi
@@ -90,7 +87,6 @@ export function SpotSheet({
   spotId,
   spotName,
   detail,
-  level,
   hourOffset,
   loggedIn,
   onClose,
@@ -99,12 +95,12 @@ export function SpotSheet({
 }: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
-  const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null, level);
+  const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null);
   // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
   // bussola compatto sempre visibile nella scheda principale. Segue hourOffset
   // come il resto della scheda (non più fissa su "adesso").
   const windNow = useWindNow(spotId, hourOffset);
-  const bestWindow = useBestWindow(spotId, level);
+  const bestWindow = useBestWindow(spotId);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -179,27 +175,45 @@ export function SpotSheet({
               di prima (96px, non più 56) ora che ha una foto vera dietro. */}
           <div className="grid grid-cols-[1fr_auto] items-stretch gap-3">
             <section className="min-w-0 rounded-xl border border-line bg-card/70 p-2.5">
-              {data.riskColor && (
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-on-accent"
-                    style={{ backgroundColor: SEMAFORO[data.riskColor].color }}
-                  >
-                    {SEMAFORO[data.riskColor].symbol}
-                  </span>
-                  <span className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink">
-                    {SEMAFORO[data.riskColor].label}
-                  </span>
-                  {data.vetoTriggered && (
-                    <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                      onda pericolosa
-                    </span>
-                  )}
-                </div>
-              )}
+              {/* Un semaforo per livello, stessi dati: il giudizio cambia
+                  solo per le soglie. La frase sotto è oggettiva, uguale per tutti. */}
+              <ul className="flex flex-col gap-1.5">
+                {SURF_LEVELS.map((level) => {
+                  const verdict = data.verdicts[level];
+                  return (
+                    <li key={level} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="w-[62px] shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                        {SURF_LEVEL_LABEL[level]}
+                      </span>
+                      {verdict ? (
+                        <>
+                          <span
+                            aria-hidden
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-accent"
+                            style={{ backgroundColor: SEMAFORO[verdict.color].color }}
+                          >
+                            {SEMAFORO[verdict.color].symbol}
+                          </span>
+                          <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
+                            {SEMAFORO[verdict.color].label}
+                          </span>
+                          {verdict.vetoTriggered && (
+                            <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
+                              onda pericolosa
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[12px] text-ink-3">—</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
               {data.summaryPhrase && (
-                <p className="mt-2 text-[13px] leading-snug text-ink-2">{data.summaryPhrase}</p>
+                <p className="mt-2 border-t border-line pt-2 text-[13px] leading-snug text-ink-2">
+                  {data.summaryPhrase}
+                </p>
               )}
             </section>
 
