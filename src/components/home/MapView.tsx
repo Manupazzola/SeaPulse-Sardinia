@@ -526,7 +526,16 @@ export function MapView({
       center: SARDEGNA_CENTER,
       zoom: SARDEGNA_ZOOM,
       attributionControl: { compact: true },
+      // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
+      // tacche dei cerchi sono disegnate rispetto al nord, e su telefono una
+      // torsione involontaria delle dita ruotava la mappa (segnalato dall'utente).
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      maxPitch: 0,
     });
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     // MapLibre apre da solo il testo dell'attribuzione la prima volta che ha
