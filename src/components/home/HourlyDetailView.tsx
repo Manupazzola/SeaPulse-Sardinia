@@ -2,17 +2,8 @@
 
 import type { HourlyPoint, HourlySpotDetailState, Trend } from "@/lib/home/useHourlySpotDetail";
 import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
-import type { RiskColor } from "@/lib/supabase/enums";
-import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
+import { isHeavyEnergy } from "@/lib/engine/energy";
 import { SheetShell, SheetHeader } from "./SheetUi";
-
-const RISK_COLOR: Record<RiskColor, string> = {
-  verde: "var(--color-risk-green)",
-  giallo: "var(--color-risk-amber)",
-  rosso: "var(--color-risk-red)",
-};
-
-const RISK_SYMBOL: Record<RiskColor, string> = { verde: "✓", giallo: "!", rosso: "✕" };
 
 /**
  * Riferimento minimo della scala barre. Scalare sul massimo della finestra
@@ -45,7 +36,7 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
 
   return (
     <SheetShell scroll={false} variant={variant}>
-      <SheetHeader title={spotName} subtitle="Dettaglio orario · ogni 3h" onBack={onBack} />
+      <SheetHeader title={spotName} subtitle="Dettaglio ora per ora" onBack={onBack} />
 
       {detail.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
       {detail.error && (
@@ -53,19 +44,12 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
       )}
 
       {!detail.loading && !detail.error && (
-        // pb-16 in variant "sheet": la pillola dell'ora galleggia sopra la
-        // scheda (z-30), questo spazio evita che l'ultima riga ci finisca sotto.
-        <div className={`sp-scroll min-h-0 overflow-y-auto ${variant === "sheet" ? "pb-16" : "pb-4"}`}>
-          <div className="grid grid-cols-[46px_34px_1fr_38px_62px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+        // niente spazio extra in fondo: nel dettaglio orario lo slider è nascosto (page.tsx)
+        <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
+          <div className="grid grid-cols-[42px_50px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
             <span>Ora</span>
-            {/* iniziali dei livelli sopra i due pallini: B(eginner) S(urfer) */}
-            <span className="flex justify-center gap-1.5" aria-hidden>
-              {SURF_LEVELS.map((level) => (
-                <span key={level} className="w-3.5 text-center">
-                  {SURF_LEVEL_LABEL[level][0]}
-                </span>
-              ))}
-            </span>
+            {/* al posto dei semafori (già nella scheda): l'energia dell'onda */}
+            <span className="text-right">Energia</span>
             <span>Onda</span>
             <span className="text-right">Per.</span>
             <span className="text-right">Vento</span>
@@ -92,25 +76,23 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
     point.waveHeightM !== null ? Math.max(2, (point.waveHeightM / maxWave) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-[46px_34px_1fr_38px_62px] items-center gap-x-2 border-t border-line px-4 py-2">
+    <div className="grid grid-cols-[42px_50px_1fr_34px_58px] items-center gap-x-2 border-t border-line px-4 py-2">
       <span className="tabular text-[12px] text-ink-2">{formatTimeLabel(point.hourOffset)}</span>
 
-      <span className="flex justify-center gap-1.5">
-        {SURF_LEVELS.map((level) => {
-          const color = point.colors[level];
-          return color ? (
-            <span
-              key={level}
-              className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-on-accent"
-              style={{ backgroundColor: RISK_COLOR[color] }}
-              aria-label={`${SURF_LEVEL_LABEL[level]}: ${color}`}
-            >
-              {RISK_SYMBOL[color]}
-            </span>
-          ) : (
-            <span key={level} className="h-3.5 w-3.5" />
-          );
-        })}
+      <span
+        className={`tabular text-right text-[12px] ${
+          point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "font-semibold text-risk-amber" : "text-ink-2"
+        }`}
+        title={point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "Mare pesante" : undefined}
+      >
+        {point.energyKj !== null ? (
+          <>
+            {Math.round(point.energyKj)}
+            <span className="pl-0.5 text-[10px] font-normal text-ink-3">kJ</span>
+          </>
+        ) : (
+          "—"
+        )}
       </span>
 
       {/* Barra: cresce da una baseline comune a sinistra, estremità arrotondata */}

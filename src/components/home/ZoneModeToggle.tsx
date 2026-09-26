@@ -9,8 +9,6 @@ type Props = {
   /** Contenuto sopra il bottone (es. legenda nuvole), nascosto a menu aperto
    *  così le voci non ci finiscono sopra mescolandosi. */
   above?: ReactNode;
-  /** Nasconde la legenda (es. con la scheda spot aperta) senza toglierla dal layout. */
-  hideAbove?: boolean;
 };
 
 /** Sfasamento tra una voce e l'altra, in apertura e in chiusura. */
@@ -37,7 +35,7 @@ const OPTIONS: {
  * un menu verticale animato con le tre voci. Si chiude scegliendo, toccando
  * fuori o con Esc.
  */
-export function ZoneModeToggle({ mode, onChange, above, hideAbove = false }: Props) {
+export function ZoneModeToggle({ mode, onChange, above }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingChange = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,10 +81,10 @@ export function ZoneModeToggle({ mode, onChange, above, hideAbove = false }: Pro
           ricomparisse spostarebbe il menu a metà animazione. */}
       {above && (
         <div
-          aria-hidden={open || hideAbove}
+          aria-hidden={open}
           // Telefono: 12px in più sopra il bottone, perché la riga − ora + dello
           // slider (larga ~230px) arriva sotto la legenda (misurato su iPhone 13).
-          className={`transition-opacity duration-200 motion-reduce:transition-none max-md:mb-3 ${open || hideAbove ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`transition-opacity duration-200 motion-reduce:transition-none max-md:mb-3 ${open ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           {above}
         </div>

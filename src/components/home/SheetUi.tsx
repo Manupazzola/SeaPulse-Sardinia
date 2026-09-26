@@ -25,11 +25,10 @@ export function SheetShell({
     variant === "sheet"
       ? "absolute inset-x-0 bottom-0 z-20 max-h-[78dvh] rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]"
       : "absolute inset-y-0 left-0 z-20 w-[400px] border-r border-line bg-panel shadow-[12px_0_40px_rgb(0_0_0/0.35)]";
-  // La pillola dell'ora galleggia sopra la scheda (z-30 > z-20 di questo
-  // shell) invece di viverci fuori: qui in fondo riserviamo lo spazio che
-  // altrimenti coprirebbe, così il contenuto reale (es. il footer) non ci
-  // finisce sotto.
-  const bottomReserve = variant === "sheet" ? "pb-16" : "pb-4";
+  // Con una scheda "sheet" aperta la pillola dell'ora è nascosta (page.tsx:
+  // l'ora si cambia dentro la scheda), quindi in fondo non serve più
+  // riservarle spazio — solo il margine per la barra home dell'iPhone.
+  const bottomReserve = variant === "sheet" ? "pb-[calc(env(safe-area-inset-bottom)+16px)]" : "pb-4";
   return (
     <div className={`flex flex-col ${shell}`}>
       {scroll ? (

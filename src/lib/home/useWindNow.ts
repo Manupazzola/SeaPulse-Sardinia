@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
 
@@ -26,6 +26,10 @@ export type WindNowState = {
  */
 export function useWindNow(spotId: number | null, hourOffset: number): WindNowState {
   const [state, setState] = useState<WindNowState>({ loading: true, error: null, data: null });
+  // Spot dei dati attuali: cambiando solo l'ora si tengono quelli vecchi a
+  // schermo finché arrivano i nuovi (niente "Carico…" e foto che lampeggia
+  // a ogni tocco di − / +); cambiando spot invece si riparte da vuoto.
+  const dataSpot = useRef<number | null>(null);
 
   useEffect(() => {
     if (spotId === null) return;
@@ -34,7 +38,9 @@ export function useWindNow(spotId: number | null, hourOffset: number): WindNowSt
     const forecastTime = hourOffsetToTimestamp(hourOffset);
 
     (async () => {
-      setState({ loading: true, error: null, data: null });
+      const sameSpot = dataSpot.current === spotId;
+      setState((prev) => ({ loading: true, error: null, data: sameSpot ? prev.data : null }));
+      dataSpot.current = spotId;
 
       const spotRes = await supabase.from("spots").select("lat, lng, grid_cell_id").eq("id", spotId).single();
       if (cancelled) return;

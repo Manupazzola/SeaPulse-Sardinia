@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { SURF_LEVELS, type ByLevel } from "./surfLevel";
@@ -53,6 +53,9 @@ export function useSpotDetail(
   loggedIn: boolean,
 ): SpotDetailState {
   const [state, setState] = useState<SpotDetailState>({ loading: true, error: null, data: null });
+  // Spot dei dati attuali: cambiando solo l'ora si tengono quelli vecchi a
+  // schermo finché arrivano i nuovi (niente "Carico…" a ogni tocco di − / +).
+  const dataSpot = useRef<number | null>(null);
 
   useEffect(() => {
     // spotId null (sheet chiusa): niente da fare, il valore restituito sotto
@@ -64,7 +67,9 @@ export function useSpotDetail(
     const forecastTime = hourOffsetToTimestamp(hourOffset);
 
     (async () => {
-      setState({ loading: true, error: null, data: null });
+      const sameSpot = dataSpot.current === spotId;
+      setState((prev) => ({ loading: true, error: null, data: sameSpot ? prev.data : null }));
+      dataSpot.current = spotId;
       const spotRes = await supabase
         .from("spots")
         .select("bearing_deg, grid_cell_id")

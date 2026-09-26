@@ -4,10 +4,10 @@ import { useCallback, useState } from "react";
 import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
-import { HourSlider } from "@/components/home/HourSlider";
+import { HourSlider, HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "@/components/home/HourSlider";
 import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { SkyLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
-import { SpotSheet } from "@/components/home/SpotSheet";
+import { SpotSheet, type SheetView } from "@/components/home/SpotSheet";
 import { SessionPill } from "@/components/home/SessionPill";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
 import { AccountButton } from "@/components/home/AccountButton";
@@ -29,6 +29,7 @@ export default function Home() {
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [sliderOpen, setSliderOpen] = useState(false);
+  const [sheetView, setSheetView] = useState<SheetView>("main");
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
@@ -36,6 +37,15 @@ export default function Home() {
   const session = useSession(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
+  // Pillola dell'ora nascosta con una scheda spot aperta:
+  // - nel dettaglio orario (copre già 0-72h da adesso, l'ora scelta lì non conta);
+  // - sempre su telefono: coprirebbe la scheda, l'ora si cambia dentro la scheda (HourStepper).
+  const hideSlider = !!selectedSpot && (sheetView === "hourly" || !isDesktop);
+  // Funzionale: tocchi rapidi su − / + contano tutti anche prima del re-render.
+  const stepHour = useCallback(
+    (delta: number) => setHourOffset((h) => Math.min(HOUR_OFFSET_MAX, Math.max(HOUR_OFFSET_MIN, h + delta))),
+    [],
+  );
   // Vento e nuvole usano la stessa griglia: una sola richiesta per entrambi.
   const grid = useWeatherGrid(zoneMode === "sky" || zoneMode === "wind");
   const waves = useWaveLayer(zoneMode === "wave");
@@ -93,23 +103,28 @@ export default function Home() {
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
           session={user ? session : undefined}
+          onViewChange={setSheetView}
+          onHourStep={stepHour}
         />
       )}
 
-      {/* Telefono (< 768px): lo slider aperto (92% dello schermo, alto 80px)
-          passerebbe sopra bottone e legenda (misurato su iPhone 13), quindi
-          mentre è aperto scivolano giù e svaniscono, e tornano dopo che si è
-          richiuso (delay: prima si stringe lo slider). Più larghi di così lo
-          slider non li raggiunge, lì non cambia nulla. */}
+      {/* Bottone livelli + legenda scivolano giù e svaniscono:
+          - con la scheda di uno spot aperta (ci starebbero sopra, e lì non servono);
+          - sul telefono (< 768px) mentre lo slider è aperto: largo il 92% dello
+            schermo e alto 80px, passerebbe loro sopra (misurato su iPhone 13).
+          Tornano con un piccolo ritardo, dopo che lo slider ha iniziato a stringersi. */}
       <div
         className={`absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)] transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
-          sliderOpen ? "max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0" : "delay-150"
+          selectedSpot
+            ? "pointer-events-none translate-y-2 opacity-0"
+            : sliderOpen
+              ? "max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0"
+              : "delay-150"
         }`}
       >
         <ZoneModeToggle
           mode={zoneMode}
           onChange={setZoneMode}
-          hideAbove={!!selectedSpot}
           above={
             zoneMode === "sky" ? (
               <SkyLegend loading={grid.loading} error={grid.error} />
@@ -132,7 +147,11 @@ export default function Home() {
           intercetterebbe i click anche nelle zone vuote ai lati della
           pillola (z-30 sopra al toggle vento/onde a z-20 sotto), bloccandolo
           — riattivato solo sulla pillola vera e propria col figlio diretto. */}
-      <div className="absolute inset-x-0 z-30 flex justify-center bottom-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none [&>*]:pointer-events-auto">
+      <div
+        className={`absolute inset-x-0 z-30 flex justify-center bottom-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
+          hideSlider ? "translate-y-2 opacity-0" : "[&>*]:pointer-events-auto"
+        }`}
+      >
         <HourSlider hourOffset={hourOffset} onChange={setHourOffset} onExpandedChange={setSliderOpen} />
       </div>
 

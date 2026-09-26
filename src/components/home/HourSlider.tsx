@@ -13,6 +13,8 @@ type Props = {
 
 const MIN = 0;
 const MAX = 72;
+export const HOUR_OFFSET_MIN = MIN;
+export const HOUR_OFFSET_MAX = MAX;
 /** Dopo tanto silenzio la pillola si richiude da sola: non deve restare
  * aperta a coprire la mappa se l'utente si dimentica di chiuderla. */
 const AUTO_COLLAPSE_MS = 3500;

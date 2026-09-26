@@ -18,8 +18,9 @@ import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
 import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
+import { HourStepper } from "./HourStepper";
 
-type SheetView = "main" | "hourly" | "satellite";
+export type SheetView = "main" | "hourly" | "satellite";
 
 /**
  * Se il browser supporta la View Transitions API (Chromium, Safari recenti),
@@ -30,13 +31,17 @@ type SheetView = "main" | "hourly" | "satellite";
  * l'aggiornamento dello stato resta semplicemente istantaneo — mai un errore.
  */
 function withViewTransition(update: () => void) {
-  if (typeof document !== "undefined" && typeof document.startViewTransition === "function") {
+  // Pagina non visibile (app in background, tab nascosta): il browser
+  // annullerebbe comunque l'animazione, meglio non avviarla.
+  if (typeof document !== "undefined" && typeof document.startViewTransition === "function" && !document.hidden) {
     const transition = document.startViewTransition(update);
     // L'update sopra è già eseguito in modo sincrono (lo stato React cambia
     // comunque): se poi l'animazione viene scartata dal browser — tipico
     // "Document hidden" se la tab perde il focus a metà — non è un errore
-    // funzionale, solo la sua promise si rifiuta. La si intercetta qui per
-    // non sporcare la console con un'unhandled rejection innocua.
+    // funzionale, ma TUTTE e tre le sue promise si rifiutano: intercettarne
+    // una sola lasciava "Transition was aborted" non gestito.
+    transition.ready.catch(() => {});
+    transition.updateCallbackDone.catch(() => {});
     transition.finished.catch(() => {});
   } else {
     update();
@@ -81,6 +86,11 @@ type Props = {
   variant?: "sheet" | "panel";
   /** Diario sessioni (solo se loggato — vedi useSession.ts). undefined = utente non loggato, niente bottone. */
   session?: SessionState;
+  /** Avvisato a ogni cambio di vista (e "main" alla chiusura): nel dettaglio
+   *  orario la pagina nasconde lo slider, lì non serve. */
+  onViewChange?: (view: SheetView) => void;
+  /** − / + dell'ora dentro la vista vento (solo telefono, vedi WindCompassView). */
+  onHourStep: (delta: number) => void;
 };
 
 export function SpotSheet({
@@ -92,9 +102,16 @@ export function SpotSheet({
   onClose,
   variant = "sheet",
   session,
+  onViewChange,
+  onHourStep,
 }: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
+
+  useEffect(() => {
+    onViewChange?.(view);
+    return () => onViewChange?.("main");
+  }, [view, onViewChange]);
   const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null);
   // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
   // bussola compatto sempre visibile nella scheda principale. Segue hourOffset
@@ -128,6 +145,8 @@ export function SpotSheet({
         wind={windNow}
         onBack={() => withViewTransition(() => setView("main"))}
         variant={variant}
+        hourOffset={hourOffset}
+        onHourStep={onHourStep}
       />
     );
   }
@@ -158,16 +177,27 @@ export function SpotSheet({
         </button>
       </header>
 
-      {loading && <p className="px-4 py-6 text-sm text-ink-3">Carico i dati…</p>}
+      {/* Telefono: l'ora si cambia qui, sopra i semafori a cui si riferisce,
+          invece che con la pillola fluttuante che copriva la scheda. */}
+      {variant === "sheet" && (
+        <HourStepper
+          hourOffset={hourOffset}
+          onStep={onHourStep}
+          className="mx-4 mt-3 rounded-xl border border-line bg-card/70 px-1.5 py-1.5"
+        />
+      )}
+
+      {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
+      {loading && !data && <p className="px-4 py-6 text-sm text-ink-3">Carico i dati…</p>}
       {error && <p className="px-4 py-6 text-sm text-risk-red">Dati non disponibili: {error}</p>}
 
-      {!loading && !error && data?.isMissing && (
+      {!error && data?.isMissing && (
         <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-ink-2">
           Dato non disponibile per quest&apos;ora.
         </p>
       )}
 
-      {!loading && !error && data && !data.isMissing && (
+      {!error && data && !data.isMissing && (
         <div className="flex flex-col gap-3 px-4 pt-3.5 pb-4">
           {/* Verdetto: due riquadri distinti invece di uno con la bussola a
               fianco — provato su richiesta dell'utente. Sinistra semaforo +
@@ -315,7 +345,7 @@ export function SpotSheet({
           <BestWindowCard state={bestWindow} />
 
           <div className="flex flex-col gap-2">
-            <SheetNavRow label="Dettaglio orario" hint="ogni 3h" onClick={() => setView("hourly")} />
+            <SheetNavRow label="Dettaglio orario" hint="ora per ora" onClick={() => setView("hourly")} />
           </div>
 
           {session && (
