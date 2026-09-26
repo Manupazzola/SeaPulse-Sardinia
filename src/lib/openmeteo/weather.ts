@@ -53,36 +53,3 @@ export async function fetchWindForecast(request: ForecastRequest): Promise<WindH
     airTemperature2mC: airTemperature2mC[i],
   }));
 }
-
-/**
- * Alba/tramonto per la scansione "finestra migliore del giorno" (brief: scarta
- * o segnala finestre fuori dalle ore di luce). Chiamata diretta client-side
- * (non passa dal cron): è un dato che cambia lentamente giorno per giorno,
- * non serve cache dedicata, ed è pubblica senza chiave.
- */
-export async function fetchDailySunTimes(request: ForecastRequest): Promise<DailySunTimes[]> {
-  const body = (await openMeteoGet(WEATHER_BASE_URL, {
-    latitude: request.latitude,
-    longitude: request.longitude,
-    daily: "sunrise,sunset",
-    forecast_days: request.forecastDays,
-    timezone: "UTC",
-  })) as { daily?: Record<string, unknown> };
-
-  if (!body.daily) {
-    throw new Error("Risposta Open-Meteo Weather senza campo daily");
-  }
-  const { daily } = body;
-  const dates = daily.time;
-  const sunrises = daily.sunrise;
-  const sunsets = daily.sunset;
-  if (!Array.isArray(dates) || !Array.isArray(sunrises) || !Array.isArray(sunsets)) {
-    throw new Error("Campi daily.time/sunrise/sunset mancanti o non validi");
-  }
-
-  return dates.map((date: unknown, i: number) => ({
-    date: String(date),
-    sunrise: String(sunrises[i]),
-    sunset: String(sunsets[i]),
-  }));
-}

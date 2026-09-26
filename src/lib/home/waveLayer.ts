@@ -7,11 +7,13 @@
 import {
   edgeFade,
   fadeDistance,
+  packValues,
   renderGridPixels,
   sampleGrid,
   SKY_BOUNDS,
   SKY_LATS,
   SKY_LNGS,
+  unpackValues,
 } from "./weatherGrid";
 
 export type WaveGrid = {
@@ -23,6 +25,17 @@ export type WaveGrid = {
   heightM: Float32Array[];
   dirDeg: Float32Array[];
 };
+
+/** Griglia onde come arriva da /api/grid/waves (buchi già riempiti dal server). */
+export type WaveGridWire = { lats: number[]; lngs: number[]; times: string[]; heightM: number[][]; dirDeg: number[][] };
+
+export function waveGridToWire(g: WaveGrid): WaveGridWire {
+  return { lats: g.lats, lngs: g.lngs, times: g.times, heightM: packValues(g.heightM, 2), dirDeg: packValues(g.dirDeg, 0) };
+}
+
+export function waveGridFromWire(w: WaveGridWire): WaveGrid {
+  return { lats: w.lats, lngs: w.lngs, times: w.times, heightM: unpackValues(w.heightM), dirDeg: unpackValues(w.dirDeg) };
+}
 
 /** Anelli [lng, lat] della costa (terra = dentro), da public/coastline.json. */
 export type Coastline = { rings: [number, number][][] };

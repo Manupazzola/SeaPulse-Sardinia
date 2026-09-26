@@ -28,6 +28,7 @@ export default function Home() {
   const [zoneMode, setZoneMode] = useState<ZoneMode>("wind");
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [sliderOpen, setSliderOpen] = useState(false);
   const { spots, zones, loading, error } = useHomeData(hourOffset);
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
@@ -95,7 +96,16 @@ export default function Home() {
         />
       )}
 
-      <div className="absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)]">
+      {/* Telefono (< 768px): lo slider aperto (92% dello schermo, alto 80px)
+          passerebbe sopra bottone e legenda (misurato su iPhone 13), quindi
+          mentre è aperto scivolano giù e svaniscono, e tornano dopo che si è
+          richiuso (delay: prima si stringe lo slider). Più larghi di così lo
+          slider non li raggiunge, lì non cambia nulla. */}
+      <div
+        className={`absolute left-3 z-20 bottom-[calc(env(safe-area-inset-bottom)+12px)] transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none ${
+          sliderOpen ? "max-md:pointer-events-none max-md:translate-y-2 max-md:opacity-0" : "delay-150"
+        }`}
+      >
         <ZoneModeToggle
           mode={zoneMode}
           onChange={setZoneMode}
@@ -123,7 +133,7 @@ export default function Home() {
           pillola (z-30 sopra al toggle vento/onde a z-20 sotto), bloccandolo
           — riattivato solo sulla pillola vera e propria col figlio diretto. */}
       <div className="absolute inset-x-0 z-30 flex justify-center bottom-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none [&>*]:pointer-events-auto">
-        <HourSlider hourOffset={hourOffset} onChange={setHourOffset} />
+        <HourSlider hourOffset={hourOffset} onChange={setHourOffset} onExpandedChange={setSliderOpen} />
       </div>
 
       {/* Aperto solo su tap del bottone account: nessun prompt di login

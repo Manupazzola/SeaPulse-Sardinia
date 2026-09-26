@@ -6,6 +6,8 @@ import {
   landTester,
   parseWaveGrid,
   waveArrowFeatures,
+  waveGridFromWire,
+  waveGridToWire,
   waveGridUrl,
   wavePixel,
   type Coastline,
@@ -140,5 +142,17 @@ describe("waveArrowFeatures", () => {
     const g = parseWaveGrid(body(() => 1, () => 270));
     const fc = waveArrowFeatures(g, 0, [[8, 40], [9.8, 39]]);
     for (const f of fc.features) expect(f.properties.rot).toBeCloseTo(90, 3);
+  });
+});
+
+describe("waveGridToWire / waveGridFromWire", () => {
+  it("andata e ritorno conservano i valori (arrotondati al cm e al grado)", () => {
+    const g = parseWaveGrid(body((i) => 0.1234 + i / 1000, (i) => (i * 7.4) % 360));
+    const back = waveGridFromWire(JSON.parse(JSON.stringify(waveGridToWire(g))));
+    expect(back.times).toEqual(g.times);
+    for (let i = 0; i < N; i++) {
+      expect(back.heightM[0][i]).toBeCloseTo(g.heightM[0][i], 2);
+      expect(Math.abs(back.dirDeg[0][i] - g.dirDeg[0][i])).toBeLessThanOrEqual(0.5);
+    }
   });
 });

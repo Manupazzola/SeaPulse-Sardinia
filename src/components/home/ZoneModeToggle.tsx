@@ -84,7 +84,9 @@ export function ZoneModeToggle({ mode, onChange, above, hideAbove = false }: Pro
       {above && (
         <div
           aria-hidden={open || hideAbove}
-          className={`transition-opacity duration-200 motion-reduce:transition-none ${open || hideAbove ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          // Telefono: 12px in più sopra il bottone, perché la riga − ora + dello
+          // slider (larga ~230px) arriva sotto la legenda (misurato su iPhone 13).
+          className={`transition-opacity duration-200 motion-reduce:transition-none max-md:mb-3 ${open || hideAbove ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           {above}
         </div>

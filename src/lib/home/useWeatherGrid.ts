@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseWeatherGrid, weatherGridUrl, type WeatherGrid } from "./weatherGrid";
+import { weatherGridFromWire, type WeatherGrid, type WeatherGridWire } from "./weatherGrid";
 
 type State = { grid: WeatherGrid | null; loading: boolean; error: string | null };
 
 /**
  * Scarica la griglia meteo (nuvole, pioggia, vento) UNA volta, alla prima
- * attivazione di un livello a macchie — sono ~170 punti Open-Meteo in una
- * sola richiesta, non si ripete cambiando livello o ora.
+ * attivazione di un livello a macchie, dal nostro server (/api/grid/weather,
+ * con cache) — mai direttamente da Open-Meteo. Non si ripete cambiando
+ * livello o ora.
  */
 export function useWeatherGrid(enabled: boolean): State {
   const [state, setState] = useState<State>({ grid: null, loading: false, error: null });
@@ -24,9 +25,10 @@ export function useWeatherGrid(enabled: boolean): State {
     (async () => {
       setState({ grid: null, loading: true, error: null });
       try {
-        const res = await fetch(weatherGridUrl());
-        if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-        const grid = parseWeatherGrid(await res.json());
+        const res = await fetch("/api/grid/weather");
+        const body = await res.json();
+        if (!res.ok) throw new Error(body?.error ?? `griglia meteo ${res.status}`);
+        const grid = weatherGridFromWire(body as WeatherGridWire);
         done = true;
         if (!cancelled) setState({ grid, loading: false, error: null });
       } catch (e) {

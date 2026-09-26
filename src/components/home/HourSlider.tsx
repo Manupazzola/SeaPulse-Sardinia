@@ -6,6 +6,9 @@ import { formatHourLabel } from "@/lib/home/hourOffset";
 type Props = {
   hourOffset: number;
   onChange: (hourOffset: number) => void;
+  /** Avvisato a ogni apertura/chiusura: sul telefono la pagina nasconde
+   *  legenda e bottone livelli mentre lo slider aperto ci passerebbe sopra. */
+  onExpandedChange?: (expanded: boolean) => void;
 };
 
 const MIN = 0;
@@ -21,7 +24,7 @@ const AUTO_COLLAPSE_MS = 3500;
  * all'hover/tap per scorrere le 0-72h e si richiude da sola dopo un po' di
  * inattività o al tap fuori.
  */
-export function HourSlider({ hourOffset, onChange }: Props) {
+export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
   const [expanded, setExpanded] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,6 +45,10 @@ export function HourSlider({ hourOffset, onChange }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    onExpandedChange?.(expanded);
+  }, [expanded, onExpandedChange]);
+
   // Tap/click fuori dalla pillola mentre è aperta: richiude subito, come un
   // qualsiasi popover — altrimenti resta espansa finché non scade il timer.
   useEffect(() => {
@@ -55,72 +62,125 @@ export function HourSlider({ hourOffset, onChange }: Props) {
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [expanded]);
 
+  // Ultima ora chiesta, aggiornata subito: con più tocchi rapidi su − / +
+  // il prop hourOffset non è ancora stato aggiornato dalla pagina, e ogni
+  // tocco ripartirebbe dal valore vecchio (tre + davano +1).
+  const latest = useRef(hourOffset);
+  useEffect(() => {
+    latest.current = hourOffset;
+  }, [hourOffset]);
+
   const step = (delta: number) => {
-    onChange(Math.min(MAX, Math.max(MIN, hourOffset + delta)));
+    latest.current = Math.min(MAX, Math.max(MIN, latest.current + delta));
+    onChange(latest.current);
     scheduleCollapse();
   };
 
   const progress = ((hourOffset - MIN) / (MAX - MIN)) * 100;
 
   return (
+    <div ref={rootRef} className="mx-auto flex items-center justify-center">
+      {/* − / + da chiuso: cerchi separati da 44px (minimo Apple per un tocco),
+          staccati dalla pillola con uno spazio vuoto, così premendo + non si
+          apre lo slider per sbaglio. All'apertura svaniscono e la pillola si
+          allarga al loro posto. */}
+      <SideStep label="Ora precedente" hidden={expanded} disabled={hourOffset <= MIN} onClick={() => step(-1)}>
+        <MinusIcon />
+      </SideStep>
+
+      <div
+        onMouseEnter={expand}
+        onMouseLeave={() => expanded && scheduleCollapse()}
+        className={`flex items-center overflow-hidden rounded-full border border-line bg-panel/92 shadow-[var(--sp-shadow-float)] backdrop-blur transition-[width] duration-300 ease-out motion-reduce:transition-none ${
+          expanded ? "w-[min(92vw,400px)] gap-2 px-3 py-2" : "h-11 w-[128px] justify-center"
+        }`}
+      >
+        {!expanded ? (
+          <button
+            type="button"
+            onClick={expand}
+            aria-label="Apri lo slider dell'ora"
+            className="flex h-full w-full items-center justify-center gap-1.5 text-[13px] font-medium text-ink"
+          >
+            <ClockIcon />
+            <span className="tabular">{formatHourLabel(hourOffset)}</span>
+          </button>
+        ) : (
+          <>
+            <StepButton label="Ora precedente" disabled={hourOffset <= MIN} onClick={() => step(-1)}>
+              <ChevronLeft />
+            </StepButton>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 px-0.5">
+                <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-ink-3">Previsione</span>
+                <span className="tabular text-[12px] font-semibold text-ink">
+                  {formatHourLabel(hourOffset)}
+                  {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">adesso</span>}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={MIN}
+                max={MAX}
+                step={1}
+                value={hourOffset}
+                onChange={(e) => {
+                  onChange(Number(e.target.value));
+                  scheduleCollapse();
+                }}
+                onPointerDown={expand}
+                className="sp-range w-full"
+                style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
+                aria-label="Ora della previsione"
+              />
+            </div>
+
+            <StepButton label="Ora successiva" disabled={hourOffset >= MAX} onClick={() => step(1)}>
+              <ChevronRight />
+            </StepButton>
+          </>
+        )}
+      </div>
+
+      <SideStep label="Ora successiva" hidden={expanded} disabled={hourOffset >= MAX} onClick={() => step(1)}>
+        <PlusIcon />
+      </SideStep>
+    </div>
+  );
+}
+
+/** Cerchio − / + accanto alla pillola chiusa; da aperta si stringe a zero e svanisce. */
+function SideStep({
+  label,
+  hidden,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  hidden: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
     <div
-      ref={rootRef}
-      onMouseEnter={expand}
-      onMouseLeave={() => expanded && scheduleCollapse()}
-      className={`mx-auto flex items-center overflow-hidden rounded-full border border-line bg-panel/92 shadow-[var(--sp-shadow-float)] backdrop-blur transition-[width] duration-300 ease-out ${
-        expanded ? "w-[min(92vw,400px)] gap-2 px-3 py-2" : "w-[178px] justify-center px-4 py-2.5"
+      className={`flex justify-center transition-[width,margin,opacity,scale] duration-300 ease-out motion-reduce:transition-none ${
+        hidden ? "pointer-events-none mx-0 w-0 scale-75 opacity-0" : "mx-2.5 w-11 scale-100 opacity-100"
       }`}
     >
-      {!expanded ? (
-        <button
-          type="button"
-          onClick={expand}
-          className="flex items-center gap-1.5 text-[13px] font-medium text-ink"
-        >
-          <ClockIcon />
-          <span className="tabular">{formatHourLabel(hourOffset)}</span>
-          <span className="text-ink-3">{hourOffset === 0 ? "adesso" : `+${hourOffset}h`}</span>
-        </button>
-      ) : (
-        <>
-          <StepButton label="Ora precedente" disabled={hourOffset <= MIN} onClick={() => step(-1)}>
-            <ChevronLeft />
-          </StepButton>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2 px-0.5">
-              <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                Previsione
-              </span>
-              <span className="tabular text-[12px] font-semibold text-ink">
-                {formatHourLabel(hourOffset)}
-                <span className="pl-1 font-normal text-ink-3">
-                  {hourOffset === 0 ? "adesso" : `+${hourOffset}h`}
-                </span>
-              </span>
-            </div>
-            <input
-              type="range"
-              min={MIN}
-              max={MAX}
-              step={1}
-              value={hourOffset}
-              onChange={(e) => {
-                onChange(Number(e.target.value));
-                scheduleCollapse();
-              }}
-              onPointerDown={expand}
-              className="sp-range w-full"
-              style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
-              aria-label="Ora della previsione"
-            />
-          </div>
-
-          <StepButton label="Ora successiva" disabled={hourOffset >= MAX} onClick={() => step(1)}>
-            <ChevronRight />
-          </StepButton>
-        </>
-      )}
+      <button
+        type="button"
+        aria-label={label}
+        aria-hidden={hidden || undefined}
+        tabIndex={hidden ? -1 : undefined}
+        onClick={onClick}
+        disabled={disabled}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-panel/92 text-ink shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:bg-card-2 disabled:text-ink-3 disabled:opacity-50"
+      >
+        {children}
+      </button>
     </div>
   );
 }
@@ -154,6 +214,22 @@ function ClockIcon() {
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden className="text-ink-3">
       <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.4" />
       <path d="M8 4.5V8l2.6 1.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function MinusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
     </svg>
   );
 }

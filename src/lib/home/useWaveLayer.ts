@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseWaveGrid, waveGridUrl, type Coastline, type WaveGrid } from "./waveLayer";
+import { waveGridFromWire, type Coastline, type WaveGrid, type WaveGridWire } from "./waveLayer";
 
 type State = { grid: WaveGrid | null; coast: Coastline | null; loading: boolean; error: string | null };
 
 /**
- * Griglia onde (Marine API) + contorno della costa per la maschera,
+ * Griglia onde (dal nostro server, con cache) + contorno della costa per la maschera,
  * scaricati insieme e UNA volta, alla prima apertura della modalità mare.
  */
 export function useWaveLayer(enabled: boolean): State {
@@ -23,10 +23,12 @@ export function useWaveLayer(enabled: boolean): State {
     (async () => {
       setState({ grid: null, coast: null, loading: true, error: null });
       try {
-        const [gridRes, coastRes] = await Promise.all([fetch(waveGridUrl()), fetch("/coastline.json")]);
-        if (!gridRes.ok) throw new Error(`Open-Meteo Marine ${gridRes.status}`);
+        // griglia dal nostro server (/api/grid/waves, con cache), mai da Open-Meteo direttamente
+        const [gridRes, coastRes] = await Promise.all([fetch("/api/grid/waves"), fetch("/coastline.json")]);
+        const gridBody = await gridRes.json();
+        if (!gridRes.ok) throw new Error(gridBody?.error ?? `griglia onde ${gridRes.status}`);
         if (!coastRes.ok) throw new Error(`costa ${coastRes.status}`);
-        const grid = parseWaveGrid(await gridRes.json());
+        const grid = waveGridFromWire(gridBody as WaveGridWire);
         const coast = (await coastRes.json()) as Coastline;
         done = true;
         if (!cancelled) setState({ grid, coast, loading: false, error: null });

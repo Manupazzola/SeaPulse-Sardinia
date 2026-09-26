@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
-import { fetchDailySunTimes } from "@/lib/openmeteo/weather";
+import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { findBestWindows, THRESHOLD_TOLERANCE, type HourlyColorSample } from "@/lib/engine/bestWindow";
@@ -66,7 +66,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
       const spot = spotRes.data;
       const gridCellId = spot.grid_cell_id as number;
 
-      const [windRes, marineRes, thresholdsRes, weightsRes, sunTimesResult] = await Promise.all([
+      const [windRes, marineRes, thresholdsRes, weightsRes] = await Promise.all([
         supabase
           .from("forecast_cache_wind")
           .select("forecast_time, wind_speed_10m_kt, wind_direction_10m_deg, is_missing")
@@ -88,10 +88,6 @@ export function useBestWindow(spotId: number | null): BestWindowState {
           )
           .eq("sport_id", "surf"),
         supabase.from("risk_weights").select("variable_code, weight").eq("sport_id", "surf"),
-        fetchDailySunTimes({ latitude: spot.lat, longitude: spot.lng, forecastDays: SUN_FORECAST_DAYS }).then(
-          (data) => ({ data, error: null }),
-          (error: Error) => ({ data: null, error }),
-        ),
       ]);
       if (cancelled) return;
 
@@ -100,10 +96,9 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         marineRes.error?.message ??
         thresholdsRes.error?.message ??
         weightsRes.error?.message ??
-        sunTimesResult.error?.message ??
         null;
-      if (firstError || !sunTimesResult.data) {
-        setState({ loading: false, error: firstError ?? "Alba/tramonto non disponibili", windows: NO_WINDOWS });
+      if (firstError) {
+        setState({ loading: false, error: firstError, windows: NO_WINDOWS });
         return;
       }
 
@@ -176,11 +171,12 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         });
       }
 
-      const sunTimes = sunTimesResult.data;
+      // calcolati qui (astronomia), non chiesti a Open-Meteo: una richiesta in meno per scheda aperta
+      const sun = sunTimes(spot.lat, spot.lng, SUN_FORECAST_DAYS);
       const windows = Object.fromEntries(
         SURF_LEVELS.map((level, i) => [
           level,
-          summarizeWindows(findBestWindows(samplesByLevel[i]), sunTimes, waveHeightByHourOffset).filter(
+          summarizeWindows(findBestWindows(samplesByLevel[i]), sun, waveHeightByHourOffset).filter(
             (w) => w.daylight !== "none",
           ),
         ]),

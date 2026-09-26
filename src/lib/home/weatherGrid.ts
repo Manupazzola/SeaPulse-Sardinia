@@ -1,11 +1,10 @@
 /**
  * Livelli "a macchie" stile Windy (nuvole/pioggia e vento): una griglia
  * regolare di punti su tutta la Sardegna (non i pochi punti zona),
- * interpolata in un'immagine sopra la mappa. PROVA reversibile: la griglia
- * si scarica dal browser direttamente da Open-Meteo (niente tabella/cron
- * nuovi) — se resta, va spostata nel cron con cache come il resto dei dati.
- * Una sola richiesta per tutte le variabili, così vento e nuvole non
- * raddoppiano le chiamate.
+ * interpolata in un'immagine sopra la mappa. La griglia la scarica il
+ * server (src/app/api/grid/weather, con cache: vedi src/lib/grid/gridCache.ts),
+ * mai il browser. Una sola richiesta per tutte le variabili, così vento e
+ * nuvole non raddoppiano le chiamate.
  */
 
 /** Area ben più larga dell'isola: la sfumatura verso il trasparente deve
@@ -90,6 +89,51 @@ export function parseWeatherGrid(body: OpenMeteoPoint[]): WeatherGrid {
     }
   });
   return { lats: SKY_LATS, lngs: SKY_LNGS, times, cloudPct, precipMm, windKt, windDirDeg };
+}
+
+/** Arrotonda a `decimals` e passa ad array normale (JSON). */
+export function packValues(values: Float32Array[], decimals: number): number[][] {
+  const k = 10 ** decimals;
+  return values.map((row) => Array.from(row, (v) => Math.round(v * k) / k));
+}
+
+export function unpackValues(values: number[][]): Float32Array[] {
+  return values.map((row) => Float32Array.from(row));
+}
+
+/** Griglia meteo come arriva da /api/grid/weather: array normali, valori arrotondati. */
+export type WeatherGridWire = {
+  lats: number[];
+  lngs: number[];
+  times: string[];
+  cloudPct: number[][];
+  precipMm: number[][];
+  windKt: number[][];
+  windDirDeg: number[][];
+};
+
+export function weatherGridToWire(g: WeatherGrid): WeatherGridWire {
+  return {
+    lats: g.lats,
+    lngs: g.lngs,
+    times: g.times,
+    cloudPct: packValues(g.cloudPct, 0),
+    precipMm: packValues(g.precipMm, 2),
+    windKt: packValues(g.windKt, 1),
+    windDirDeg: packValues(g.windDirDeg, 0),
+  };
+}
+
+export function weatherGridFromWire(w: WeatherGridWire): WeatherGrid {
+  return {
+    lats: w.lats,
+    lngs: w.lngs,
+    times: w.times,
+    cloudPct: unpackValues(w.cloudPct),
+    precipMm: unpackValues(w.precipMm),
+    windKt: unpackValues(w.windKt),
+    windDirDeg: unpackValues(w.windDirDeg),
+  };
 }
 
 /** Interpolazione bilineare di un valore della griglia in (lat, lng). */
