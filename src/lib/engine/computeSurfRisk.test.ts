@@ -147,4 +147,41 @@ describe("computeSurfHour", () => {
     expect(tolerant.risk.score).toBeLessThan(strict.risk.score); // 0.82 rientra nel verde allargato (0.4-0.84)
     expect(tolerant.risk.color).toBe("verde");
   });
+
+  it("periodo sotto 5s = non surfabile: rosso anche se onda e vento sono buoni, senza veto", () => {
+    // caso reale Platamona: 0.48m, 3s, 4kt offshore → prima usciva VERDE dalla media
+    const result = computeSurfHour(
+      { ...platamona, bottomType: "roccia" },
+      {
+        windSpeedKt: 4,
+        windDirectionDeg: 200, // offshore
+        swellWaveHeightM: 0.46,
+        swellWaveDirectionDeg: 20,
+        swellWavePeriodS: 3.1,
+        windWaveHeightM: 0.02,
+      },
+      thresholds,
+      weights,
+    );
+    expect(result.risk.color).toBe("rosso");
+    expect(result.risk.vetoTriggered).toBe(false);
+  });
+
+  it("mare piatto (coda bassa dell'onda) = rosso anche con vento e periodo buoni, senza veto", () => {
+    const result = computeSurfHour(
+      platamona,
+      {
+        windSpeedKt: 3,
+        windDirectionDeg: 200,
+        swellWaveHeightM: 0.2,
+        swellWaveDirectionDeg: 20,
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0,
+      },
+      thresholds,
+      weights,
+    );
+    expect(result.risk.color).toBe("rosso");
+    expect(result.risk.vetoTriggered).toBe(false);
+  });
 });

@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
-import { windIntensityColor } from "@/lib/engine/windIntensity";
-import type { RiskColor, SpotVisibility } from "@/lib/supabase/enums";
+import { windIntensityColor, type WindIntensityColor } from "@/lib/engine/windIntensity";
+import type { SpotVisibility } from "@/lib/supabase/enums";
 
 export type HomeSpot = {
   id: number;
@@ -29,7 +29,7 @@ type ZoneBase = {
 
 export type HomeZone = ZoneBase & {
   /** null finché non è ancora arrivato il dato vento per l'ora selezionata. */
-  windColor: RiskColor | null;
+  windColor: WindIntensityColor | null;
   /** Velocità grezza: il marker mostra il numero, così il colore non è l'unico canale. */
   windSpeedKt: number | null;
   /** Direzione meteo (da dove arriva il vento), gradi 0-360: disegna la freccia sul marker. */
@@ -58,7 +58,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const [spots, setSpots] = useState<HomeSpot[] | null>(null);
   const [zonesBase, setZonesBase] = useState<ZoneBase[] | null>(null);
   const [windByZoneId, setWindByZoneId] = useState<
-    Map<number, { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }>
+    Map<number, { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null }>
   >(new Map());
   const [waveByZoneId, setWaveByZoneId] = useState<
     Map<number, { heightM: number | null; directionDeg: number | null }>
@@ -157,7 +157,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
       const windRowByCell = new Map(windRes.data.map((r) => [r.grid_cell_id, r]));
       const nextWind = new Map<
         number,
-        { color: RiskColor | null; speedKt: number | null; directionDeg: number | null }
+        { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null }
       >();
       for (const zone of zonesBase) {
         const row = windRowByCell.get(zone.gridCellId);

@@ -118,8 +118,21 @@ export function computeSurfHour(
     { variableCode: "periodo", color: periodoEval.color, isVeto: periodoEval.isVeto },
   ];
 
+  const risk = aggregateRisk(variableColors, weights);
+
+  // "Non surfabile" (scelto con l'utente, 2026-09-26): mare piatto (coda
+  // bassa dell'onda, rossa ma senza veto) o periodo rosso (< 5s nel brief)
+  // danno sempre rosso. Nella sola media pesata un 3s con onda e vento buoni
+  // usciva verde, e un mare piatto con poco vento giallo. Nessun veto: non è
+  // "onda pericolosa", semplicemente non c'è niente da surfare.
+  const flatSea = ondaEval.color === "rosso" && !ondaEval.isVeto;
+  const unsurfablePeriod = periodoEval.color === "rosso";
+  if (!risk.vetoTriggered && (flatSea || unsurfablePeriod)) {
+    risk.color = "rosso";
+  }
+
   return {
     derived: { swellEffectiveHeightM, energyKj, seaCondition: sea },
-    risk: aggregateRisk(variableColors, weights),
+    risk,
   };
 }

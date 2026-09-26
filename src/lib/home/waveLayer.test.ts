@@ -58,8 +58,9 @@ describe("parseWaveGrid", () => {
 });
 
 describe("wavePixel", () => {
-  it("usa le 5 fasce decise: verde < 0.7, blu < 1.5, viola chiaro < 2.5, viola scuro < 3.5, rosso", () => {
-    expect(wavePixel(0.5).slice(0, 3)).toEqual([34, 197, 94]);
+  it("usa le 6 fasce decise: verde chiaro < 0.2, verde scuro < 0.7, blu < 1.5, viola chiaro < 2.5, viola scuro < 3.5, rosso", () => {
+    expect(wavePixel(0.1).slice(0, 3)).toEqual([134, 239, 172]);
+    expect(wavePixel(0.5).slice(0, 3)).toEqual([22, 163, 74]);
     expect(wavePixel(1).slice(0, 3)).toEqual([59, 130, 246]);
     expect(wavePixel(2).slice(0, 3)).toEqual([167, 139, 250]);
     expect(wavePixel(3).slice(0, 3)).toEqual([124, 58, 237]);

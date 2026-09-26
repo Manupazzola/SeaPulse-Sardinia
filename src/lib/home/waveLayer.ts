@@ -128,7 +128,9 @@ export function parseWaveGrid(body: MarinePoint[]): WaveGrid {
  * stessi hex della mappa. Più onda = più pieno.
  */
 export const WAVE_BANDS: [maxM: number, rgb: [number, number, number]][] = [
-  [0.7, [34, 197, 94]],
+  // due verdi (scelti con l'utente): chiaro = quasi piatto, scuro = onda piccola
+  [0.2, [134, 239, 172]],
+  [0.7, [22, 163, 74]],
   [1.5, [59, 130, 246]],
   [2.5, [167, 139, 250]],
   [3.5, [124, 58, 237]],

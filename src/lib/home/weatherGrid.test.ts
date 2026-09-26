@@ -109,8 +109,9 @@ describe("edgeFade", () => {
 });
 
 describe("windPixel", () => {
-  it("usa le fasce del semaforo confermate: verde < 12, giallo 12-20, rosso ≥ 20", () => {
-    expect(windPixel(11.9).slice(0, 3)).toEqual([34, 197, 94]);
+  it("usa le fasce: verde chiaro < 6, verde scuro 6-12, giallo 12-20, rosso ≥ 20", () => {
+    expect(windPixel(5.9).slice(0, 3)).toEqual([134, 239, 172]);
+    expect(windPixel(11.9).slice(0, 3)).toEqual([22, 163, 74]);
     expect(windPixel(12).slice(0, 3)).toEqual([251, 191, 36]);
     expect(windPixel(20).slice(0, 3)).toEqual([244, 88, 106]);
   });

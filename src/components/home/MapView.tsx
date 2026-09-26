@@ -15,6 +15,7 @@ import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import type { RiskColor } from "@/lib/supabase/enums";
 import { waveIntensityColor, type WaveIntensityColor } from "@/lib/engine/waveIntensity";
+import type { WindIntensityColor } from "@/lib/engine/windIntensity";
 import {
   imagePixel,
   renderSkyPixels,
@@ -63,6 +64,13 @@ const RISK_COLOR: Record<RiskColor, string> = {
   giallo: "#fbbf24",
   rosso: "#f4586a",
 };
+/** Cerchi vento: semaforo, col verde diviso in due come le onde (calma/brezza). */
+const WIND_INTENSITY_COLOR: Record<WindIntensityColor, string> = {
+  "verde-chiaro": "#86efac",
+  verde: "#16a34a",
+  giallo: RISK_COLOR.giallo,
+  rosso: RISK_COLOR.rosso,
+};
 
 const SURFACE = "#0a1e2e";
 const NO_DATA = "#24536f";
@@ -70,10 +78,11 @@ const NO_DATA = "#24536f";
  *  il semaforo verde/giallo/rosso: quella scala non è il giudizio di rischio
  *  completo per sport, solo un colpo d'occhio d'intensità, e i colori devono
  *  restare visivamente distinti apposta per non essere scambiati per l'uno o
- *  l'altro. Verde e rosso riusano comunque gli hex del semaforo alle due
- *  estremità (coerenza visiva, stessa richiesta fatta per i badge temperatura). */
+ *  l'altro. Il rosso riusa comunque l'hex del semaforo all'estremità alta
+ *  (coerenza visiva, stessa richiesta fatta per i badge temperatura). */
 const WAVE_INTENSITY_COLOR: Record<WaveIntensityColor, string> = {
-  verde: "#22c55e",
+  "verde-chiaro": "#86efac",
+  verde: "#16a34a",
   blu: "#3b82f6",
   "viola-chiaro": "#a78bfa",
   "viola-scuro": "#7c3aed",
@@ -616,7 +625,7 @@ export function MapView({
       // Vento: semaforo di rischio. Onda: scala Windy a 5 colori (mai il
       // semaforo, vedi waveIntensity.ts).
       const color = isWind
-        ? RISK_COLOR[zone.windColor!]
+        ? WIND_INTENSITY_COLOR[zone.windColor!]
         : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
       const directionDeg = isWind ? zone.windDirectionDeg : zone.waveDirectionDeg;
       // Mare piatto: nessuna direzione da mostrare, l'icona resta dritta.
@@ -676,7 +685,7 @@ export function MapView({
       const color = !hasData
         ? NO_DATA
         : isWind
-          ? RISK_COLOR[zone.windColor!]
+          ? WIND_INTENSITY_COLOR[zone.windColor!]
           : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
 
       const el = document.createElement("div");

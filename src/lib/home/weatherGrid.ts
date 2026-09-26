@@ -226,7 +226,9 @@ export function renderSkyPixels(grid: WeatherGrid, t: number, width: number) {
  * sale con la velocità: calma quasi trasparente, vento forte pieno.
  */
 export const WIND_BANDS: [maxKt: number, rgb: [number, number, number]][] = [
-  [12, [34, 197, 94]],
+  // due verdi come per le onde: chiaro = quasi calma, scuro = brezza
+  [6, [134, 239, 172]],
+  [12, [22, 163, 74]],
   [20, [251, 191, 36]],
   [Infinity, [244, 88, 106]],
 ];

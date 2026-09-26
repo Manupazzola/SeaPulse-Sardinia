@@ -47,7 +47,7 @@ export function WindLegend({ loading, error }: Props) {
       </div>
     );
   }
-  const labels = ["< 12", "12–20", "≥ 20"];
+  const labels = ["< 6", "6–12", "12–20", "≥ 20"];
   return (
     <div className={BOX}>
       <div className="mb-1">Vento kt</div>
@@ -72,7 +72,7 @@ export function WaveLegend({ loading, error }: Props) {
       </div>
     );
   }
-  const labels = ["0", "0.7", "1.5", "2.5", "3.5+"];
+  const labels = ["0", "0.2", "0.7", "1.5", "2.5", "3.5+"];
   return (
     <div className={BOX}>
       <div className="mb-1">Onda m</div>

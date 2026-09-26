@@ -36,8 +36,8 @@ describe("findBestWindows", () => {
       ]),
     );
     expect(result).toHaveLength(2);
-    // il moato giallo (2,3) va al cluster precedente come coda, non al successivo come testa
-    expect(result[0].sampleHourOffsets).toEqual([0, 1, 2, 3]);
+    // il moato giallo va al cluster precedente come coda (max 1 ora), mai al successivo come testa
+    expect(result[0].sampleHourOffsets).toEqual([0, 1, 2]);
     expect(result[1].sampleHourOffsets).toEqual([4, 5, 6]);
   });
 
@@ -113,5 +113,13 @@ describe("findBestWindows", () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0].sampleHourOffsets).toEqual([0, 1, 2]);
+  });
+
+  it("al massimo 1 ora di giallo per lato: 3 ore verdi in un giorno giallo non fanno una finestra di 2 giorni", () => {
+    const spec: [number, HourlyColorSample["color"]][] = [];
+    for (let h = 0; h < 40; h++) spec.push([h, h >= 20 && h <= 22 ? "verde" : "giallo"]);
+    const result = findBestWindows(samples(spec));
+    expect(result).toHaveLength(1);
+    expect(result[0].sampleHourOffsets).toEqual([19, 20, 21, 22, 23]);
   });
 });

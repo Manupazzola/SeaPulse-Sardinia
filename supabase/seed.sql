@@ -149,7 +149,7 @@ insert into spots (
   ),
   (
     'platamona-torretta', 'Platamona Torretta', 40.820691, 8.454805, 20,
-    'N-NNW', 337.5, 360, true,
+    'N-NNW', 337.5, 0, true, -- a cavallo dello 0: 337.5°→360°=0°
     'roccia', 'pubblico', 'Scogli, shorebreak. Schermatura Golfo Asinara',
     true, 'nord', (select id from grid_cells where lat = 40.8 and lng = 8.5)
   ),
@@ -161,19 +161,19 @@ insert into spots (
   ),
   (
     'lu-bagnu-right', 'Lu Bagnu Right', 40.906257, 8.688134, 20,
-    'NW', 315, 315, false,
+    'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
     'sabbia/roccia', 'nascosto', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
     'lu-bagnu-left', 'Lu Bagnu Left', 40.906915, 8.688869, 20,
-    'NW', 315, 315, false,
+    'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
     'sabbia/roccia', 'pubblico', 'Rocce sommerse. Favorevole NE, secondario NW. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
     'la-ciaccia', 'La Ciaccia', 40.918954, 8.777462, 20,
-    'NW', 315, 315, false,
+    'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
     'sabbia/roccia', 'pubblico', 'Rocce, fondale basso. Ideale maestrale forte/NW. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.8)
   ),

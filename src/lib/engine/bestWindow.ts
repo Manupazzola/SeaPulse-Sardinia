@@ -4,6 +4,10 @@ import type { RiskColor } from "@/lib/supabase/enums";
 export const MIN_WINDOW_DURATION_MINUTES = 120;
 export const EDGE_BUFFER_MINUTES = 15;
 export const THRESHOLD_TOLERANCE = 0.05;
+/** Ore gialle ammesse come margine per lato (scelto con l'utente, 2026-09-26):
+ *  senza un tetto, 3 ore verdi in mezzo a una giornata gialla diventavano
+ *  una "finestra" di quasi due giorni. */
+export const MAX_YELLOW_MARGIN_HOURS = 1;
 
 export type HourlyColorSample = {
   /** Ore da adesso (0-72), un campione per ora. */
@@ -27,12 +31,13 @@ export type BestWindow = {
 
 /**
  * Trova i blocchi "buoni" nelle 0-72h: verde continuo, con giallo ammesso solo
- * come margine ai bordi (mai come core). Il rosso, o un buco nei dati (ore non
- * consecutive), interrompe sempre la ricerca.
+ * come margine ai bordi (mai come core), al massimo MAX_YELLOW_MARGIN_HOURS
+ * per lato. Il rosso, o un buco nei dati (ore non consecutive), interrompe
+ * sempre la ricerca.
  *
  * Quando un blocco giallo separa due gruppi di verde ("moato" tra due cluster),
- * viene assegnato come margine finale del gruppo precedente: i due cluster
- * restano due finestre distinte, mai fuse in una con giallo nel mezzo.
+ * il suo margine va al gruppo precedente come coda: i due cluster restano due
+ * finestre distinte, mai fuse in una con giallo nel mezzo.
  *
  * Ogni campione orario rappresenta un'ora intera [hourOffset, hourOffset+1).
  * Un buffer di 15 minuti viene tagliato da ciascun bordo della finestra prima
@@ -41,54 +46,46 @@ export type BestWindow = {
  */
 export function findBestWindows(samples: HourlyColorSample[]): BestWindow[] {
   const sorted = [...samples].sort((a, b) => a.hourOffset - b.hourOffset);
-  const windows: BestWindow[] = [];
 
-  let current: HourlyColorSample[] = [];
-  let pendingGiallo: HourlyColorSample[] = [];
-
-  const hasVerde = (group: HourlyColorSample[]) => group.some((s) => s.color === "verde");
-
-  const finalizeCurrent = () => {
-    if (hasVerde(current)) {
-      // Il giallo pendente qui è vera coda (nessun rosso/buco l'ha ancora
-      // spezzato e non è seguito da altro verde): margine finale legittimo.
-      current.push(...pendingGiallo);
-      windows.push(buildWindow(current));
-    }
-    current = [];
-    pendingGiallo = [];
-  };
-
+  // Tratti continui senza rosso né buchi.
+  const runs: HourlyColorSample[][] = [];
   for (let i = 0; i < sorted.length; i++) {
     const sample = sorted[i];
     const previous = sorted[i - 1];
-    const isConsecutive = !previous || sample.hourOffset === previous.hourOffset + 1;
-
-    if (!isConsecutive || sample.color === "rosso") {
-      finalizeCurrent();
-      if (sample.color === "rosso") continue;
-    }
-
-    if (sample.color === "verde") {
-      if (pendingGiallo.length > 0 && hasVerde(current)) {
-        // Verde dopo un moato giallo pendente → il moato chiude il cluster precedente.
-        current.push(...pendingGiallo);
-        pendingGiallo = [];
-        windows.push(buildWindow(current));
-        current = [sample];
-      } else {
-        // Estensione diretta del cluster verde corrente, oppure margine
-        // iniziale (pendingGiallo qui è solo giallo di testa, current è vuoto).
-        current.push(...pendingGiallo, sample);
-        pendingGiallo = [];
-      }
-    } else {
-      // giallo
-      pendingGiallo.push(sample);
-    }
+    const isConsecutive = !!previous && sample.hourOffset === previous.hourOffset + 1;
+    if (sample.color === "rosso") continue;
+    if (!isConsecutive || previous.color === "rosso" || runs.length === 0) runs.push([]);
+    runs[runs.length - 1].push(sample);
   }
 
-  finalizeCurrent();
+  const windows: BestWindow[] = [];
+  for (const run of runs) {
+    let i = 0;
+    let isFirstCluster = true;
+    while (i < run.length) {
+      if (run[i].color !== "verde") {
+        i++;
+        continue;
+      }
+      let end = i;
+      while (end + 1 < run.length && run[end + 1].color === "verde") end++;
+
+      // Testa solo per il primo cluster del tratto: il giallo prima degli
+      // altri è un moato, già preso come coda dal cluster precedente.
+      let start = i;
+      if (isFirstCluster) {
+        while (start > 0 && i - start < MAX_YELLOW_MARGIN_HOURS && run[start - 1].color === "giallo") start--;
+      }
+      let tail = end;
+      while (tail + 1 < run.length && tail - end < MAX_YELLOW_MARGIN_HOURS && run[tail + 1].color === "giallo") {
+        tail++;
+      }
+
+      windows.push(buildWindow(run.slice(start, tail + 1)));
+      isFirstCluster = false;
+      i = end + 1;
+    }
+  }
 
   return windows.filter((w) => w.durationMinutes >= MIN_WINDOW_DURATION_MINUTES);
 }
