@@ -146,13 +146,13 @@ describe("waveArrowFeatures", () => {
 });
 
 describe("waveGridToWire / waveGridFromWire", () => {
-  it("andata e ritorno conservano i valori (arrotondati al cm e al grado)", () => {
+  it("andata e ritorno conservano i valori (arrotondati al cm e a 5°)", () => {
     const g = parseWaveGrid(body((i) => 0.1234 + i / 1000, (i) => (i * 7.4) % 360));
     const back = waveGridFromWire(JSON.parse(JSON.stringify(waveGridToWire(g))));
     expect(back.times).toEqual(g.times);
     for (let i = 0; i < N; i++) {
       expect(back.heightM[0][i]).toBeCloseTo(g.heightM[0][i], 2);
-      expect(Math.abs(back.dirDeg[0][i] - g.dirDeg[0][i])).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(back.dirDeg[0][i] - g.dirDeg[0][i])).toBeLessThanOrEqual(2.5);
     }
   });
 });

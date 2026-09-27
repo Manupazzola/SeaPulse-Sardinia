@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   currentHourStart,
+  dayStartOffsets,
   hourOffsetToDate,
   hourOffsetToTimestamp,
   formatHourLabel,
@@ -39,27 +40,39 @@ describe("hourOffsetToTimestamp", () => {
 });
 
 describe("formatHourLabel", () => {
-  it("usa 'Oggi' per lo stesso giorno UTC", () => {
-    expect(formatHourLabel(0, NOW)).toBe("Oggi 14:00");
-    expect(formatHourLabel(9, NOW)).toBe("Oggi 23:00");
+  // NOW = 14:35 UTC = 16:35 in Italia (ora legale, UTC+2)
+  it("mostra l'ora italiana, non UTC", () => {
+    expect(formatHourLabel(0, NOW)).toBe("Oggi 16:00");
+    expect(formatHourLabel(7, NOW)).toBe("Oggi 23:00");
   });
 
-  it("usa il giorno della settimana quando cambia data", () => {
-    expect(formatHourLabel(10, NOW)).not.toContain("Oggi");
+  it("il giorno cambia a mezzanotte italiana, non a mezzanotte UTC", () => {
+    // +8h = 22:00 UTC del 16 = 00:00 del 17 in Italia → già giovedì
+    expect(formatHourLabel(8, NOW)).toBe("gio 00:00");
+    // alle 00:30 italiane del 17 (22:30 UTC del 16) "oggi" è il 17
+    expect(formatHourLabel(0, new Date("2026-09-16T22:30:00Z"))).toBe("Oggi 00:00");
   });
 
   it("giorno e orario separati per i separatori di giornata", () => {
     expect(formatDayLabel(0, NOW)).toBe("Oggi");
-    expect(formatDayLabel(10, NOW)).toBe("gio 17");
-    expect(formatTimeLabel(0, NOW)).toBe("14:00");
-    expect(formatTimeLabel(10, NOW)).toBe("00:00");
+    expect(formatDayLabel(8, NOW)).toBe("gio 17");
+    expect(formatTimeLabel(0, NOW)).toBe("16:00");
+    expect(formatTimeLabel(8, NOW)).toBe("00:00");
   });
 
-  it("calcola il giorno della settimana in UTC, non nel fuso locale della macchina", () => {
-    // 2026-09-16 14:35Z è mercoledì; +10h → giovedì 00:00Z. Se il nome del
-    // giorno fosse calcolato nel fuso locale (bug preso su una finestra reale
-    // a cavallo di mezzanotte), macchine a ovest di UTC vedrebbero ancora
-    // "mercoledì" per questo stesso istante.
-    expect(formatHourLabel(10, NOW)).toBe("gio 00:00");
+  it("d'inverno l'Italia è UTC+1", () => {
+    expect(formatTimeLabel(0, new Date("2026-12-10T14:35:00Z"))).toBe("15:00");
+  });
+});
+
+describe("dayStartOffsets", () => {
+  it("una tacca a ogni mezzanotte italiana entro il limite", () => {
+    // 21:40 UTC = 23:40 in Italia → prima mezzanotte fra 1 ora, poi ogni 24
+    expect(dayStartOffsets(168, new Date("2026-09-27T21:40:00Z"))).toEqual([1, 25, 49, 73, 97, 121, 145]);
+  });
+
+  it("al cambio dell'ora legale il giorno dura 25 ore", () => {
+    // 25 ottobre 2026: si torna all'ora solare, la domenica ha 25 ore
+    expect(dayStartOffsets(30, new Date("2026-10-24T20:10:00Z"))).toEqual([2, 27]);
   });
 });

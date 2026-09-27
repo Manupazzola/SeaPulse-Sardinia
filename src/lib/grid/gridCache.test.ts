@@ -39,4 +39,14 @@ describe("cachedGrid", () => {
     t = 7 * HOUR;
     await expect(cachedGrid("k", HOUR, 6 * HOUR, load, () => t)).rejects.toThrow("429");
   });
+
+  it("a giorno nuovo (chiave nuova) riscarica, ma se fallisce serve la griglia del giorno prima", async () => {
+    let t = 0;
+    const load = vi.fn().mockResolvedValueOnce("ieri").mockRejectedValueOnce(new Error("Open-Meteo 429"));
+    await cachedGrid("weather:2026-09-26", 3 * HOUR, 12 * HOUR, load, () => t, "weather");
+    t = HOUR;
+    const r = await cachedGrid("weather:2026-09-27", 3 * HOUR, 12 * HOUR, load, () => t, "weather");
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(r.value).toBe("ieri");
+  });
 });

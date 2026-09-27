@@ -5,7 +5,7 @@ import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionHistory } from "@/lib/home/useSessionHistory";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
-import { avatarUrl, CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
+import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
 import { Avatar } from "./Avatar";
 
 type Mode = "login" | "signup";
@@ -179,9 +179,7 @@ export function AuthModal({ open, onClose, user }: Props) {
     }
   };
 
-  const badge = user ? (
-    <PersonIcon />
-  ) : checkEmail ? (
+  const badge = checkEmail ? (
     <MailIcon />
   ) : (
     <WaveIcon />
@@ -219,17 +217,65 @@ export function AuthModal({ open, onClose, user }: Props) {
             <CloseIcon />
           </button>
 
-          {user && avatarUrl(user) ? (
-            <Avatar user={user} size={44} className="border border-accent/30" />
-          ) : (
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
-              {badge}
+          {user ? (
+            // Account: la foto in alto è anche il modo per cambiarla (badge
+            // fotocamera), azioni subito sotto il titolo — niente riquadro a parte.
+            <div className="flex items-center gap-3.5">
+              <input ref={avatarInput} type="file" accept="image/*" className="hidden" onChange={handlePickAvatar} />
+              <button
+                type="button"
+                onClick={() => avatarInput.current?.click()}
+                disabled={avatarBusy}
+                aria-label="Cambia foto profilo"
+                className="relative shrink-0 rounded-full disabled:opacity-60"
+              >
+                <Avatar user={user} size={56} className="border border-accent/30 bg-card-2" />
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-panel bg-data text-on-accent">
+                  <CameraIcon />
+                </span>
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
+                <div className="mt-1 flex items-center gap-2 text-[13px] font-medium">
+                  {avatarBusy ? (
+                    <span className="text-ink-3">Un attimo…</span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => avatarInput.current?.click()}
+                        className="text-accent-soft transition-colors hover:text-ink"
+                      >
+                        Cambia foto
+                      </button>
+                      {hasCustomAvatar(user) && (
+                        <>
+                          <span aria-hidden className="text-ink-3">
+                            ·
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleRemoveAvatar}
+                            className="text-ink-2 transition-colors hover:text-ink"
+                          >
+                            Rimuovi
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
+          ) : (
+            <>
+              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
+                {badge}
+              </div>
+              <h2 className="mt-3 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
+            </>
           )}
-
-          <h2 className="mt-3 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-            {title}
-          </h2>
+          {user && avatarError && <p className="mt-2 text-[12px] text-risk-red">{avatarError}</p>}
           {subtitle && <p className="mt-1 text-[13px] leading-snug text-ink-2">{subtitle}</p>}
 
           {!user && !checkEmail && (
@@ -261,77 +307,44 @@ export function AuthModal({ open, onClose, user }: Props) {
             <div className="flex flex-col gap-3">
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
                 <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                  Foto profilo
-                </span>
-                <div className="mt-1.5 flex items-center gap-3">
-                  <Avatar user={user} size={40} className="shrink-0 bg-card-2" />
-                  <span className="flex-1" />
-                  <input
-                    ref={avatarInput}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handlePickAvatar}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => avatarInput.current?.click()}
-                    disabled={avatarBusy}
-                    className="rounded-md bg-card px-2.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-line disabled:opacity-60"
-                  >
-                    {avatarBusy ? "Un attimo…" : "Cambia"}
-                  </button>
-                  {hasCustomAvatar(user) && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveAvatar}
-                      disabled={avatarBusy}
-                      className="rounded-md px-2 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-60"
-                    >
-                      Rimuovi
-                    </button>
-                  )}
-                </div>
-                {avatarError && <p className="mt-1.5 text-[12px] text-risk-red">{avatarError}</p>}
-              </div>
-
-              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
                   Email
                 </span>
                 <span className="text-[13px] text-ink">{user.email}</span>
               </div>
 
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                  Le mie sessioni
-                </span>
-                {sessionHistoryLoading ? (
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+                    Le mie recensioni
+                  </span>
+                  {sessionHistory && (
+                    <span className="tabular text-[11px] text-ink-3">
+                      {sessionHistory.reviews.length} {sessionHistory.reviews.length === 1 ? "recensione" : "recensioni"} ·{" "}
+                      {sessionHistory.sessionCount} {sessionHistory.sessionCount === 1 ? "sessione" : "sessioni"}
+                    </span>
+                  )}
+                </div>
+                {sessionHistoryLoading && !sessionHistory ? (
                   <p className="mt-1.5 text-[12px] text-ink-3">Carico…</p>
-                ) : !sessionHistory || sessionHistory.length === 0 ? (
+                ) : !sessionHistory || sessionHistory.reviews.length === 0 ? (
                   <p className="mt-1.5 text-[12px] text-ink-3">
-                    Nessuna sessione ancora registrata — parte quando tocchi &quot;Sto entrando in
-                    acqua&quot; nella scheda di uno spot.
+                    Nessuna recensione ancora — la lasci quando chiudi una sessione iniziata con &quot;Sto entrando
+                    in acqua&quot; nella scheda di uno spot.
                   </p>
                 ) : (
-                  <ul className="sp-scroll mt-1.5 flex max-h-44 flex-col gap-2 overflow-y-auto pr-1">
-                    {sessionHistory.map((s) => (
+                  <ul className="sp-scroll mt-1.5 flex max-h-[40dvh] flex-col gap-2 overflow-y-auto pr-1">
+                    {sessionHistory.reviews.map((s) => (
                       <li key={s.id} className="rounded-lg bg-card px-2.5 py-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[12px] font-medium text-ink">
-                            {s.spotName}
-                          </span>
-                          <span className="shrink-0 text-[11px] text-ink-3">
-                            {formatSessionDate(s.startedAt)}
-                          </span>
+                          <span className="truncate text-[12px] font-medium text-ink">{s.spotName}</span>
+                          <span className="shrink-0 text-[11px] text-ink-3">{formatSessionDate(s.startedAt)}</span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-ink-3">
-                          {s.reviewSubmitted
-                            ? [s.crowdLevel && CROWD_LEVEL_LABEL[s.crowdLevel], s.perceivedConditions]
-                                .filter(Boolean)
-                                .join(" · ")
-                            : "Nessuna recensione"}
-                        </p>
+                        {s.crowdLevel && (
+                          <p className="mt-0.5 text-[11px] text-ink-3">{CROWD_LEVEL_LABEL[s.crowdLevel]}</p>
+                        )}
+                        {s.perceivedConditions && (
+                          <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{s.perceivedConditions}</p>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -468,16 +481,16 @@ function WaveIcon() {
   );
 }
 
-function PersonIcon() {
+function CameraIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-      <circle cx="9" cy="6" r="2.9" stroke="currentColor" strokeWidth="1.5" />
+    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden>
       <path
-        d="M3.2 15.2c.8-3.2 3.2-5.1 5.8-5.1s5 1.9 5.8 5.1"
+        d="M2.5 5.5h2.2L6 3.5h4l1.3 2h2.2v7h-11z"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
       />
+      <circle cx="8" cy="9" r="2" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
 }

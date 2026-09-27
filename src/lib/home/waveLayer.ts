@@ -7,13 +7,15 @@
 import {
   edgeFade,
   fadeDistance,
-  packValues,
+  GRID_FORECAST_DAYS,
+  hoursFrom,
+  packSeries,
   renderGridPixels,
   sampleGrid,
   SKY_BOUNDS,
   SKY_LATS,
   SKY_LNGS,
-  unpackValues,
+  unpackSeries,
 } from "./weatherGrid";
 
 export type WaveGrid = {
@@ -26,15 +28,32 @@ export type WaveGrid = {
   dirDeg: Float32Array[];
 };
 
-/** Griglia onde come arriva da /api/grid/waves (buchi già riempiti dal server). */
-export type WaveGridWire = { lats: number[]; lngs: number[]; times: string[]; heightM: number[][]; dirDeg: number[][] };
+/** Griglia onde come arriva da /api/grid/waves: buchi già riempiti dal server, formato di packSeries. */
+export type WaveGridWire = { lats: number[]; lngs: number[]; t0: string; hours: number; heightM: number[]; dirDeg: number[] };
+
+/** Precisione spedita: altezza al centimetro, direzione a 5°. */
+const WAVE_SCALE = { heightM: 100, dirDeg: 1 / 5 } as const;
 
 export function waveGridToWire(g: WaveGrid): WaveGridWire {
-  return { lats: g.lats, lngs: g.lngs, times: g.times, heightM: packValues(g.heightM, 2), dirDeg: packValues(g.dirDeg, 0) };
+  return {
+    lats: g.lats,
+    lngs: g.lngs,
+    t0: g.times[0],
+    hours: g.times.length,
+    heightM: packSeries(g.heightM, WAVE_SCALE.heightM),
+    dirDeg: packSeries(g.dirDeg, WAVE_SCALE.dirDeg),
+  };
 }
 
 export function waveGridFromWire(w: WaveGridWire): WaveGrid {
-  return { lats: w.lats, lngs: w.lngs, times: w.times, heightM: unpackValues(w.heightM), dirDeg: unpackValues(w.dirDeg) };
+  const n = w.lats.length * w.lngs.length;
+  return {
+    lats: w.lats,
+    lngs: w.lngs,
+    times: hoursFrom(w.t0, w.hours),
+    heightM: unpackSeries(w.heightM, WAVE_SCALE.heightM, w.hours, n),
+    dirDeg: unpackSeries(w.dirDeg, WAVE_SCALE.dirDeg, w.hours, n),
+  };
 }
 
 /** Anelli [lng, lat] della costa (terra = dentro), da public/coastline.json. */
@@ -51,7 +70,7 @@ export function waveGridUrl(): string {
   url.searchParams.set("latitude", lat.join(","));
   url.searchParams.set("longitude", lng.join(","));
   url.searchParams.set("hourly", "wave_height,wave_direction");
-  url.searchParams.set("forecast_days", "4");
+  url.searchParams.set("forecast_days", GRID_FORECAST_DAYS);
   url.searchParams.set("timezone", "GMT");
   return url.toString();
 }

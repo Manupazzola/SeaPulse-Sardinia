@@ -1,3 +1,38 @@
+/**
+ * Ore di previsione navigabili da adesso: 7 giorni (scelto con l'utente,
+ * 2026-09-27). Il limite vero è la Marine API di Open-Meteo, 8 giorni da
+ * mezzanotte: a qualunque ora del giorno "adesso + 168h" ci sta dentro.
+ */
+export const FORECAST_HOURS = 168;
+
+/**
+ * Fuso in cui MOSTRARE le ore all'utente. Dati, chiavi e calcoli restano in
+ * UTC (timestamp orari esatti in DB e nelle griglie): solo le etichette
+ * passano all'ora italiana, che Intl gestisce da sola tra ora legale e solare.
+ * Prima tutto era mostrato in UTC: d'estate 2 ore indietro rispetto all'ora vera.
+ */
+export const APP_TIME_ZONE = "Europe/Rome";
+
+const hourInZone = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE });
+const dayKeyInZone = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: APP_TIME_ZONE });
+const weekdayInZone = new Intl.DateTimeFormat("it-IT", { weekday: "short", timeZone: APP_TIME_ZONE });
+const dayNumberInZone = new Intl.DateTimeFormat("it-IT", { day: "numeric", timeZone: APP_TIME_ZONE });
+const timeInZone = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+
+/** Giorno di calendario in ora italiana, "YYYY-MM-DD". */
+function dayKey(date: Date): string {
+  return dayKeyInZone.format(date);
+}
+
+/** Offset (1..max) in cui inizia un nuovo giorno in ora italiana: le tacche dello slider. */
+export function dayStartOffsets(max: number = FORECAST_HOURS, now: Date = new Date()): number[] {
+  const out: number[] = [];
+  for (let h = 1; h < max; h++) {
+    if (Number(hourInZone.format(hourOffsetToDate(h, now))) === 0) out.push(h);
+  }
+  return out;
+}
+
 /** Inizio dell'ora UTC corrente (i dati in cache sono su timestamp orari esatti). */
 export function currentHourStart(now: Date = new Date()): Date {
   const d = new Date(now);
@@ -6,7 +41,7 @@ export function currentHourStart(now: Date = new Date()): Date {
 }
 
 /**
- * Ora corrispondente a `offset` ore da adesso (0-72, come lo slider della HOME).
+ * Ora corrispondente a `offset` ore da adesso (0-FORECAST_HOURS, come lo slider della HOME).
  * Aritmetica in millisecondi, non `setUTCHours(h+offset)`: quel setter TRONCA
  * la parte frazionaria (8.25 diventa 8), il che romperebbe silenziosamente gli
  * offset frazionari usati da bestWindow.ts (buffer di 15min = 0,25h).
@@ -19,32 +54,26 @@ export function hourOffsetToTimestamp(offset: number, now: Date = new Date()): s
   return hourOffsetToDate(offset, now).toISOString();
 }
 
-/** Solo il giorno, es. "Oggi" / "ven 18" — per i separatori di giornata. */
+/** Solo il giorno (ora italiana), es. "Oggi" / "ven 18" — per i separatori di giornata. */
 export function formatDayLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
-  if (date.getUTCDate() === currentHourStart(now).getUTCDate()) return "Oggi";
-  const weekday = date.toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" });
-  return `${weekday} ${date.getUTCDate()}`;
+  if (dayKey(date) === dayKey(now)) return "Oggi";
+  return `${weekdayInZone.format(date)} ${dayNumberInZone.format(date)}`;
 }
 
-/** Solo l'orario, es. "14:00" — usato dove il giorno è già nell'intestazione. */
+/** Solo l'orario (ora italiana), es. "14:00" — usato dove il giorno è già nell'intestazione. */
 export function formatTimeLabel(offset: number, now: Date = new Date()): string {
-  return hourOffsetToDate(offset, now).toLocaleTimeString("it-IT", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  return timeInZone.format(hourOffsetToDate(offset, now));
 }
 
-/** Etichetta breve per lo slider, es. "Oggi 14:00" / "Dom 08:00". */
+/**
+ * Etichetta breve per lo slider (ora italiana), es. "Oggi 14:00" / "dom 08:00".
+ * Giorno e orario sempre nello STESSO fuso: calcolare il giorno in un fuso e
+ * l'ora in un altro aveva già dato "sab 22:15 – sab 10:45" su una finestra a
+ * cavallo della mezzanotte.
+ */
 export function formatHourLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
-  const isToday = date.getUTCDate() === currentHourStart(now).getUTCDate();
-  // timeZone: "UTC" anche qui, non solo sull'orario sotto: senza, il giorno
-  // della settimana viene calcolato nel fuso locale della macchina, che può
-  // discordare dalla data UTC mostrata (visto con finestre che attraversano
-  // la mezzanotte, es. "sab 22:15 – sab 10:45" invece di "sab 22:15 – dom 10:45").
-  const weekday = isToday ? "Oggi" : date.toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" });
-  const time = date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  return `${weekday} ${time}`;
+  const weekday = dayKey(date) === dayKey(now) ? "Oggi" : weekdayInZone.format(date);
+  return `${weekday} ${timeInZone.format(date)}`;
 }

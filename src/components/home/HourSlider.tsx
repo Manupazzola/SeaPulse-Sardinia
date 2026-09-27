@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatHourLabel } from "@/lib/home/hourOffset";
+import { dayStartOffsets, FORECAST_HOURS, formatHourLabel } from "@/lib/home/hourOffset";
 
 type Props = {
   hourOffset: number;
@@ -12,7 +12,7 @@ type Props = {
 };
 
 const MIN = 0;
-const MAX = 72;
+const MAX = FORECAST_HOURS;
 export const HOUR_OFFSET_MIN = MIN;
 export const HOUR_OFFSET_MAX = MAX;
 /** Dopo tanto silenzio la pillola si richiude da sola: non deve restare
@@ -23,7 +23,7 @@ const AUTO_COLLAPSE_MS = 3500;
  * "Dynamic island" dello slider orario: di norma una pillola compatta che
  * non ruba spazio alla mappa (richiesta esplicita dell'utente: non deve più
  * occupare tutta la parte inferiore dello schermo), che si espande
- * all'hover/tap per scorrere le 0-72h e si richiude da sola dopo un po' di
+ * all'hover/tap per scorrere i 7 giorni e si richiude da sola dopo un po' di
  * inattività o al tap fuori.
  */
 export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
@@ -121,21 +121,34 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
                   {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">adesso</span>}
                 </span>
               </div>
-              <input
-                type="range"
-                min={MIN}
-                max={MAX}
-                step={1}
-                value={hourOffset}
-                onChange={(e) => {
-                  onChange(Number(e.target.value));
-                  scheduleCollapse();
-                }}
-                onPointerDown={expand}
-                className="sp-range w-full"
-                style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
-                aria-label="Ora della previsione"
-              />
+              {/* Tacche a ogni cambio di giorno: con 7 giorni un'ora è ~1,5px di
+                  barra sul telefono, così si vede almeno dove inizia ogni giornata.
+                  Posizione = centro del pallino (18px) a quell'ora. */}
+              <div className="relative">
+                {dayStartOffsets(MAX).map((h) => (
+                  <span
+                    key={h}
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-ink-3/60"
+                    style={{ left: `calc(9px + ${(h - MIN) / (MAX - MIN)} * (100% - 18px))` }}
+                  />
+                ))}
+                <input
+                  type="range"
+                  min={MIN}
+                  max={MAX}
+                  step={1}
+                  value={hourOffset}
+                  onChange={(e) => {
+                    onChange(Number(e.target.value));
+                    scheduleCollapse();
+                  }}
+                  onPointerDown={expand}
+                  className="sp-range w-full"
+                  style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
+                  aria-label="Ora della previsione"
+                />
+              </div>
             </div>
 
             <StepButton label="Ora successiva" disabled={hourOffset >= MAX} onClick={() => step(1)}>

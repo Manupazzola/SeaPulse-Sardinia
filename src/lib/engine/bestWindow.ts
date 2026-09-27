@@ -10,7 +10,7 @@ export const THRESHOLD_TOLERANCE = 0.05;
 export const MAX_YELLOW_MARGIN_HOURS = 1;
 
 export type HourlyColorSample = {
-  /** Ore da adesso (0-72), un campione per ora. */
+  /** Ore da adesso (0-7 giorni), un campione per ora. */
   hourOffset: number;
   /**
    * Colore da usare per la scansione finestre — calcolato con
@@ -30,7 +30,7 @@ export type BestWindow = {
 };
 
 /**
- * Trova i blocchi "buoni" nelle 0-72h: verde continuo, con giallo ammesso solo
+ * Trova i blocchi "buoni" nei prossimi 7 giorni: verde continuo, con giallo ammesso solo
  * come margine ai bordi (mai come core), al massimo MAX_YELLOW_MARGIN_HOURS
  * per lato. Il rosso, o un buco nei dati (ore non consecutive), interrompe
  * sempre la ricerca.

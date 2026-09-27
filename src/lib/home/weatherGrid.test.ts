@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   edgeFade,
+  hoursFrom,
+  packSeries,
+  unpackSeries,
   parseWeatherGrid,
   renderSkyPixels,
   renderWindPixels,
@@ -157,5 +160,20 @@ describe("windArrowFeatures", () => {
       (f) => f.geometry.coordinates[0] < 7.35 && f.geometry.coordinates[1] < 38.25,
     );
     expect(corner).toBeUndefined();
+  });
+});
+
+describe("packSeries / unpackSeries / hoursFrom", () => {
+  it("andata e ritorno su più ore e punti, con differenze tra ore", () => {
+    const values = [Float32Array.from([1.2, 30, 7]), Float32Array.from([1.4, 29, 7]), Float32Array.from([0.9, 31, 8])];
+    const packed = packSeries(values, 10);
+    // punto per punto: [12, +2, -5] [300, -10, +20] [70, 0, +10]
+    expect(packed).toEqual([12, 2, -5, 300, -10, 20, 70, 0, 10]);
+    const back = unpackSeries(packed, 10, 3, 3);
+    for (let t = 0; t < 3; t++) for (let i = 0; i < 3; i++) expect(back[t][i]).toBeCloseTo(values[t][i], 5);
+  });
+
+  it("ricostruisce le ore consecutive, anche a cavallo del mese", () => {
+    expect(hoursFrom("2026-09-30T22", 4)).toEqual(["2026-09-30T22", "2026-09-30T23", "2026-10-01T00", "2026-10-01T01"]);
   });
 });

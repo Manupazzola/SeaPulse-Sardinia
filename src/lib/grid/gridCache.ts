@@ -15,6 +15,9 @@ type Entry = { value: unknown; fetchedAt: number };
 
 const entries = new Map<string, Entry>();
 const inflight = new Map<string, Promise<Entry>>();
+/** Ultima griglia buona per gruppo (es. "weather"), qualunque sia la chiave
+ *  (es. "weather:2026-09-27"): è il ripiego se il download nuovo fallisce. */
+const lastGood = new Map<string, { key: string; entry: Entry }>();
 
 export type CachedGrid<T> = { value: T; ageMs: number };
 
@@ -24,6 +27,7 @@ export async function cachedGrid<T>(
   maxStaleMs: number,
   load: () => Promise<T>,
   now: () => number = Date.now,
+  group: string = key,
 ): Promise<CachedGrid<T>> {
   const hit = entries.get(key);
   if (hit && now() - hit.fetchedAt < ttlMs) return { value: hit.value as T, ageMs: now() - hit.fetchedAt };
@@ -33,7 +37,11 @@ export async function cachedGrid<T>(
     pending = load()
       .then((value) => {
         const entry = { value, fetchedAt: now() };
+        // una sola griglia per gruppo in memoria: quella del giorno prima si butta
+        const previous = lastGood.get(group);
+        if (previous && previous.key !== key) entries.delete(previous.key);
         entries.set(key, entry);
+        lastGood.set(group, { key, entry });
         return entry;
       })
       .finally(() => inflight.delete(key));
@@ -44,7 +52,10 @@ export async function cachedGrid<T>(
     const entry = await pending;
     return { value: entry.value as T, ageMs: now() - entry.fetchedAt };
   } catch (e) {
-    if (hit && now() - hit.fetchedAt < maxStaleMs) return { value: hit.value as T, ageMs: now() - hit.fetchedAt };
+    const fallback = hit ?? lastGood.get(group)?.entry;
+    if (fallback && now() - fallback.fetchedAt < maxStaleMs) {
+      return { value: fallback.value as T, ageMs: now() - fallback.fetchedAt };
+    }
     throw e;
   }
 }
@@ -53,4 +64,5 @@ export async function cachedGrid<T>(
 export function clearGridCache() {
   entries.clear();
   inflight.clear();
+  lastGood.clear();
 }

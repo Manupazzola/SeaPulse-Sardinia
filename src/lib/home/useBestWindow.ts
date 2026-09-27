@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { hourOffsetToTimestamp } from "./hourOffset";
+import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
@@ -11,9 +11,9 @@ import { summarizeWindows, type BestWindowSummary } from "./bestWindowSummary";
 import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import type { VariableWeight } from "@/types/engine";
 
-const WINDOW_HOURS = 72;
-/** Copre 0-72h anche a ridosso di mezzanotte, con un giorno di margine. */
-const SUN_FORECAST_DAYS = 4;
+const WINDOW_HOURS = FORECAST_HOURS;
+/** Copre tutti i 7 giorni anche a ridosso di mezzanotte, con un giorno di margine. */
+const SUN_FORECAST_DAYS = 9;
 
 export type BestWindowState = {
   loading: boolean;
@@ -25,7 +25,7 @@ export type BestWindowState = {
 const NO_WINDOWS: ByLevel<BestWindowSummary[]> = { principiante: [], praticante: [] };
 
 /**
- * "Finestra migliore del giorno" (brief): scansiona 0-72h con tolleranza sulle
+ * "Finestra migliore del giorno" (brief): scansiona i 7 giorni con tolleranza sulle
  * soglie (src/lib/engine/bestWindow.ts, THRESHOLD_TOLERANCE) per non far
  * spezzare un blocco buono da un valore di poco oltre soglia, poi scarta le
  * finestre completamente notturne e marca quelle parzialmente notturne.

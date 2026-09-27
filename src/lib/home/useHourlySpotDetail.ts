@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { hourOffsetToTimestamp } from "./hourOffset";
+import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { classifyWind } from "@/lib/engine/wind";
 import { computeTrend, type Trend } from "./trend";
 import type { WindClassification } from "@/types/engine";
@@ -11,7 +11,7 @@ const STEP_HOURS = 1;
 /** Il trend confronta con 3 ore prima, non con l'ora prima: ora per ora la
  *  differenza è quasi sempre sotto la soglia e le frecce sparirebbero. */
 const TREND_LOOKBACK_HOURS = 3;
-const WINDOW_HOURS = 72;
+const WINDOW_HOURS = FORECAST_HOURS;
 
 export type { Trend };
 
@@ -39,7 +39,7 @@ function keyOf(iso: string): number {
 }
 
 /**
- * Dettaglio ora per ora (brief: "dietro un tap, in vista separata"), 0-72h
+ * Dettaglio ora per ora (brief: "dietro un tap, in vista separata"), 7 giorni
  * fissi da adesso — indipendente dall'ora selezionata sullo slider HOME, è
  * la panoramica dell'intera finestra disponibile, non un dettaglio di un
  * singolo istante.

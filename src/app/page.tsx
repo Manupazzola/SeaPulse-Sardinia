@@ -38,7 +38,7 @@ export default function Home() {
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
   // Pillola dell'ora nascosta con una scheda spot aperta:
-  // - nel dettaglio orario (copre già 0-72h da adesso, l'ora scelta lì non conta);
+  // - nel dettaglio orario (copre già i 7 giorni da adesso, l'ora scelta lì non conta);
   // - sempre su telefono: coprirebbe la scheda, l'ora si cambia dentro la scheda (HourStepper).
   const hideSlider = !!selectedSpot && (sheetView === "hourly" || !isDesktop);
   // Funzionale: tocchi rapidi su − / + contano tutti anche prima del re-render.

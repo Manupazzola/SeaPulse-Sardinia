@@ -4,30 +4,37 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { CrowdLevel } from "@/lib/supabase/enums";
 
-const HISTORY_LIMIT = 20;
+/** Tetto di sicurezza, non un limite pensato: "tutte le recensioni". */
+const REVIEWS_LIMIT = 500;
 
 export type SessionHistoryEntry = {
   id: number;
   spotName: string;
   startedAt: string;
-  reviewSubmitted: boolean;
   perceivedConditions: string | null;
   crowdLevel: CrowdLevel | null;
 };
 
+export type SessionHistory = {
+  /** Sessioni chiuse CON recensione, più recenti prima. */
+  reviews: SessionHistoryEntry[];
+  /** Tutte le sessioni chiuse, recensite o no (per il contatore). */
+  sessionCount: number;
+};
+
 export type SessionHistoryState = {
-  entries: SessionHistoryEntry[] | null;
+  entries: SessionHistory | null;
   loading: boolean;
 };
 
 /**
- * Sessioni chiuse (ended_at valorizzato), più recenti prima — per la sezione
- * "Le mie sessioni" nel pannello account. `enabled` disattiva il fetch
- * finché il modale non è davvero aperto sulla vista account, stesso pattern
- * di spotId null in useSpotDetail.ts.
+ * Recensioni dell'utente (sessioni chiuse con recensione) + numero totale di
+ * sessioni chiuse, per "Le mie recensioni" nel pannello account. `enabled`
+ * disattiva il fetch finché il modale non è davvero aperto sulla vista
+ * account, stesso pattern di spotId null in useSpotDetail.ts.
  */
 export function useSessionHistory(userId: string | null, enabled: boolean): SessionHistoryState {
-  const [entries, setEntries] = useState<SessionHistoryEntry[] | null>(null);
+  const [entries, setEntries] = useState<SessionHistory | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -36,24 +43,32 @@ export function useSessionHistory(userId: string | null, enabled: boolean): Sess
     const supabase = createClient();
     (async () => {
       setLoading(true);
-      const { data } = await supabase
-        .from("sessions")
-        .select("id, started_at, review_submitted, perceived_conditions, crowd_level, spots(name)")
-        .eq("user_id", userId)
-        .not("ended_at", "is", null)
-        .order("started_at", { ascending: false })
-        .limit(HISTORY_LIMIT);
+      const [reviewsRes, countRes] = await Promise.all([
+        supabase
+          .from("sessions")
+          .select("id, started_at, perceived_conditions, crowd_level, spots(name)")
+          .eq("user_id", userId)
+          .eq("review_submitted", true)
+          .not("ended_at", "is", null)
+          .order("started_at", { ascending: false })
+          .limit(REVIEWS_LIMIT),
+        supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .not("ended_at", "is", null),
+      ]);
       if (cancelled) return;
-      setEntries(
-        (data ?? []).map((row) => ({
+      setEntries({
+        reviews: (reviewsRes.data ?? []).map((row) => ({
           id: row.id,
           spotName: row.spots?.name ?? "Spot",
           startedAt: row.started_at,
-          reviewSubmitted: row.review_submitted,
           perceivedConditions: row.perceived_conditions,
           crowdLevel: row.crowd_level as CrowdLevel | null,
         })),
-      );
+        sessionCount: countRes.count ?? 0,
+      });
       setLoading(false);
     })();
     return () => {

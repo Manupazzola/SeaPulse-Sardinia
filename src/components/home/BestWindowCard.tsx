@@ -26,7 +26,7 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   if (SURF_LEVELS.every((level) => state.windows[level].length === 0)) {
     return (
       <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
-        Nessuna finestra ideale nelle prossime 72h.
+        Nessuna finestra ideale nei prossimi 7 giorni.
       </div>
     );
   }
@@ -49,7 +49,7 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
               {SURF_LEVEL_LABEL[level]}
             </span>
             {state.windows[level].length === 0 ? (
-              <p className="py-1 text-[12px] text-ink-3">Nessuna finestra ideale nelle prossime 72h.</p>
+              <p className="py-1 text-[12px] text-ink-3">Nessuna finestra ideale nei prossimi 7 giorni.</p>
             ) : (
               <ul className="divide-y divide-accent/20">
                 {state.windows[level].map((w) => (

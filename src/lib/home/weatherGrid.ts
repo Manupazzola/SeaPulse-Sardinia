@@ -42,6 +42,14 @@ function range(min: number, max: number, step: number): number[] {
 export const SKY_LATS = range(SKY_BOUNDS.latMin, SKY_BOUNDS.latMax, SKY_STEP_DEG);
 export const SKY_LNGS = range(SKY_BOUNDS.lngMin, SKY_BOUNDS.lngMax, SKY_STEP_DEG);
 
+/**
+ * Giorni di previsione chiesti (da mezzanotte UTC di oggi): 8, il massimo
+ * della Marine API, per coprire "adesso + 7 giorni" a qualunque ora — la
+ * cache si rinnova anche a ogni cambio di giorno (src/lib/grid/gridRoute.ts).
+ * Per Open-Meteo non costa di più (conta doppio solo oltre le 2 settimane).
+ */
+export const GRID_FORECAST_DAYS = "8";
+
 /** Open-Meteo accetta liste di coordinate APPAIATE (non un prodotto cartesiano). */
 export function weatherGridUrl(): string {
   const lat: number[] = [];
@@ -55,7 +63,7 @@ export function weatherGridUrl(): string {
   url.searchParams.set("longitude", lng.join(","));
   url.searchParams.set("hourly", "cloud_cover,precipitation,wind_speed_10m,wind_direction_10m");
   url.searchParams.set("wind_speed_unit", "kn");
-  url.searchParams.set("forecast_days", "4");
+  url.searchParams.set("forecast_days", GRID_FORECAST_DAYS);
   url.searchParams.set("timezone", "GMT");
   return url.toString();
 }
@@ -91,48 +99,86 @@ export function parseWeatherGrid(body: OpenMeteoPoint[]): WeatherGrid {
   return { lats: SKY_LATS, lngs: SKY_LNGS, times, cloudPct, precipMm, windKt, windDirDeg };
 }
 
-/** Arrotonda a `decimals` e passa ad array normale (JSON). */
-export function packValues(values: Float32Array[], decimals: number): number[][] {
-  const k = 10 ** decimals;
-  return values.map((row) => Array.from(row, (v) => Math.round(v * k) / k));
+/**
+ * Formato compatto delle griglie da /api/grid/* (−56% dopo gzip rispetto a
+ * array per ora, misurato sui dati veri): per ogni variabile i valori sono
+ * interi (valore × `scale`), ordinati PUNTO per punto (la serie di ogni punto
+ * è contigua) e salvati come differenza dall'ora prima. Le serie meteo
+ * cambiano poco da un'ora all'altra: restano tanti numeri piccoli e ripetuti,
+ * che la compressione HTTP riduce moltissimo.
+ */
+export function packSeries(values: Float32Array[], scale: number): number[] {
+  const hours = values.length;
+  const points = hours ? values[0].length : 0;
+  const out = new Array<number>(hours * points);
+  let k = 0;
+  for (let i = 0; i < points; i++) {
+    let prev = 0;
+    for (let t = 0; t < hours; t++) {
+      const q = Math.round(values[t][i] * scale);
+      out[k++] = t === 0 ? q : q - prev;
+      prev = q;
+    }
+  }
+  return out;
 }
 
-export function unpackValues(values: number[][]): Float32Array[] {
-  return values.map((row) => Float32Array.from(row));
+export function unpackSeries(data: number[], scale: number, hours: number, points: number): Float32Array[] {
+  const values = Array.from({ length: hours }, () => new Float32Array(points));
+  let k = 0;
+  for (let i = 0; i < points; i++) {
+    let q = 0;
+    for (let t = 0; t < hours; t++) {
+      q = t === 0 ? data[k++] : q + data[k++];
+      values[t][i] = q / scale;
+    }
+  }
+  return values;
 }
 
-/** Griglia meteo come arriva da /api/grid/weather: array normali, valori arrotondati. */
-export type WeatherGridWire = {
-  lats: number[];
-  lngs: number[];
-  times: string[];
-  cloudPct: number[][];
-  precipMm: number[][];
-  windKt: number[][];
-  windDirDeg: number[][];
+/** Ore consecutive da `t0` ("YYYY-MM-DDTHH", UTC): non serve spedirle tutte. */
+export function hoursFrom(t0: string, hours: number): string[] {
+  const start = Date.parse(`${t0}:00:00Z`);
+  return Array.from({ length: hours }, (_, i) => new Date(start + i * 3_600_000).toISOString().slice(0, 13));
+}
+
+type GridHeader = { lats: number[]; lngs: number[]; t0: string; hours: number };
+
+/** Griglia meteo come arriva da /api/grid/weather (vedi packSeries). */
+export type WeatherGridWire = GridHeader & {
+  cloudPct: number[];
+  precipMm: number[];
+  windKt: number[];
+  windDirDeg: number[];
 };
+
+/** Precisione spedita: nuvole all'1%, pioggia a 0,1 mm, vento al nodo, direzione a 5°. */
+const WEATHER_SCALE = { cloudPct: 1, precipMm: 10, windKt: 1, windDirDeg: 1 / 5 } as const;
 
 export function weatherGridToWire(g: WeatherGrid): WeatherGridWire {
   return {
     lats: g.lats,
     lngs: g.lngs,
-    times: g.times,
-    cloudPct: packValues(g.cloudPct, 0),
-    precipMm: packValues(g.precipMm, 2),
-    windKt: packValues(g.windKt, 1),
-    windDirDeg: packValues(g.windDirDeg, 0),
+    t0: g.times[0],
+    hours: g.times.length,
+    cloudPct: packSeries(g.cloudPct, WEATHER_SCALE.cloudPct),
+    precipMm: packSeries(g.precipMm, WEATHER_SCALE.precipMm),
+    windKt: packSeries(g.windKt, WEATHER_SCALE.windKt),
+    windDirDeg: packSeries(g.windDirDeg, WEATHER_SCALE.windDirDeg),
   };
 }
 
 export function weatherGridFromWire(w: WeatherGridWire): WeatherGrid {
+  const n = w.lats.length * w.lngs.length;
+  const unpack = (data: number[], scale: number) => unpackSeries(data, scale, w.hours, n);
   return {
     lats: w.lats,
     lngs: w.lngs,
-    times: w.times,
-    cloudPct: unpackValues(w.cloudPct),
-    precipMm: unpackValues(w.precipMm),
-    windKt: unpackValues(w.windKt),
-    windDirDeg: unpackValues(w.windDirDeg),
+    times: hoursFrom(w.t0, w.hours),
+    cloudPct: unpack(w.cloudPct, WEATHER_SCALE.cloudPct),
+    precipMm: unpack(w.precipMm, WEATHER_SCALE.precipMm),
+    windKt: unpack(w.windKt, WEATHER_SCALE.windKt),
+    windDirDeg: unpack(w.windDirDeg, WEATHER_SCALE.windDirDeg),
   };
 }
 

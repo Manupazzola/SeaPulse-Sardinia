@@ -30,7 +30,9 @@ export type UpdateForecastResult = {
   zoneHoursComputed: number;
 };
 
-const DEFAULT_FORECAST_DAYS = 7;
+/** 8 = massimo della Marine API: da mezzanotte, così "adesso + 7 giorni"
+ *  (lo slider) ha sempre i dati, a qualunque ora giri il cron. */
+const DEFAULT_FORECAST_DAYS = 8;
 
 function hasAllSurfInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean {
   return (
