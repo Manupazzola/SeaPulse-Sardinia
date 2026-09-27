@@ -62,6 +62,7 @@ describe("buildWindCacheRow", () => {
       precipitationMm: 0,
       precipitationProbabilityPct: 5,
       airTemperature2mC: 21.4,
+      weatherCode: 95,
     };
     const row = buildWindCacheRow(2, record);
     expect(row).toEqual({
@@ -73,6 +74,7 @@ describe("buildWindCacheRow", () => {
       precipitation_mm: 0,
       precipitation_probability_pct: 5,
       air_temperature_2m_c: 21.4,
+      weather_code: 95,
       is_missing: false,
     });
   });

@@ -91,6 +91,7 @@ export type Database = {
           precipitation_probability_pct: number | null
           wind_direction_10m_deg: number | null
           wind_speed_10m_kt: number | null
+          weather_code: number | null
         }
         Insert: {
           air_temperature_2m_c?: number | null
@@ -104,6 +105,7 @@ export type Database = {
           precipitation_probability_pct?: number | null
           wind_direction_10m_deg?: number | null
           wind_speed_10m_kt?: number | null
+          weather_code?: number | null
         }
         Update: {
           air_temperature_2m_c?: number | null
@@ -117,6 +119,7 @@ export type Database = {
           precipitation_probability_pct?: number | null
           wind_direction_10m_deg?: number | null
           wind_speed_10m_kt?: number | null
+          weather_code?: number | null
         }
         Relationships: [
           {

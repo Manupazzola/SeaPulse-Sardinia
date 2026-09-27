@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { windIntensityColor, type WindIntensityColor } from "@/lib/engine/windIntensity";
+import { isThunderstorm } from "@/lib/engine/thunderstorm";
 import type { SpotVisibility } from "@/lib/supabase/enums";
 
 export type HomeSpot = {
@@ -30,6 +31,8 @@ type ZoneBase = {
 export type HomeZone = ZoneBase & {
   /** null finché non è ancora arrivato il dato vento per l'ora selezionata. */
   windColor: WindIntensityColor | null;
+  /** Temporale (codice meteo 95-99) all'ora scelta: fulmine sul cerchio zona. */
+  thunder: boolean;
   /** Velocità grezza: il marker mostra il numero, così il colore non è l'unico canale. */
   windSpeedKt: number | null;
   /** Direzione meteo (da dove arriva il vento), gradi 0-360: disegna la freccia sul marker. */
@@ -58,7 +61,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
   const [spots, setSpots] = useState<HomeSpot[] | null>(null);
   const [zonesBase, setZonesBase] = useState<ZoneBase[] | null>(null);
   const [windByZoneId, setWindByZoneId] = useState<
-    Map<number, { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null }>
+    Map<number, { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null; thunder: boolean }>
   >(new Map());
   const [waveByZoneId, setWaveByZoneId] = useState<
     Map<number, { heightM: number | null; directionDeg: number | null }>
@@ -132,7 +135,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
       const [windRes, marineRes] = await Promise.all([
         supabase
           .from("forecast_cache_wind")
-          .select("grid_cell_id, wind_speed_10m_kt, wind_direction_10m_deg")
+          .select("grid_cell_id, wind_speed_10m_kt, wind_direction_10m_deg, weather_code")
           .in("grid_cell_id", gridCellIds)
           .eq("forecast_time", forecastTime),
         supabase
@@ -157,7 +160,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
       const windRowByCell = new Map(windRes.data.map((r) => [r.grid_cell_id, r]));
       const nextWind = new Map<
         number,
-        { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null }
+        { color: WindIntensityColor | null; speedKt: number | null; directionDeg: number | null; thunder: boolean }
       >();
       for (const zone of zonesBase) {
         const row = windRowByCell.get(zone.gridCellId);
@@ -166,6 +169,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
           color: speed !== null ? windIntensityColor(speed) : null,
           speedKt: speed,
           directionDeg: row?.wind_direction_10m_deg ?? null,
+          thunder: isThunderstorm(row?.weather_code),
         });
       }
       setWindByZoneId(nextWind);
@@ -207,6 +211,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
         windColor: wind?.color ?? null,
         windSpeedKt: wind?.speedKt ?? null,
         windDirectionDeg: wind?.directionDeg ?? null,
+        thunder: wind?.thunder ?? false,
         waveHeightM: wave?.heightM ?? null,
         waveDirectionDeg: wave?.directionDeg ?? null,
       };

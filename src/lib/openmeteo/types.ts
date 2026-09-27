@@ -29,6 +29,8 @@ export type WindHourlyRecord = {
   precipitationProbabilityPct: number | null;
   /** Temperatura aria a 2m — non del mare (vedi seaWaterTemperatureC in MarineHourlyRecord). */
   airTemperature2mC: number | null;
+  /** Codice meteo WMO: 95-99 = temporale (vedi src/lib/engine/thunderstorm.ts). */
+  weatherCode: number | null;
 };
 
 export type ForecastRequest = {

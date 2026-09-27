@@ -18,6 +18,7 @@ const fixture = {
     precipitation: [0.0, 0.2],
     precipitation_probability: [5, 20],
     temperature_2m: [21.4, 20.9],
+    weather_code: [95, 3],
   },
 };
 
@@ -37,6 +38,7 @@ describe("fetchWindForecast", () => {
         precipitationMm: 0.0,
         precipitationProbabilityPct: 5,
         airTemperature2mC: 21.4,
+        weatherCode: 95,
       },
       {
         time: "2026-09-16T01:00",
@@ -46,6 +48,7 @@ describe("fetchWindForecast", () => {
         precipitationMm: 0.2,
         precipitationProbabilityPct: 20,
         airTemperature2mC: 20.9,
+        weatherCode: 3,
       },
     ]);
   });

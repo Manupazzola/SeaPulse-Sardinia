@@ -19,6 +19,7 @@ import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
 import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
+import { ThunderAlertCard } from "./ThunderAlertCard";
 
 export type SheetView = "main" | "hourly" | "satellite";
 
@@ -276,6 +277,8 @@ export function SpotSheet({
               </section>
             )}
           </div>
+
+          {data.thunder && <ThunderAlertCard alert={data.thunder} hourOffset={hourOffset} />}
 
           {/* Dati principali: label → valore → unità → contesto */}
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">

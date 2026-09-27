@@ -767,6 +767,18 @@ export function MapView({
       readout.append(value, unit);
       el.append(readout);
 
+      // Temporale all'ora scelta: fulmine in alto a destra del cerchio, in
+      // entrambe le modalità (vento e mare). Solo avviso, il colore del
+      // cerchio non cambia. Ambra come nella scheda spot.
+      if (zone.thunder) {
+        el.insertAdjacentHTML(
+          "beforeend",
+          `<span title="Temporale" aria-label="Temporale" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:#fbbf24; color:#0f1b24; border:2px solid ${SURFACE}; box-shadow:0 1px 6px rgb(0 0 0 / .4);">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3 9h4.1L6.3 15 13 6.6H8.8L9.2 1Z"/></svg>
+          </span>`,
+        );
+      }
+
       if (map.getZoom() < ZONE_MIN_ZOOM) el.style.display = "none";
 
       const marker = new Marker({ element: el })

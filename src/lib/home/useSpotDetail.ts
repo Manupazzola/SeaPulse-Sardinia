@@ -8,6 +8,7 @@ import { classifyWind } from "@/lib/engine/wind";
 import { forecastReliability, type ForecastReliability } from "@/lib/engine/reliability";
 import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
 import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
+import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
 import { isFeatureUnlocked } from "./featureGates";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
@@ -33,6 +34,8 @@ export type SpotDetailData = {
   cloudCoverPct: number | null;
   precipitationMm: number | null;
   precipitationProbabilityPct: number | null;
+  /** Avviso temporale per l'ora scelta e le 6 successive (null = nessuno). Non cambia i semafori. */
+  thunder: ThunderAlert | null;
 };
 
 export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean };
@@ -82,7 +85,7 @@ export function useSpotDetail(
       }
       const { bearing_deg: bearingDeg, grid_cell_id: gridCellId } = spotRes.data;
 
-      const [windRes, marineRes, derivedRes, riskRes, thresholdsRes] = await Promise.all([
+      const [windRes, marineRes, derivedRes, riskRes, thresholdsRes, codesRes] = await Promise.all([
         supabase
           .from("forecast_cache_wind")
           .select(
@@ -116,6 +119,12 @@ export function useSpotDetail(
           .eq("sport_id", "surf")
           .is("level_code", null)
           .in("variable_code", ["vento_onshore", "vento_crossshore", "vento_offshore"]),
+        supabase
+          .from("forecast_cache_wind")
+          .select("forecast_time, weather_code")
+          .eq("grid_cell_id", gridCellId)
+          .gte("forecast_time", forecastTime)
+          .lte("forecast_time", hourOffsetToTimestamp(hourOffset + THUNDER_LOOKAHEAD_HOURS)),
       ]);
       if (cancelled) return;
 
@@ -144,6 +153,16 @@ export function useSpotDetail(
       const energyKj = derivedRes.data?.energy_kj ?? null;
       const seaCondition = (derivedRes.data?.sea_condition as SeaCondition | null) ?? null;
       const waterTempC = marineRes.data?.sea_water_temperature_c ?? null;
+      // Codici meteo dall'ora scelta alle 6 dopo, allineati per offset (un buco = null).
+      // L'errore di questa query non blocca la scheda: l'avviso è un extra.
+      const codeByTime = new Map(
+        (codesRes.data ?? []).map((r) => [new Date(r.forecast_time).getTime(), r.weather_code]),
+      );
+      const codesByOffset = Array.from(
+        { length: THUNDER_LOOKAHEAD_HOURS + 1 },
+        (_, i) => codeByTime.get(new Date(hourOffsetToTimestamp(hourOffset + i)).getTime()) ?? null,
+      );
+
       const riskRows = riskRes.data ?? [];
       const verdicts = Object.fromEntries(
         SURF_LEVELS.map((level) => {
@@ -205,6 +224,7 @@ export function useSpotDetail(
           cloudCoverPct,
           precipitationMm,
           precipitationProbabilityPct,
+          thunder: thunderAlert(codesByOffset),
         },
       });
     })();

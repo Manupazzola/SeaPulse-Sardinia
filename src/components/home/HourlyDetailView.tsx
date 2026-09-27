@@ -4,6 +4,7 @@ import type { HourlyPoint, HourlySpotDetailState, Trend } from "@/lib/home/useHo
 import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import { SheetShell, SheetHeader } from "./SheetUi";
+import { LightningIcon } from "./ThunderAlertCard";
 
 /**
  * Riferimento minimo della scala barre. Scalare sul massimo della finestra
@@ -46,7 +47,7 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
       {!detail.loading && !detail.error && (
         // niente spazio extra in fondo: nel dettaglio orario lo slider è nascosto (page.tsx)
         <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
-          <div className="grid grid-cols-[42px_50px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
+          <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
             <span>Ora</span>
             {/* al posto dei semafori (già nella scheda): l'energia dell'onda */}
             <span className="text-right">Energia</span>
@@ -76,8 +77,19 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
     point.waveHeightM !== null ? Math.max(2, (point.waveHeightM / maxWave) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-[42px_50px_1fr_34px_58px] items-center gap-x-2 border-t border-line px-4 py-2">
-      <span className="tabular text-[12px] text-ink-2">{formatTimeLabel(point.hourOffset)}</span>
+    <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 border-t border-line px-4 py-2">
+      <span className="tabular flex items-center gap-1 text-[12px] text-ink-2">
+        {formatTimeLabel(point.hourOffset)}
+        {point.thunder && (
+          <span
+            className="text-risk-amber"
+            title={point.hail ? "Temporale con grandine" : "Temporale"}
+            aria-label={point.hail ? "temporale con grandine" : "temporale"}
+          >
+            <LightningIcon size={11} />
+          </span>
+        )}
+      </span>
 
       <span
         className={`tabular text-right text-[12px] ${

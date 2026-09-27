@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { classifyWind } from "@/lib/engine/wind";
 import { computeTrend, type Trend } from "./trend";
+import { hasHail, isThunderstorm } from "@/lib/engine/thunderstorm";
 import type { WindClassification } from "@/types/engine";
 
 const STEP_HOURS = 1;
@@ -26,6 +27,9 @@ export type HourlyPoint = {
   windClassification: WindClassification | null;
   isMissing: boolean;
   trend: Trend;
+  /** Temporale (codice meteo 95-99) e, se sì, con grandine. Solo avviso: niente semafori qui. */
+  thunder: boolean;
+  hail: boolean;
 };
 
 export type HourlySpotDetailState = {
@@ -76,7 +80,7 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
       const [windRes, marineRes, derivedRes] = await Promise.all([
         supabase
           .from("forecast_cache_wind")
-          .select("forecast_time, wind_speed_10m_kt, wind_direction_10m_deg, is_missing")
+          .select("forecast_time, wind_speed_10m_kt, wind_direction_10m_deg, weather_code, is_missing")
           .eq("grid_cell_id", gridCellId)
           .gte("forecast_time", startTime)
           .lte("forecast_time", endTime),
@@ -136,6 +140,8 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
             !isMissing && windDirectionDeg !== null ? classifyWind(windDirectionDeg, bearingDeg).classification : null,
           isMissing,
           trend,
+          thunder: isThunderstorm(w?.weather_code),
+          hail: hasHail(w?.weather_code),
         };
       });
 

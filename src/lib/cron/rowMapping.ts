@@ -54,6 +54,7 @@ export function buildWindCacheRow(gridCellId: number, record: WindHourlyRecord):
     // extra informativi.
     precipitation_probability_pct: record.precipitationProbabilityPct,
     air_temperature_2m_c: record.airTemperature2mC,
+    weather_code: record.weatherCode,
     is_missing: allNull(values),
   };
 }

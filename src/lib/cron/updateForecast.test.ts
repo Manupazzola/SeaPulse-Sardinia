@@ -172,6 +172,7 @@ describe("runForecastUpdate", () => {
         precipitationMm: 0,
         precipitationProbabilityPct: 5,
         airTemperature2mC: 21,
+        weatherCode: 0,
       };
       return [complete, { ...complete, time: HOUR_2 }];
     });
@@ -227,6 +228,7 @@ describe("runForecastUpdate", () => {
         precipitationMm: 0,
         precipitationProbabilityPct: 5,
         airTemperature2mC: 21,
+        weatherCode: 0,
       } satisfies WindHourlyRecord,
     ]);
 
