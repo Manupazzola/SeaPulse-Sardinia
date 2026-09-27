@@ -7,6 +7,7 @@ import { useSessionHistory } from "@/lib/home/useSessionHistory";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
 import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
 import { Avatar } from "./Avatar";
+import { DISPLAY_NAME_MAX, type ProfileState } from "@/lib/home/useProfile";
 
 type Mode = "login" | "signup";
 
@@ -39,6 +40,8 @@ type Props = {
   open: boolean;
   onClose: () => void;
   user: User | null;
+  /** Profilo pubblico (nome visibile, recensioni anonime): vedi useProfile.ts. */
+  profile: ProfileState;
 };
 
 /**
@@ -49,7 +52,7 @@ type Props = {
  * solo tab switcher in un angolo — stesso linguaggio "instrument panel" del
  * resto dell'app (accento ciano, sfondo con blur, card arrotondate).
  */
-export function AuthModal({ open, onClose, user }: Props) {
+export function AuthModal({ open, onClose, user, profile }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -179,11 +182,7 @@ export function AuthModal({ open, onClose, user }: Props) {
     }
   };
 
-  const badge = checkEmail ? (
-    <MailIcon />
-  ) : (
-    <WaveIcon />
-  );
+  const badge = checkEmail ? <MailIcon /> : <WaveIcon />;
   const title = user
     ? "Il tuo account"
     : checkEmail
@@ -305,10 +304,10 @@ export function AuthModal({ open, onClose, user }: Props) {
         <div className="px-5 pb-5">
           {user ? (
             <div className="flex flex-col gap-3">
+              {profile.profile && <PublicProfileCard state={profile} />}
+
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                  Email
-                </span>
+                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">Email</span>
                 <span className="text-[13px] text-ink">{user.email}</span>
               </div>
 
@@ -319,7 +318,8 @@ export function AuthModal({ open, onClose, user }: Props) {
                   </span>
                   {sessionHistory && (
                     <span className="tabular text-[11px] text-ink-3">
-                      {sessionHistory.reviews.length} {sessionHistory.reviews.length === 1 ? "recensione" : "recensioni"} ·{" "}
+                      {sessionHistory.reviews.length}{" "}
+                      {sessionHistory.reviews.length === 1 ? "recensione" : "recensioni"} ·{" "}
                       {sessionHistory.sessionCount} {sessionHistory.sessionCount === 1 ? "sessione" : "sessioni"}
                     </span>
                   )}
@@ -328,8 +328,8 @@ export function AuthModal({ open, onClose, user }: Props) {
                   <p className="mt-1.5 text-[12px] text-ink-3">Carico…</p>
                 ) : !sessionHistory || sessionHistory.reviews.length === 0 ? (
                   <p className="mt-1.5 text-[12px] text-ink-3">
-                    Nessuna recensione ancora — la lasci quando chiudi una sessione iniziata con &quot;Sto entrando
-                    in acqua&quot; nella scheda di uno spot.
+                    Nessuna recensione ancora — la lasci quando chiudi una sessione iniziata con &quot;Sto entrando in
+                    acqua&quot; nella scheda di uno spot.
                   </p>
                 ) : (
                   <ul className="sp-scroll mt-1.5 flex max-h-[40dvh] flex-col gap-2 overflow-y-auto pr-1">
@@ -339,8 +339,16 @@ export function AuthModal({ open, onClose, user }: Props) {
                           <span className="truncate text-[12px] font-medium text-ink">{s.spotName}</span>
                           <span className="shrink-0 text-[11px] text-ink-3">{formatSessionDate(s.startedAt)}</span>
                         </div>
-                        {s.crowdLevel && (
-                          <p className="mt-0.5 text-[11px] text-ink-3">{CROWD_LEVEL_LABEL[s.crowdLevel]}</p>
+                        {(s.crowdLevel || s.verified) && (
+                          <p className="mt-0.5 text-[11px] text-ink-3">
+                            {s.crowdLevel && CROWD_LEVEL_LABEL[s.crowdLevel]}
+                            {s.verified && <span className="text-accent-soft">{s.crowdLevel ? " · " : ""}✓ sul posto</span>}
+                          </p>
+                        )}
+                        {s.hidden && (
+                          <p className="mt-0.5 text-[11px] font-medium text-risk-amber">
+                            Nascosta negli spot dopo diverse segnalazioni: la vedi solo tu.
+                          </p>
                         )}
                         {s.perceivedConditions && (
                           <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{s.perceivedConditions}</p>
@@ -363,8 +371,8 @@ export function AuthModal({ open, onClose, user }: Props) {
           ) : checkEmail ? (
             <div className="flex flex-col gap-3">
               <p className="text-[13px] leading-snug text-ink-2">
-                Ti abbiamo inviato un link di conferma a <strong className="text-ink">{email}</strong>.
-                Apri il link per attivare l&apos;account, poi torna qui ad accedere.
+                Ti abbiamo inviato un link di conferma a <strong className="text-ink">{email}</strong>. Apri il link per
+                attivare l&apos;account, poi torna qui ad accedere.
               </p>
               <button
                 type="button"
@@ -394,9 +402,7 @@ export function AuthModal({ open, onClose, user }: Props) {
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
-                    Email
-                  </span>
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">Email</span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
                       <MailIcon small />
@@ -413,9 +419,7 @@ export function AuthModal({ open, onClose, user }: Props) {
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
-                    Password
-                  </span>
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">Password</span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
                       <LockIcon />
@@ -481,15 +485,88 @@ function WaveIcon() {
   );
 }
 
+/**
+ * Come ti vedono gli altri nelle recensioni degli spot: nome visibile (mai
+ * l'email) e interruttore anonimo. Il nome si salva uscendo dal campo o con Invio.
+ */
+function PublicProfileCard({ state }: { state: ProfileState }) {
+  const current = state.profile!;
+  const [draft, setDraft] = useState(current.displayName);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  const saveName = async () => {
+    const clean = draft.trim();
+    if (!clean || clean === current.displayName) {
+      setDraft(current.displayName);
+      return;
+    }
+    setStatus("saving");
+    setStatus((await state.setDisplayName(clean)) ? "saved" : "error");
+  };
+
+  return (
+    <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+      <label className="block">
+        <span className="flex items-baseline justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+          Nome nelle recensioni
+          <span className="normal-case tracking-normal">
+            {status === "saving"
+              ? "Salvo…"
+              : status === "saved"
+                ? "Salvato"
+                : status === "error"
+                  ? "Non salvato, riprova"
+                  : ""}
+          </span>
+        </span>
+        <input
+          value={draft}
+          maxLength={DISPLAY_NAME_MAX}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setStatus("idle");
+          }}
+          onBlur={saveName}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          disabled={current.anonymousReviews}
+          className="mt-1 w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-accent disabled:opacity-50"
+        />
+      </label>
+      <div className="mt-2.5 flex items-center justify-between gap-3">
+        <span className="min-w-0" id="anon-reviews-label">
+          <span className="block text-[13px] font-medium text-ink">Recensioni anonime</span>
+          <span className="block text-[11px] leading-snug text-ink-3">
+            Negli spot appari come &quot;Surfista&quot;, senza foto né nome.
+          </span>
+        </span>
+        {/* Interruttore vero (bottone), non una checkbox con pseudo-elemento:
+            lì il pallino finiva decentrato. Binario 36×20, pallino 16 a 2px dal bordo. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={current.anonymousReviews}
+          aria-labelledby="anon-reviews-label"
+          onClick={() => state.setAnonymousReviews(!current.anonymousReviews)}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+            current.anonymousReviews ? "bg-data" : "bg-line"
+          }`}
+        >
+          <span
+            aria-hidden
+            className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-panel shadow transition-transform motion-reduce:transition-none ${
+              current.anonymousReviews ? "translate-x-4" : "translate-x-0"
+            }`}
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function CameraIcon() {
   return (
     <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M2.5 5.5h2.2L6 3.5h4l1.3 2h2.2v7h-11z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
+      <path d="M2.5 5.5h2.2L6 3.5h4l1.3 2h2.2v7h-11z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       <circle cx="8" cy="9" r="2" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
@@ -515,12 +592,7 @@ function LockIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 18 18" fill="none" aria-hidden>
       <rect x="3.5" y="8" width="11" height="7.5" rx="1.8" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M5.8 8V5.8a3.2 3.2 0 0 1 6.4 0V8"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      <path d="M5.8 8V5.8a3.2 3.2 0 0 1 6.4 0V8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

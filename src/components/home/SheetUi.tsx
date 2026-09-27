@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useInfoTip } from "./InfoTip";
+import type { GlossaryKey } from "@/lib/home/glossary";
 
 /**
  * Pezzi condivisi dei tre pannelli della scheda spot (principale, dettaglio
@@ -87,17 +89,23 @@ export function Metric({
   unit,
   context,
   alert = false,
+  info,
 }: {
   label: string;
   value: string;
   unit: string;
   context?: string;
   alert?: boolean;
+  /** Termine del glossario: aggiunge il pulsante "i" accanto all'etichetta. */
+  info?: GlossaryKey;
 }) {
+  // hook sempre chiamato (regole degli hook), mostrato solo se c'è `info`
+  const tip = useInfoTip(info ?? "onda");
   return (
     <div className="bg-card px-3 py-2">
-      <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
+      <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
         {label}
+        {info && tip.button}
       </span>
       <span className="mt-1 flex items-baseline gap-1">
         <span className="text-[24px] font-semibold leading-none tracking-[-0.02em] text-ink">
@@ -112,6 +120,7 @@ export function Metric({
           {alert ? `⚠ ${context}` : context}
         </span>
       )}
+      {info && tip.panel}
     </div>
   );
 }

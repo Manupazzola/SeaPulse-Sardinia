@@ -315,6 +315,54 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          anonymous_reviews: boolean
+          avatar_url: string | null
+          display_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          anonymous_reviews?: boolean
+          avatar_url?: string | null
+          display_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          anonymous_reviews?: boolean
+          avatar_url?: string | null
+          display_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      review_reports: {
+        Row: {
+          created_at: string
+          id: number
+          reason: string
+          reporter_id: string
+          session_id: number
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          reason: string
+          reporter_id?: string
+          session_id: number
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          reason?: string
+          reporter_id?: string
+          session_id?: number
+        }
+        Relationships: []
+      }
       sessions: {
         Row: {
           created_at: string
@@ -327,6 +375,9 @@ export type Database = {
           sport_id: string
           spot_id: number | null
           started_at: string
+          verified: boolean
+          start_lat: number | null
+          start_lng: number | null
           user_id: string
         }
         Insert: {
@@ -340,6 +391,9 @@ export type Database = {
           sport_id: string
           spot_id?: number | null
           started_at: string
+          verified?: boolean
+          start_lat?: number | null
+          start_lng?: number | null
           user_id: string
         }
         Update: {
@@ -353,6 +407,9 @@ export type Database = {
           sport_id?: string
           spot_id?: number | null
           started_at?: string
+          verified?: boolean
+          start_lat?: number | null
+          start_lng?: number | null
           user_id?: string
         }
         Relationships: [
@@ -674,7 +731,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      spot_reviews: {
+        Args: { p_spot_id: number; p_limit?: number; p_offset?: number }
+        Returns: {
+          id: number
+          started_at: string
+          crowd_level: string | null
+          perceived_conditions: string | null
+          author_name: string
+          author_avatar_url: string | null
+          author_sessions: number
+          author_reviews: number
+          author_flagged: boolean
+          verified: boolean
+          is_mine: boolean
+          already_reported: boolean
+          total_count: number
+        }[]
+      }
+      my_hidden_review_ids: {
+        Args: Record<string, never>
+        Returns: number[]
+      }
     }
     Enums: {
       risk_color: "verde" | "giallo" | "rosso"

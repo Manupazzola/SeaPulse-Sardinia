@@ -13,6 +13,9 @@ export type SessionHistoryEntry = {
   startedAt: string;
   perceivedConditions: string | null;
   crowdLevel: CrowdLevel | null;
+  /** Nascosta negli spot dopo 3 segnalazioni: la vedo solo io. */
+  hidden: boolean;
+  verified: boolean;
 };
 
 export type SessionHistory = {
@@ -43,10 +46,10 @@ export function useSessionHistory(userId: string | null, enabled: boolean): Sess
     const supabase = createClient();
     (async () => {
       setLoading(true);
-      const [reviewsRes, countRes] = await Promise.all([
+      const [reviewsRes, countRes, hiddenRes] = await Promise.all([
         supabase
           .from("sessions")
-          .select("id, started_at, perceived_conditions, crowd_level, spots(name)")
+          .select("id, started_at, perceived_conditions, crowd_level, verified, spots(name)")
           .eq("user_id", userId)
           .eq("review_submitted", true)
           .not("ended_at", "is", null)
@@ -57,7 +60,9 @@ export function useSessionHistory(userId: string | null, enabled: boolean): Sess
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId)
           .not("ended_at", "is", null),
+        supabase.rpc("my_hidden_review_ids"),
       ]);
+      const hiddenIds = new Set((hiddenRes.data ?? []) as number[]);
       if (cancelled) return;
       setEntries({
         reviews: (reviewsRes.data ?? []).map((row) => ({
@@ -66,6 +71,8 @@ export function useSessionHistory(userId: string | null, enabled: boolean): Sess
           startedAt: row.started_at,
           perceivedConditions: row.perceived_conditions,
           crowdLevel: row.crowd_level as CrowdLevel | null,
+          hidden: hiddenIds.has(row.id),
+          verified: row.verified,
         })),
         sessionCount: countRes.count ?? 0,
       });

@@ -32,6 +32,20 @@ export type SessionState = {
   end: (review?: SessionReview) => Promise<void>;
 };
 
+const POSITION_TIMEOUT_MS = 8000;
+
+/** Posizione attuale una tantum, o null (permesso negato, non disponibile, troppo lenta). */
+function currentPosition(): Promise<{ lat: number; lng: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: POSITION_TIMEOUT_MS, maximumAge: 60_000 },
+    );
+  });
+}
+
 /**
  * Diario sessioni (solo surf per ora — vedi kayak_zone_id nello schema per
  * quando arriverà). Stato server-autoritativo (`sessions.ended_at is null`),
@@ -86,9 +100,20 @@ export function useSession(user: User | null): SessionState {
       if (!user) return;
       const supabase = createClient();
       const startedAt = new Date().toISOString();
+      // Posizione SOLO per la "sessione verificata": il database calcola se sei
+      // entro 2 km dallo spot e cancella subito le coordinate (migrazione 0014).
+      // Permesso negato o GPS lento: si parte lo stesso, semplicemente non verificata.
+      const position = await currentPosition();
       const { data } = await supabase
         .from("sessions")
-        .insert({ user_id: user.id, sport_id: SPORT_ID, spot_id: spot.id, started_at: startedAt })
+        .insert({
+          user_id: user.id,
+          sport_id: SPORT_ID,
+          spot_id: spot.id,
+          started_at: startedAt,
+          start_lat: position?.lat ?? null,
+          start_lng: position?.lng ?? null,
+        })
         .select("id")
         .single();
       if (!data) return;

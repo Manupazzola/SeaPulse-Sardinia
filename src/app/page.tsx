@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
+import { TopSpotsPill } from "@/components/home/TopSpotsPill";
 import { HourSlider, HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "@/components/home/HourSlider";
 import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { SkyLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
@@ -16,6 +17,7 @@ import { useHomeData, type HomeSpot } from "@/lib/home/useHomeData";
 import { useTemperaturePoints } from "@/lib/home/useTemperaturePoints";
 import { useUserLocation } from "@/lib/home/useUserLocation";
 import { useAuth } from "@/lib/home/useAuth";
+import { useProfile } from "@/lib/home/useProfile";
 import { useSession } from "@/lib/home/useSession";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
@@ -34,13 +36,16 @@ export default function Home() {
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
   const { user } = useAuth();
+  // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
+  const profileState = useProfile(user);
   const session = useSession(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
   // Pillola dell'ora nascosta con una scheda spot aperta:
-  // - nel dettaglio orario (copre già i 7 giorni da adesso, l'ora scelta lì non conta);
+  // - nel dettaglio orario (copre già i 7 giorni da adesso, l'ora scelta lì non conta)
+  //   e nelle recensioni (non dipendono dall'ora);
   // - sempre su telefono: coprirebbe la scheda, l'ora si cambia dentro la scheda (HourStepper).
-  const hideSlider = !!selectedSpot && (sheetView === "hourly" || !isDesktop);
+  const hideSlider = !!selectedSpot && (sheetView === "hourly" || sheetView === "reviews" || !isDesktop);
   // Funzionale: tocchi rapidi su − / + contano tutti anche prima del re-render.
   const stepHour = useCallback(
     (delta: number) => setHourOffset((h) => Math.min(HOUR_OFFSET_MAX, Math.max(HOUR_OFFSET_MIN, h + delta))),
@@ -85,6 +90,14 @@ export default function Home() {
       </div>
 
       {geo.status === "idle" && <GeolocationBanner onAllow={geo.request} onDismiss={geo.dismiss} />}
+
+      {/* Top spot: in alto al centro (a sinistra tema/account, a destra lo zoom);
+          nascosta mentre c'è il banner della posizione, che occupa la stessa fascia. */}
+      {geo.status !== "idle" && (
+        <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2">
+          <TopSpotsPill spots={spots} hourOffset={hourOffset} onSelectSpot={handleSpotClick} />
+        </div>
+      )}
 
       {error && (
         <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
@@ -161,6 +174,7 @@ export default function Home() {
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
+        profile={profileState}
       />
     </div>
   );

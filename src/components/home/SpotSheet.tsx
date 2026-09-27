@@ -20,8 +20,11 @@ import { BestWindowCard } from "./BestWindowCard";
 import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
 import { ThunderAlertCard } from "./ThunderAlertCard";
+import { WithInfo } from "./InfoTip";
+import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
+import { useSpotReviews } from "@/lib/home/useSpotReviews";
 
-export type SheetView = "main" | "hourly" | "satellite";
+export type SheetView = "main" | "hourly" | "satellite" | "reviews";
 
 /**
  * Se il browser supporta la View Transitions API (Chromium, Safari recenti),
@@ -119,6 +122,9 @@ export function SpotSheet({
   // come il resto della scheda (non più fissa su "adesso").
   const windNow = useWindNow(spotId, hourOffset);
   const bestWindow = useBestWindow(spotId);
+  // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
+  const reviewsPreview = useSpotReviews(spotId, 2);
+  const reviewsAll = useSpotReviews(view === "reviews" ? spotId : null, 20);
 
   useEffect(() => {
     const update = () => setCountdown(formatCountdown(nextUpdateAt()));
@@ -129,14 +135,20 @@ export function SpotSheet({
 
   const { data, loading, error } = detail;
 
-  if (view === "hourly") {
+  if (view === "reviews") {
     return (
-      <HourlyDetailView
+      <ReviewsView
         spotName={spotName}
-        detail={hourlyDetail}
+        state={reviewsAll}
         onBack={() => setView("main")}
         variant={variant}
+        loggedIn={loggedIn}
       />
+    );
+  }
+  if (view === "hourly") {
+    return (
+      <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setView("main")} variant={variant} />
     );
   }
   if (view === "satellite") {
@@ -156,9 +168,7 @@ export function SpotSheet({
     <SheetShell variant={variant}>
       <header className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-            {spotName}
-          </h2>
+          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{spotName}</h2>
           <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-ink-3">Spot surf</p>
         </div>
         <button
@@ -168,12 +178,7 @@ export function SpotSheet({
           className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-            <path
-              d="m4 4 8 8M12 4l-8 8"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
+            <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
         </button>
       </header>
@@ -205,47 +210,54 @@ export function SpotSheet({
               frase, destra la bussola con la foto satellitare, più grande
               di prima (96px, non più 56) ora che ha una foto vera dietro. */}
           <div className="grid grid-cols-[1fr_auto] items-stretch gap-3">
-            <section className="min-w-0 rounded-xl border border-line bg-card/70 p-2.5">
-              {/* Un semaforo per livello, stessi dati: il giudizio cambia
-                  solo per le soglie. La frase sotto è oggettiva, uguale per tutti. */}
-              <ul className="flex flex-col gap-1.5">
-                {SURF_LEVELS.map((level) => {
-                  const verdict = data.verdicts[level];
-                  return (
-                    <li key={level} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="w-[62px] shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
-                        {SURF_LEVEL_LABEL[level]}
-                      </span>
-                      {verdict ? (
-                        <>
-                          <span
-                            aria-hidden
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-accent"
-                            style={{ backgroundColor: SEMAFORO[verdict.color].color }}
-                          >
-                            {SEMAFORO[verdict.color].symbol}
-                          </span>
-                          <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
-                            {SEMAFORO[verdict.color].label}
-                          </span>
-                          {verdict.vetoTriggered && (
-                            <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                              onda pericolosa
+            <section className="relative min-w-0 rounded-xl border border-line bg-card/70 p-2.5">
+              <WithInfo term="livelli">
+                {(infoButton) => (
+                  <>
+                    <span className="absolute right-2.5 top-2.5">{infoButton}</span>
+                    {/* Un semaforo per livello, stessi dati: il giudizio cambia
+                        solo per le soglie. La frase sotto è oggettiva, uguale per tutti. */}
+                    <ul className="flex flex-col gap-1.5 pr-5">
+                      {SURF_LEVELS.map((level) => {
+                        const verdict = data.verdicts[level];
+                        return (
+                          <li key={level} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="w-[62px] shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                              {SURF_LEVEL_LABEL[level]}
                             </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-[12px] text-ink-3">—</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {data.summaryPhrase && (
-                <p className="mt-2 border-t border-line pt-2 text-[13px] leading-snug text-ink-2">
-                  {data.summaryPhrase}
-                </p>
-              )}
+                            {verdict ? (
+                              <>
+                                <span
+                                  aria-hidden
+                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-accent"
+                                  style={{ backgroundColor: SEMAFORO[verdict.color].color }}
+                                >
+                                  {SEMAFORO[verdict.color].symbol}
+                                </span>
+                                <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
+                                  {SEMAFORO[verdict.color].label}
+                                </span>
+                                {verdict.vetoTriggered && (
+                                  <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
+                                    onda pericolosa
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-[12px] text-ink-3">—</span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {data.summaryPhrase && (
+                      <p className="mt-2 border-t border-line pt-2 text-[13px] leading-snug text-ink-2">
+                        {data.summaryPhrase}
+                      </p>
+                    )}
+                  </>
+                )}
+              </WithInfo>
             </section>
 
             {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
@@ -284,27 +296,29 @@ export function SpotSheet({
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
             <Metric
               label="Onda"
+              info="onda"
               value={data.waveHeightM !== null ? data.waveHeightM.toFixed(1) : "—"}
               unit="m"
               context={data.periodS !== null ? `periodo ${data.periodS.toFixed(0)}s` : undefined}
             />
             <Metric
               label="Vento"
+              info="vento"
               value={data.windSpeedKt !== null ? String(Math.round(data.windSpeedKt)) : "—"}
               unit="kt"
               context={data.windClassification ?? undefined}
             />
             <Metric
               label="Energia"
+              info="energia"
               value={data.energyKj !== null ? String(Math.round(data.energyKj)) : "—"}
               unit="kJ"
-              context={
-                data.energyKj !== null && isHeavyEnergy(data.energyKj) ? "mare pesante" : undefined
-              }
+              context={data.energyKj !== null && isHeavyEnergy(data.energyKj) ? "mare pesante" : undefined}
               alert={data.energyKj !== null && isHeavyEnergy(data.energyKj)}
             />
             <Metric
               label="Acqua"
+              info="acqua"
               value={data.waterTempC !== null ? data.waterTempC.toFixed(0) : "—"}
               unit="°C"
               context={data.wetsuit ? (WETSUIT_LABEL[data.wetsuit] ?? data.wetsuit) : undefined}
@@ -335,42 +349,59 @@ export function SpotSheet({
           </section>
 
           {data.seaCondition && (
-            <div className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2">
-              <span className="text-[11px] uppercase tracking-[0.14em] text-ink-3">
-                Condizione mare
-              </span>
-              <span className="text-[13px] font-semibold text-ink">
-                {SEA_CONDITION_LABEL[data.seaCondition]}
-              </span>
+            <div className="rounded-xl border border-line bg-card/70 px-3 py-2">
+              <WithInfo term="condizioneMare">
+                {(infoButton) => (
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-ink-3">
+                      Condizione mare
+                      {infoButton}
+                    </span>
+                    <span className="text-[13px] font-semibold text-ink">
+                      {data.seaCondition && SEA_CONDITION_LABEL[data.seaCondition]}
+                    </span>
+                  </div>
+                )}
+              </WithInfo>
             </div>
           )}
 
           <BestWindowCard state={bestWindow} />
 
+          <SpotReviewsPreview state={reviewsPreview} loggedIn={loggedIn} />
+
           <div className="flex flex-col gap-2">
+            {reviewsPreview.total > 0 && (
+              <SheetNavRow label={`Tutte le recensioni (${reviewsPreview.total})`} onClick={() => setView("reviews")} />
+            )}
             <SheetNavRow label="Dettaglio orario" hint="ora per ora" onClick={() => setView("hourly")} />
           </div>
 
-          {session && (
-            <StartSessionButton spotId={spotId} spotName={spotName} session={session} />
-          )}
+          {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}
 
-          <footer className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-3">
-            <span className="flex items-center gap-1.5">
-              Affidabilità
-              <span className="flex gap-0.5" aria-label={`Affidabilità ${data.reliability}`}>
-                {[1, 2, 3].map((i) => (
-                  <span
-                    key={i}
-                    className={`h-1 w-3.5 rounded-full ${
-                      i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
-                    }`}
-                  />
-                ))}
-              </span>
-            </span>
-            <span className="tabular">Aggiornamento tra {countdown}</span>
-          </footer>
+          <div className="border-t border-line pt-3">
+            <WithInfo term="affidabilita">
+              {(infoButton) => (
+                <footer className="flex items-center justify-between text-[11px] text-ink-3">
+                  <span className="flex items-center gap-1.5">
+                    Affidabilità
+                    {infoButton}
+                    <span className="flex gap-0.5" aria-label={`Affidabilità ${data.reliability}`}>
+                      {[1, 2, 3].map((i) => (
+                        <span
+                          key={i}
+                          className={`h-1 w-3.5 rounded-full ${
+                            i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  </span>
+                  <span className="tabular">Aggiornamento tra {countdown}</span>
+                </footer>
+              )}
+            </WithInfo>
+          </div>
         </div>
       )}
     </SheetShell>

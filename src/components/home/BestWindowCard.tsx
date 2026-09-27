@@ -4,6 +4,7 @@ import type { BestWindowState } from "@/lib/home/useBestWindow";
 import { formatHourLabel } from "@/lib/home/hourOffset";
 import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
+import { useInfoTip } from "./InfoTip";
 
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -13,6 +14,7 @@ function formatDuration(minutes: number): string {
 }
 
 export function BestWindowCard({ state }: { state: BestWindowState }) {
+  const finestreInfo = useInfoTip("finestre");
   if (state.loading) {
     return (
       <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
@@ -39,7 +41,9 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
           <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
         </svg>
         Finestre migliori
+        {finestreInfo.button}
       </h3>
+      {finestreInfo.panel && <div className="px-3">{finestreInfo.panel}</div>}
 
       {/* Una sezione per livello: le soglie sono diverse, quindi anche le finestre. */}
       <div className="mt-1 pb-1">
