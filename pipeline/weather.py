@@ -22,6 +22,8 @@ import math
 import re
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -33,7 +35,9 @@ UA = {"User-Agent": "SeaPulse/1.0 (previsioni surf Sardegna)"}
 
 ICON2I_BASE = "https://meteohub.agenziaitaliameteo.it/nwp/ICON-2I_SURFACE_PRESSURE_LEVELS/"
 ICONEU_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib/"
-ECMWF_BASE = "https://data.ecmwf.int/forecasts/"
+# copia ufficiale su AWS (Open Data Sponsorship): senza i limiti di richieste del
+# sito ECMWF, che con gli IP condivisi di GitHub Actions rispondeva 429
+ECMWF_BASES = ("https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", "https://data.ecmwf.int/forecasts/")
 
 # nome variabile nostro -> nome nelle tre fonti
 ICON2I_VARS = {"u": "U_10M", "v": "V_10M", "cloud": "CLCT", "precip_acc": "TOT_PREC", "temp_k": "T_2M", "ww": "WW"}
@@ -41,17 +45,27 @@ ICONEU_VARS = {"u": "u_10m", "v": "v_10m", "cloud": "clct", "precip_acc": "tot_p
 ECMWF_VARS = {"u": "10u", "v": "10v", "cloud_frac": "tcc", "precip_acc_m": "tp", "temp_k": "2t"}
 
 
-def get(url, headers=None, timeout=300):
-    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def get(url, headers=None, timeout=300, attempts=6):
+    """GET con nuovi tentativi su errori temporanei (429 troppe richieste, 5xx, rete):
+    i runner di GitHub Actions condividono gli IP e i server dati limitano spesso."""
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == attempts - 1:
+                raise
+        time.sleep(min(60, 2 ** attempt * 2))
 
 
 def exists(url):
     try:
-        req = urllib.request.Request(url, headers=UA, method="HEAD")
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status == 200
+        get(url, headers={"Range": "bytes=0-0"}, timeout=60, attempts=3)
+        return True
     except Exception:
         return False
 
@@ -164,11 +178,16 @@ def iconeu(points, after):
 def ecmwf(points, after):
     """ECMWF IFS 0.25° (dati aperti), passi validi DOPO `after` fino a HOURS dall'inizio."""
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    base = None
     for run_t in (today + timedelta(hours=12), today, today - timedelta(hours=12), today - timedelta(hours=24)):
-        base = f"{ECMWF_BASE}{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/oper/{run_t:%Y%m%d%H}0000"
-        if exists(f"{base}-198h-oper-fc.index"):
+        for root in ECMWF_BASES:
+            candidate = f"{root}{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/oper/{run_t:%Y%m%d%H}0000"
+            if exists(f"{candidate}-198h-oper-fc.index"):
+                base = candidate
+                break
+        if base:
             break
-    else:
+    if base is None:
         raise RuntimeError("Nessuna corsa ECMWF disponibile")
     steps = [s for s in list(range(0, 145, 3)) + list(range(150, 205, 6)) if run_t + timedelta(hours=s) > after]
     first = steps[0]
