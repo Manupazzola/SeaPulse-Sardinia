@@ -35,9 +35,27 @@ UA = {"User-Agent": "SeaPulse/1.0 (previsioni surf Sardegna)"}
 
 ICON2I_BASE = "https://meteohub.agenziaitaliameteo.it/nwp/ICON-2I_SURFACE_PRESSURE_LEVELS/"
 ICONEU_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib/"
-# copia ufficiale su AWS (Open Data Sponsorship): senza i limiti di richieste del
-# sito ECMWF, che con gli IP condivisi di GitHub Actions rispondeva 429
-ECMWF_BASES = ("https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", "https://data.ecmwf.int/forecasts/")
+# Copie ufficiali degli stessi dati (Google, AWS) + sito ECMWF: con gli IP
+# condivisi di GitHub Actions e all'uscita di ogni corsa i server limitano
+# (429 / 503 "Slow Down"), quindi per ogni file si prova la copia successiva.
+ECMWF_MIRRORS = (
+    "https://storage.googleapis.com/ecmwf-open-data/",
+    "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+    "https://data.ecmwf.int/forecasts/",
+)
+
+
+def get_ecmwf(path, headers=None):
+    """`path` relativo alla radice dei dati ECMWF, dalla prima copia che risponde."""
+    last = None
+    for root in ECMWF_MIRRORS:
+        try:
+            data = get(root + path, headers=headers, attempts=3)
+            time.sleep(0.2)  # niente raffiche: una richiesta alla volta, con calma
+            return data
+        except Exception as e:  # noqa: BLE001 — si passa alla copia dopo
+            last = e
+    raise last
 
 # nome variabile nostro -> nome nelle tre fonti
 ICON2I_VARS = {"u": "U_10M", "v": "V_10M", "cloud": "CLCT", "precip_acc": "TOT_PREC", "temp_k": "T_2M", "ww": "WW"}
@@ -180,13 +198,13 @@ def ecmwf(points, after):
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     base = None
     for run_t in (today + timedelta(hours=12), today, today - timedelta(hours=12), today - timedelta(hours=24)):
-        for root in ECMWF_BASES:
-            candidate = f"{root}{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/oper/{run_t:%Y%m%d%H}0000"
-            if exists(f"{candidate}-198h-oper-fc.index"):
-                base = candidate
-                break
-        if base:
+        candidate = f"{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/oper/{run_t:%Y%m%d%H}0000"
+        try:
+            get_ecmwf(f"{candidate}-198h-oper-fc.index", headers={"Range": "bytes=0-0"})
+            base = candidate
             break
+        except Exception:  # noqa: BLE001 — corsa non ancora pubblicata
+            continue
     if base is None:
         raise RuntimeError("Nessuna corsa ECMWF disponibile")
     steps = [s for s in list(range(0, 145, 3)) + list(range(150, 205, 6)) if run_t + timedelta(hours=s) > after]
@@ -195,11 +213,11 @@ def ecmwf(points, after):
     wanted = set(ECMWF_VARS.values())
     out, sampler = {v: {} for v in ECMWF_VARS}, None
     for s in sorted(set(steps) | ({prev} if prev >= 0 else set())):
-        idx = [json.loads(l) for l in get(f"{base}-{s}h-oper-fc.index").decode().splitlines() if l.strip()]
+        idx = [json.loads(l) for l in get_ecmwf(f"{base}-{s}h-oper-fc.index").decode().splitlines() if l.strip()]
         for e in idx:
             if e.get("param") in wanted and e.get("levtype") == "sfc":
                 rng = f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"
-                data = get(f"{base}-{s}h-oper-fc.grib2", headers={"Range": rng})
+                data = get_ecmwf(f"{base}-{s}h-oper-fc.grib2", headers={"Range": rng})
                 for h, valid in iter_messages(data):
                     sampler = sampler or Sampler(h, points)
                     var = next(k for k, p in ECMWF_VARS.items() if p == e["param"])
