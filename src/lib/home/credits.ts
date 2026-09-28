@@ -3,12 +3,14 @@
  * uso anche commerciale ammesso, a patto di indicare la fonte).
  *  - Meteo: pipeline a dati aperti (pipeline/weather.py): ItaliaMeteo-ARPAE
  *    ICON-2I, DWD ICON-EU, ECMWF.
- *  - Mare: ancora Open-Meteo (fase 2 della migrazione: Copernicus Marine).
+ *  - Mare: Copernicus Marine (pipeline/marine.py).
+ *  - Open-Meteo: solo di riserva se la pipeline si ferma (da togliere prima dell'uso commerciale).
  */
 export const DATA_CREDITS: { label: string; url: string }[] = [
   { label: "ItaliaMeteo-ARPAE", url: "https://www.agenziaitaliameteo.it/" },
   { label: "DWD", url: "https://www.dwd.de/opendata" },
   { label: "ECMWF", url: "https://www.ecmwf.int/en/forecasts/datasets/open-data" },
+  { label: "Copernicus Marine", url: "https://marine.copernicus.eu/" },
   { label: "Open-Meteo", url: "https://open-meteo.com/" },
 ];
 
