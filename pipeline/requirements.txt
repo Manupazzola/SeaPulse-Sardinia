@@ -1,2 +1,4 @@
 eccodes==2.43.0
 numpy>=1.24
+copernicusmarine>=2
+cftime

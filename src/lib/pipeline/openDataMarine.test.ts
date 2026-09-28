@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { SKY_LATS, SKY_LNGS } from "@/lib/home/weatherGrid";
+import { gridKey, cellKey } from "./openDataWeather";
+import { marineRecordsFromPipeline, waveGridFromPipeline, type PipelineMarine } from "./openDataMarine";
+
+const N = SKY_LATS.length * SKY_LNGS.length;
+const sea = (h: number | null) => ({
+  waveHeightM: [h, h],
+  waveDirectionDeg: [h === null ? null : 270, h === null ? null : 280],
+  swellWaveHeightM: [0.3, 0.4],
+  swellWaveDirectionDeg: [300, 310],
+  swellWavePeriodS: [8, 9],
+  windWaveHeightM: [0.1, 0.2],
+  windWaveDirectionDeg: [200, 210],
+  currentKmh: [0.5, 0.6],
+  currentDirectionDeg: [90, 95],
+  seaTemperatureC: [25, 25.1],
+});
+const result: PipelineMarine = {
+  t0: "2026-09-30T23:00",
+  hours: 2,
+  points: Object.fromEntries([
+    [cellKey(3), sea(1.2)],
+    // metà griglia "a terra" (vuota), metà in mare
+    ...Array.from({ length: N }, (_, i) => [gridKey(i), sea(i % 2 ? null : 1)]),
+  ]),
+};
+
+describe("pipeline mare", () => {
+  it("record del cron come quelli di Open-Meteo Marine", () => {
+    const [a, b] = marineRecordsFromPipeline(result, cellKey(3));
+    expect(a).toMatchObject({
+      time: "2026-09-30T23:00",
+      waveHeightM: 1.2,
+      swellWavePeriodS: 8,
+      seaWaterTemperatureC: 25,
+    });
+    expect(b).toMatchObject({ time: "2026-10-01T00:00", oceanCurrentVelocityKmh: 0.6, oceanCurrentDirectionDeg: 95 });
+  });
+
+  it("griglia della mappa: i punti a terra vengono riempiti dai vicini", () => {
+    const g = waveGridFromPipeline(result);
+    expect(g.times).toEqual(["2026-09-30T23", "2026-10-01T00"]);
+    expect([...g.heightM[0]].every((v) => Number.isFinite(v))).toBe(true);
+    expect(g.heightM[0][1]).toBeCloseTo(1, 5);
+  });
+});

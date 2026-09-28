@@ -3,9 +3,10 @@ name: Forecast pipeline (dati aperti)
 # Previsioni da dati aperti, al posto di Open-Meteo (il cui piano gratuito non
 # ammette l'uso commerciale): vedi pipeline/weather.py per fonti e licenze.
 #  1. elenco dei punti (celle del cron + griglia della mappa)
-#  2. Python scarica ICON-2I / ICON-EU / ECMWF e ricava le serie ora per ora
-#  3. il motore di sempre aggiorna cache, derivati e semafori; la griglia della
-#     mappa va nello storage Supabase ("grids/weather.json")
+#  2. Python scarica ICON-2I / ICON-EU / ECMWF (meteo) e Copernicus Marine (mare)
+#     e ricava le serie ora per ora
+#  3. il motore di sempre aggiorna cache, derivati e semafori; le griglie della
+#     mappa vanno nello storage Supabase ("grids/weather.json", "grids/waves.json")
 #
 # Orari UTC scelti per avere le corse già pubblicate: la corsa delle 00 di
 # ICON-2I ed ECMWF è pronta entro le 08, quella delle 12 entro le 20.
@@ -45,7 +46,12 @@ jobs:
         run: npx tsx scripts/forecast/points.mts points.json
       - name: Meteo da dati aperti
         run: python pipeline/weather.py points.json weather.json
-      - name: Motore + griglia mappa
-        run: npx tsx scripts/forecast/run.mts weather.json
+      - name: Mare da Copernicus Marine
+        run: python pipeline/marine.py points.json marine.json < /dev/null
+        env:
+          COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
+          COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
+      - name: Motore + griglie mappa
+        run: npx tsx scripts/forecast/run.mts weather.json marine.json
         env:
           NODE_OPTIONS: --conditions=react-server

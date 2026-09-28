@@ -38,9 +38,7 @@ export function pipelinePoints(cells: { id: number; lat: number; lng: number }[]
 /** Ore della serie nel formato Open-Meteo ("YYYY-MM-DDTHH:MM", UTC senza Z), come le usa il cron. */
 export function pipelineTimes(result: Pick<PipelineWeather, "t0" | "hours">): string[] {
   const start = Date.parse(`${result.t0}:00Z`);
-  return Array.from({ length: result.hours }, (_, i) =>
-    new Date(start + i * 3_600_000).toISOString().slice(0, 16),
-  );
+  return Array.from({ length: result.hours }, (_, i) => new Date(start + i * 3_600_000).toISOString().slice(0, 16));
 }
 
 /** Serie di un punto come i record che il cron riceveva da Open-Meteo. */
