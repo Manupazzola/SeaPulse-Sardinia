@@ -200,7 +200,7 @@ export function useSpotDetail(
           windColor,
           // Omessi del tutto (non passati) quando il gate non è sbloccato —
           // buildSummaryPhrase non aggiunge nessuna frase in quel caso.
-          ...(skyUnlocked ? { cloudCoverPct, precipitationProbabilityPct } : {}),
+          ...(skyUnlocked ? { cloudCoverPct, precipitationMm } : {}),
         });
       }
 

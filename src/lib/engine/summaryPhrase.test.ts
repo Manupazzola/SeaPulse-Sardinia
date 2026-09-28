@@ -60,16 +60,19 @@ describe("buildSummaryPhrase", () => {
   });
 
   it("appende cielo+pioggia solo quando i campi sono forniti e significativi", () => {
-    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 55, precipitationProbabilityPct: 25 })).toBe(
-      "Onda 0.8m pulita, vento 8kt cross-shore. Cielo nuvoloso, pioggia poco probabile.",
+    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 55, precipitationMm: 0.6 })).toBe(
+      "Onda 0.8m pulita, vento 8kt cross-shore. Cielo nuvoloso, pioggia debole.",
     );
-    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 5, precipitationProbabilityPct: 5 })).toBe(
+    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 5, precipitationMm: 0.05 })).toBe(
       "Onda 0.8m pulita, vento 8kt cross-shore.",
     );
-    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 90, precipitationProbabilityPct: 80 })).toBe(
-      "Onda 0.8m pulita, vento 8kt cross-shore. Cielo molto nuvoloso, pioggia probabile.",
+    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 90, precipitationMm: 9 })).toBe(
+      "Onda 0.8m pulita, vento 8kt cross-shore. Cielo molto nuvoloso, pioggia forte.",
     );
-    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 55, precipitationProbabilityPct: null })).toBe(
+    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 90, precipitationMm: 3 })).toBe(
+      "Onda 0.8m pulita, vento 8kt cross-shore. Cielo molto nuvoloso, pioggia moderata.",
+    );
+    expect(buildSummaryPhrase({ ...base, cloudCoverPct: 55, precipitationMm: null })).toBe(
       "Onda 0.8m pulita, vento 8kt cross-shore. Cielo nuvoloso.",
     );
   });

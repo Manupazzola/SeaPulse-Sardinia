@@ -9,9 +9,10 @@ name: Update forecast cron
 # Sardegna diventano rispettivamente le 23:00 e le 11:00 UTC in CEST (UTC+2,
 # ora legale) o 00:00/12:00 UTC in CET (UTC+1, ora solare). Approssimazione
 # accettata: il brief stesso non richiede precisione al minuto.
+# DISATTIVATO come cron programmato (2026-09-28): ora aggiorna tutto
+# forecast-pipeline.yml con i dati aperti. Resta avviabile a mano come riserva
+# (usa ancora Open-Meteo: solo finché l'app non è commerciale).
 on:
-  schedule:
-    - cron: "0 0,12 * * *"
   workflow_dispatch: {}
 
 jobs:

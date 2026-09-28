@@ -21,6 +21,7 @@ import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
 import { ThunderAlertCard } from "./ThunderAlertCard";
 import { WithInfo } from "./InfoTip";
+import { DATA_CREDITS } from "@/lib/home/credits";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 
@@ -330,19 +331,12 @@ export function SpotSheet({
                   value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
                   unit="%"
                 />
+                {/* mm previsti nell'ora: i dati aperti non danno la probabilità % */}
                 <Metric
                   label="Pioggia"
-                  value={
-                    data.precipitationProbabilityPct !== null
-                      ? String(Math.round(data.precipitationProbabilityPct))
-                      : "—"
-                  }
-                  unit="%"
-                  context={
-                    data.precipitationMm !== null && data.precipitationMm > 0
-                      ? `${data.precipitationMm.toFixed(1)}mm previsti`
-                      : undefined
-                  }
+                  value={data.precipitationMm !== null ? data.precipitationMm.toFixed(1) : "—"}
+                  unit="mm"
+                  context="nell'ora"
                 />
               </>
             )}
@@ -401,6 +395,19 @@ export function SpotSheet({
                 </footer>
               )}
             </WithInfo>
+            {/* citazione obbligatoria delle fonti dati (CC BY 4.0 / dati aperti), vedi credits.ts */}
+            <p className="mt-2 text-[10px] leading-snug text-ink-3">
+              Dati meteo e mare:{" "}
+              {DATA_CREDITS.map((c, i) => (
+                <span key={c.label}>
+                  {i > 0 && ", "}
+                  <a href={c.url} target="_blank" rel="noopener" className="underline hover:text-ink-2">
+                    {c.label}
+                  </a>
+                </span>
+              ))}{" "}
+              (CC BY 4.0)
+            </p>
           </div>
         </div>
       )}

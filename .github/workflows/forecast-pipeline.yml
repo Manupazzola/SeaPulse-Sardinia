@@ -1,0 +1,51 @@
+name: Forecast pipeline (dati aperti)
+
+# Previsioni da dati aperti, al posto di Open-Meteo (il cui piano gratuito non
+# ammette l'uso commerciale): vedi pipeline/weather.py per fonti e licenze.
+#  1. elenco dei punti (celle del cron + griglia della mappa)
+#  2. Python scarica ICON-2I / ICON-EU / ECMWF e ricava le serie ora per ora
+#  3. il motore di sempre aggiorna cache, derivati e semafori; la griglia della
+#     mappa va nello storage Supabase ("grids/weather.json")
+#
+# Orari UTC scelti per avere le corse già pubblicate: la corsa delle 00 di
+# ICON-2I ed ECMWF è pronta entro le 08, quella delle 12 entro le 20.
+on:
+  schedule:
+    - cron: "15 8,20 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: forecast-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Punti
+        run: npx tsx scripts/forecast/points.mts points.json
+      - name: Meteo da dati aperti
+        run: python pipeline/weather.py points.json weather.json
+      - name: Motore + griglia mappa
+        run: npx tsx scripts/forecast/run.mts weather.json
+        env:
+          NODE_OPTIONS: --conditions=react-server

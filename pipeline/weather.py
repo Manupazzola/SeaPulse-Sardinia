@@ -1,0 +1,294 @@
+"""
+Meteo da dati aperti (uso commerciale ammesso, con citazione), al posto di Open-Meteo:
+
+  0-72 h    ICON-2I  (Agenzia ItaliaMeteo-ARPAE, ~2 km, ogni ora)     CC BY 4.0
+  72-120 h  ICON-EU  (DWD, ~7 km, ogni ora fino a 78 h poi ogni 3)     dati aperti DWD
+  120-192 h ECMWF IFS (~25 km, ogni 3 h fino a 144 poi ogni 6)         CC BY 4.0
+
+Per ogni punto richiesto (celle del cron + griglia della mappa) produce una serie
+ORA PER ORA: vento (kt e direzione di provenienza), nuvole %, pioggia mm/h,
+temperatura °C, codice meteo WMO (95-99 = temporale; ECMWF non lo fornisce).
+Dove una fonte ha passi di 3-6 ore, i valori continui si interpolano linearmente,
+la pioggia si spalma uniformemente sulle ore dell'intervallo, il codice meteo si
+prende dal passo più vicino.
+
+Uso:  python pipeline/weather.py points.json weather.json
+      points.json = [{"key": "...", "lat": 40.8, "lng": 8.5}, ...]
+"""
+
+import bz2
+import json
+import math
+import re
+import sys
+import tempfile
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+import eccodes
+import numpy as np
+
+HOURS = 192
+UA = {"User-Agent": "SeaPulse/1.0 (previsioni surf Sardegna)"}
+
+ICON2I_BASE = "https://meteohub.agenziaitaliameteo.it/nwp/ICON-2I_SURFACE_PRESSURE_LEVELS/"
+ICONEU_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib/"
+ECMWF_BASE = "https://data.ecmwf.int/forecasts/"
+
+# nome variabile nostro -> nome nelle tre fonti
+ICON2I_VARS = {"u": "U_10M", "v": "V_10M", "cloud": "CLCT", "precip_acc": "TOT_PREC", "temp_k": "T_2M", "ww": "WW"}
+ICONEU_VARS = {"u": "u_10m", "v": "v_10m", "cloud": "clct", "precip_acc": "tot_prec", "temp_k": "t_2m", "ww": "ww"}
+ECMWF_VARS = {"u": "10u", "v": "10v", "cloud_frac": "tcc", "precip_acc_m": "tp", "temp_k": "2t"}
+
+
+def get(url, headers=None, timeout=300):
+    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def exists(url):
+    try:
+        req = urllib.request.Request(url, headers=UA, method="HEAD")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def links(url):
+    return re.findall(r'href="([^"]+)"', get(url).decode("utf-8", "replace"))
+
+
+# ---------------------------------------------------------------- griglie GRIB
+
+class Sampler:
+    """Interpolazione bilineare su griglia regolare lat/lon, pesi calcolati una volta."""
+
+    def __init__(self, h, points):
+        g = lambda k: eccodes.codes_get(h, k)
+        la1, lo1 = g("latitudeOfFirstGridPointInDegrees"), g("longitudeOfFirstGridPointInDegrees")
+        di, dj = g("iDirectionIncrementInDegrees"), g("jDirectionIncrementInDegrees")
+        self.ni, nj = g("Ni"), g("Nj")
+        j_pos = g("jScansPositively") == 1
+        self.idx = []
+        for p in points:
+            lng = p["lng"]
+            x = ((lng - lo1) % 360) / di
+            y = ((p["lat"] - la1) / dj) if j_pos else ((la1 - p["lat"]) / dj)
+            x0, y0 = int(math.floor(x)), int(math.floor(y))
+            x0, y0 = min(max(x0, 0), self.ni - 2), min(max(y0, 0), nj - 2)
+            tx, ty = x - x0, y - y0
+            self.idx.append((y0 * self.ni + x0, tx, ty, round(y) * self.ni + round(x)))
+
+    def sample(self, values, nearest=False):
+        out = np.empty(len(self.idx))
+        ni = self.ni
+        for k, (i00, tx, ty, inear) in enumerate(self.idx):
+            if nearest:
+                out[k] = values[inear]
+                continue
+            a, b = values[i00], values[i00 + 1]
+            c, d = values[i00 + ni], values[i00 + ni + 1]
+            out[k] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
+        return out
+
+
+def iter_messages(data):
+    """(handle, valid_time UTC) per ogni messaggio GRIB in `data` (via file temporaneo:
+    tagliare a fette un file da 85 MB in memoria sarebbe lentissimo)."""
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        while True:
+            h = eccodes.codes_grib_new_from_file(f)
+            if h is None:
+                break
+            vd, vt = eccodes.codes_get(h, "validityDate"), eccodes.codes_get(h, "validityTime")
+            valid = datetime.strptime(f"{vd}{vt:04d}", "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
+            yield h, valid
+            eccodes.codes_release(h)
+
+
+# -------------------------------------------------------------------- fonti
+
+def icon2i(points):
+    """{var: {valid_time: array per punto}} dall'ultima corsa ICON-2I completa."""
+    runs = sorted((l.strip("/") for l in links(ICON2I_BASE) if re.fullmatch(r"\d{10}/", l)), reverse=True)
+    for run in runs:
+        files = {}
+        for var, name in ICON2I_VARS.items():
+            fl = [l for l in links(f"{ICON2I_BASE}{run}/{name}/") if l.endswith(".grib")]
+            if not fl:
+                break
+            files[var] = f"{ICON2I_BASE}{run}/{name}/{fl[0]}"
+        if len(files) == len(ICON2I_VARS):
+            break
+    else:
+        raise RuntimeError("Nessuna corsa ICON-2I completa")
+    out, sampler = {}, None
+    for var, url in files.items():
+        series = {}
+        for h, valid in iter_messages(get(url)):
+            sampler = sampler or Sampler(h, points)
+            series[valid] = sampler.sample(eccodes.codes_get_values(h), nearest=(var == "ww"))
+        out[var] = series
+    return run, out
+
+
+def iconeu(points, after):
+    """ICON-EU dall'ultima corsa disponibile, solo i passi validi DOPO `after`."""
+    best = None
+    for hh in ("21", "18", "15", "12", "09", "06", "03", "00"):
+        names = [l for l in links(f"{ICONEU_BASE}{hh}/ww/") if l.endswith("_120_WW.grib2.bz2")]
+        if names:
+            run = re.search(r"_(\d{10})_120_", names[0]).group(1)
+            if best is None or run > best:
+                best = run
+    if best is None:
+        raise RuntimeError("Nessuna corsa ICON-EU completa")
+    run_t = datetime.strptime(best, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+    steps = [s for s in list(range(0, 79)) + list(range(81, 121, 3)) if run_t + timedelta(hours=s) > after]
+    # per la pioggia accumulata serve anche il passo precedente al primo usato
+    all_steps = sorted(set(steps) | {max(0, (steps[0] - (1 if steps[0] <= 78 else 3)))}) if steps else []
+    out, sampler = {v: {} for v in ICONEU_VARS}, None
+    for var, name in ICONEU_VARS.items():
+        for s in all_steps:
+            url = f"{ICONEU_BASE}{best[8:]}/{name}/icon-eu_europe_regular-lat-lon_single-level_{best}_{s:03d}_{name.upper()}.grib2.bz2"
+            for h, valid in iter_messages(bz2.decompress(get(url))):
+                sampler = sampler or Sampler(h, points)
+                out[var][valid] = sampler.sample(eccodes.codes_get_values(h), nearest=(var == "ww"))
+    return best, out
+
+
+def ecmwf(points, after):
+    """ECMWF IFS 0.25° (dati aperti), passi validi DOPO `after` fino a HOURS dall'inizio."""
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    for run_t in (today + timedelta(hours=12), today, today - timedelta(hours=12), today - timedelta(hours=24)):
+        base = f"{ECMWF_BASE}{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/oper/{run_t:%Y%m%d%H}0000"
+        if exists(f"{base}-198h-oper-fc.index"):
+            break
+    else:
+        raise RuntimeError("Nessuna corsa ECMWF disponibile")
+    steps = [s for s in list(range(0, 145, 3)) + list(range(150, 205, 6)) if run_t + timedelta(hours=s) > after]
+    first = steps[0]
+    prev = first - (3 if first <= 144 else 6)
+    wanted = set(ECMWF_VARS.values())
+    out, sampler = {v: {} for v in ECMWF_VARS}, None
+    for s in sorted(set(steps) | ({prev} if prev >= 0 else set())):
+        idx = [json.loads(l) for l in get(f"{base}-{s}h-oper-fc.index").decode().splitlines() if l.strip()]
+        for e in idx:
+            if e.get("param") in wanted and e.get("levtype") == "sfc":
+                rng = f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"
+                data = get(f"{base}-{s}h-oper-fc.grib2", headers={"Range": rng})
+                for h, valid in iter_messages(data):
+                    sampler = sampler or Sampler(h, points)
+                    var = next(k for k, p in ECMWF_VARS.items() if p == e["param"])
+                    out[var][valid] = sampler.sample(eccodes.codes_get_values(h))
+    return f"{run_t:%Y%m%d%H}", out
+
+
+# ------------------------------------------------------------------ fusione
+
+def accumulated_to_intervals(acc):
+    """Pioggia accumulata dall'inizio corsa -> (inizio, fine, mm) per intervallo."""
+    times = sorted(acc)
+    return [(a, b, np.maximum(acc[b] - acc[a], 0)) for a, b in zip(times, times[1:])]
+
+
+def main(points_path, out_path):
+    points = json.load(open(points_path))
+    n = len(points)
+    run2i, a = icon2i(points)
+    last_2i = max(a["u"])
+    runeu, b = iconeu(points, after=last_2i)
+    last_eu = max(b["u"]) if b["u"] else last_2i
+    runec, c = ecmwf(points, after=last_eu)
+
+    t0 = min(a["u"])
+    hours = [t0 + timedelta(hours=i) for i in range(HOURS + 1)]
+
+    # campioni per variabile continua, per ora di validità, fonte a priorità più alta vince
+    def merged(samples_list):
+        m = {}
+        for samples in reversed(samples_list):
+            m.update(samples)
+        return m
+
+    ec_cloud = {t: v * 100 for t, v in c["cloud_frac"].items()}
+    ec_precip = {t: v * 1000 for t, v in c["precip_acc_m"].items()}
+    cont = {
+        "u": merged([a["u"], b["u"], c["u"]]),
+        "v": merged([a["v"], b["v"], c["v"]]),
+        "cloud": merged([a["cloud"], b["cloud"], ec_cloud]),
+        "temp_k": merged([a["temp_k"], b["temp_k"], c["temp_k"]]),
+    }
+
+    def interp(samples, t):
+        if t in samples:
+            return samples[t]
+        before = [s for s in samples if s < t]
+        after = [s for s in samples if s > t]
+        if not before or not after:
+            return np.full(n, np.nan)
+        s0, s1 = max(before), min(after)
+        w = (t - s0) / (s1 - s0)
+        return samples[s0] * (1 - w) + samples[s1] * w
+
+    series = {k: [interp(v, t) for t in hours] for k, v in cont.items()}
+
+    # pioggia: intervalli di ogni fonte, ogni fonte solo dove le precedenti non arrivano
+    precip = np.full((len(hours), n), np.nan)
+    covered_until = t0
+    for acc in (a["precip_acc"], b["precip_acc"], ec_precip):
+        for s, e, mm in accumulated_to_intervals(acc):
+            if e <= covered_until:
+                continue
+            span = int((e - s).total_seconds() // 3600)
+            for k in range(span):
+                hour_end = s + timedelta(hours=k + 1)
+                i = int((hour_end - t0).total_seconds() // 3600)
+                if 0 <= i < len(hours) and hour_end > covered_until:
+                    precip[i] = mm / span
+        if acc:
+            covered_until = max(covered_until, max(acc))
+
+    ww_samples = merged([a["ww"], b["ww"]])
+    ww_times = sorted(ww_samples)
+
+    def ww_at(t):
+        if not ww_times or t > ww_times[-1] + timedelta(hours=3):
+            return np.full(n, np.nan)
+        nearest = min(ww_times, key=lambda s: abs((s - t).total_seconds()))
+        return ww_samples[nearest]
+
+    ww = [ww_at(t) for t in hours]
+
+    def r(x, d):
+        return None if x is None or not np.isfinite(x) else round(float(x), d)
+
+    result = {
+        "t0": t0.strftime("%Y-%m-%dT%H:00"),
+        "hours": len(hours),
+        "runs": {"icon2i": run2i, "iconeu": runeu, "ecmwf": runec},
+        "points": {},
+    }
+    for k, p in enumerate(points):
+        u = np.array([s[k] for s in series["u"]])
+        v = np.array([s[k] for s in series["v"]])
+        speed = np.hypot(u, v) * 1.943844
+        direction = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
+        result["points"][p["key"]] = {
+            "windKt": [r(x, 1) for x in speed],
+            "windDirDeg": [r(x, 0) for x in direction],
+            "cloudPct": [r(min(max(s[k], 0), 100), 0) for s in series["cloud"]],
+            "precipMm": [r(max(x[k], 0), 2) for x in precip],
+            "tempC": [r(s[k] - 273.15, 1) for s in series["temp_k"]],
+            "weatherCode": [r(x[k], 0) for x in ww],
+        }
+    json.dump(result, open(out_path, "w"), separators=(",", ":"))
+    print(f"ok: {n} punti, {len(hours)} ore da {result['t0']} | corse {result['runs']}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

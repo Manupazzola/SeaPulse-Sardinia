@@ -34,6 +34,7 @@ import {
   type Coastline,
   type WaveGrid,
 } from "@/lib/home/waveLayer";
+import { DATA_CREDITS_HTML } from "@/lib/home/credits";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -525,7 +526,8 @@ export function MapView({
       },
       center: SARDEGNA_CENTER,
       zoom: SARDEGNA_ZOOM,
-      attributionControl: { compact: true },
+      // fonti dati da citare (CC BY 4.0 / dati aperti): nei crediti "i" accanto a Esri e OSM
+      attributionControl: { compact: true, customAttribution: DATA_CREDITS_HTML },
       // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
       // tacche dei cerchi sono disegnate rispetto al nord, e su telefono una
       // torsione involontaria delle dita ruotava la mappa (segnalato dall'utente).

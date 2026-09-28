@@ -15,7 +15,8 @@ export type SummaryPhraseInput = {
    *  il gate freemium (vedi featureGates.ts) — il chiamante li omette del
    *  tutto quando la funzione non è sbloccata, niente frase aggiunta. */
   cloudCoverPct?: number | null;
-  precipitationProbabilityPct?: number | null;
+  /** Pioggia prevista nell'ora, mm. */
+  precipitationMm?: number | null;
 };
 
 /** Sotto quest'altezza il mare si descrive come piatto: stessa soglia del
@@ -38,20 +39,25 @@ function cloudFragment(pct: number): string | null {
   return "cielo molto nuvoloso";
 }
 
-function rainFragment(pct: number): string | null {
-  if (pct < 15) return null;
-  if (pct < 40) return "pioggia poco probabile";
-  if (pct < 70) return "pioggia possibile";
-  return "pioggia probabile";
+/**
+ * Pioggia prevista nell'ora (mm), soglie d'intensità meteorologiche usuali:
+ * debole < 2,5 mm/h, moderata < 7,6, oltre forte. Sotto 0,1 mm non si dice.
+ * (Prima era la probabilità %: i dati aperti deterministici non la danno.)
+ */
+function rainFragment(mm: number): string | null {
+  if (mm < 0.1) return null;
+  if (mm < 2.5) return "pioggia debole";
+  if (mm < 7.6) return "pioggia moderata";
+  return "pioggia forte";
 }
 
 function buildSkyClause(
   cloudCoverPct: number | null,
-  precipitationProbabilityPct: number | null,
+  precipitationMm: number | null,
 ): string | null {
   const parts = [
     cloudCoverPct !== null ? cloudFragment(cloudCoverPct) : null,
-    precipitationProbabilityPct !== null ? rainFragment(precipitationProbabilityPct) : null,
+    precipitationMm !== null ? rainFragment(precipitationMm) : null,
   ].filter((p): p is string => p !== null);
   if (parts.length === 0) return null;
   const joined = parts.join(", ");
@@ -94,8 +100,8 @@ export function buildSummaryPhrase(input: SummaryPhraseInput): string {
     base = `${base} In ${input.trend} nelle prossime ore.`;
   }
 
-  if (input.cloudCoverPct != null || input.precipitationProbabilityPct != null) {
-    const sky = buildSkyClause(input.cloudCoverPct ?? null, input.precipitationProbabilityPct ?? null);
+  if (input.cloudCoverPct != null || input.precipitationMm != null) {
+    const sky = buildSkyClause(input.cloudCoverPct ?? null, input.precipitationMm ?? null);
     if (sky) base = `${base} ${sky}.`;
   }
 
