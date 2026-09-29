@@ -62,11 +62,11 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" > spots.json
           python -c "import json; print(len(json.load(open('spots.json'))), 'spot')"
       - name: Ortofoto costa intera (zoom 14-15)
-        run: python -u pipeline/basemap.py ortho --bbox $BBOX_ISOLA --out dist/coast --zmin 12 --zsave 14 --zmax 15 --workers 6
+        run: python -u pipeline/basemap.py ortho --bbox $BBOX_ISOLA --out dist/coast --zmin 12 --zsave 14 --zmax 15 --workers 4
       - name: Più dettaglio attorno agli spot (zoom 16 nel raggio di ~11 km, zoom 17 di ~2 km)
         run: |
-          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.10 --zmax 16 --workers 6
-          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.02 --zmax 17 --workers 6
+          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.10 --zmax 16 --workers 4
+          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.02 --zmax 17 --workers 4
       - uses: actions/upload-artifact@v4
         with:
           name: coast

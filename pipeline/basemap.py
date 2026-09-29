@@ -208,20 +208,23 @@ def white_to_transparent(img):
     return Image.fromarray(a, "RGBA")
 
 
-def fetch_ortho(z, x, y, retries=4):
+def fetch_ortho(z, x, y, retries=8):
+    """Una tessera dell'ortofoto. Il server regionale ogni tanto chiude la connessione o rallenta
+    (soprattutto dagli IP dei runner di GitHub): molti tentativi con attese crescenti."""
     b = tile_bounds(z, x, y)
     url = f"{ORTHO_WMS}&bbox={b[0]},{b[1]},{b[2]},{b[3]}&width=256&height=256"
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
                 data = r.read()
-            if not r.headers.get("Content-Type", "").startswith("image/"):
+                ctype = r.headers.get("Content-Type", "")
+            if not ctype.startswith("image/"):
                 raise RuntimeError(data[:120].decode("utf-8", "replace"))
             return white_to_transparent(Image.open(io.BytesIO(data)).convert("RGBA"))
         except Exception:  # noqa: BLE001 — server lento o carico: nuovi tentativi
             if attempt == retries - 1:
                 raise
-            time.sleep(2 ** attempt)
+            time.sleep(min(60, 3 * 2 ** attempt))
 
 
 def build_ortho(bbox, out, zmin, zmax, workers, zsave=None):
@@ -235,14 +238,30 @@ def build_ortho(bbox, out, zmin, zmax, workers, zsave=None):
     for z in range(zmin, zmax + 1):
         cand = sorted(alive)
         results = {}
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            futs = {ex.submit(fetch_ortho, z, x, y): (x, y) for x, y in cand}
-            for fut in as_completed(futs):
-                xy = futs[fut]
-                seen += 1
-                img = fut.result()
-                if (np.asarray(img)[..., 3] > 0).mean() > 0.005:
-                    results[xy] = img
+        pending = list(cand)
+        for round_no in range(4):  # i fallimenti si ritentano con calma, a un ritmo più basso
+            failed = []
+            with ThreadPoolExecutor(max_workers=max(1, workers // (round_no + 1))) as ex:
+                futs = {ex.submit(fetch_ortho, z, x, y): (x, y) for x, y in pending}
+                for fut in as_completed(futs):
+                    xy = futs[fut]
+                    seen += 1
+                    try:
+                        img = fut.result()
+                    except Exception as e:  # noqa: BLE001
+                        failed.append(xy)
+                        print(f"    fallita {z}/{xy[0]}/{xy[1]}: {type(e).__name__}", flush=True)
+                        continue
+                    if (np.asarray(img)[..., 3] > 0).mean() > 0.005:
+                        results[xy] = img
+            if not failed:
+                break
+            pending = failed
+            print(f"  z{z}: {len(failed)} tessere fallite, nuovo giro tra 60 s", flush=True)
+            time.sleep(60)
+        if failed:
+            # meglio fermarsi che pubblicare una mappa con buchi che sembrano "niente foto qui"
+            raise RuntimeError(f"z{z}: {len(failed)} tessere non scaricabili dopo 4 giri")
         if z >= zsave:
             for (x, y), img in results.items():
                 save_tile(img, out, z, x, y, quality=80)
