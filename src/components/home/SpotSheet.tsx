@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
-import { satelliteThumbUrl } from "@/lib/home/satelliteThumb";
+import { thumbTiles } from "@/lib/home/photoTiles";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
@@ -277,12 +277,22 @@ export function SpotSheet({
                   title="Vento — apri la vista satellitare"
                   className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full vt-wind-photo"
                 >
-                  <img
-                    src={satelliteThumbUrl(windNow.data.lat, windNow.data.lng)}
-                    alt=""
-                    aria-hidden
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
+                  {/* miniatura dalle tessere dell'ortofoto della costa: 96 px ≈ 440 m */}
+                  <div aria-hidden className="absolute inset-0 bg-[#0e2a3d]">
+                    {thumbTiles(windNow.data.lat, windNow.data.lng, 100, 96).map((t) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- tessera statica, next/image non serve
+                      <img
+                        key={t.url}
+                        src={t.url}
+                        alt=""
+                        width={100}
+                        height={100}
+                        onError={(e) => (e.currentTarget.style.display = "none")}
+                        className="absolute max-w-none"
+                        style={{ left: t.left, top: t.top, width: 100, height: 100 }}
+                      />
+                    ))}
+                  </div>
                   <div className="absolute inset-0">
                     <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact overPhoto />
                   </div>

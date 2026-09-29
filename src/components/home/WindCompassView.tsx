@@ -5,11 +5,11 @@ import { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { WindNowState } from "@/lib/home/useWindNow";
 import { HourStepper } from "./HourStepper";
+import { PHOTO_STYLE } from "@/lib/home/basemap";
 import { CompassArrow } from "./CompassArrow";
 import { SheetShell, SheetHeader } from "./SheetUi";
 
 const SATELLITE_ZOOM = 16;
-const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 
 type Props = {
   spotName: string;
@@ -37,21 +37,7 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
 
     mapRef.current = new MapLibreMap({
       container: containerRef.current,
-      style: {
-        version: 8,
-        sources: {
-          satellite: {
-            type: "raster",
-            tiles: [
-              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: SATELLITE_ATTRIBUTION,
-          },
-        },
-        layers: [{ id: "satellite", type: "raster", source: "satellite" }],
-      },
+      style: PHOTO_STYLE,
       center: [lng, lat],
       zoom: SATELLITE_ZOOM,
       interactive: false,
