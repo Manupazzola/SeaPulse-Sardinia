@@ -1,0 +1,105 @@
+name: Mappa satellitare (rigenerazione)
+
+# Rigenera e pubblica la mappa satellitare "nostra" (vedi pipeline/basemap.py e
+# src/lib/home/basemap.ts). Va lanciato a mano 1-2 volte l'anno (primavera/estate:
+# foto senza nuvole e senza neve) o quando la Regione pubblica una nuova ortofoto.
+#
+#  sat    mosaico Sentinel-2 di tutta la Sardegna (Copernicus, senza account)
+#  coast  ortofoto costa 2022 della Regione: costa intera + più dettaglio attorno agli spot
+#  deploy pubblica i due insiemi su Cloudflare (Workers static assets: gratis, senza limiti di traffico)
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Pubblica su Cloudflare al termine"
+        type: boolean
+        default: true
+      suffix:
+        description: "Suffisso dei Worker (es. -test per una prova, vuoto = produzione)"
+        type: string
+        default: ""
+
+env:
+  BBOX_ISOLA: "7.9 38.7 10.0 41.5"
+
+jobs:
+  sat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GDAL_HTTP_MAX_RETRY: "5"
+      GDAL_HTTP_RETRY_DELAY: "2"
+      GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
+      CPL_VSIL_CURL_ALLOWED_EXTENSIONS: .tif
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements-basemap.txt
+      - name: Mosaico Sentinel-2
+        run: python -u pipeline/basemap.py sentinel --bbox $BBOX_ISOLA --out dist/sat --zmin 5 --zmax 13 --scenes 4 --workers 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sat
+          path: dist/sat
+          retention-days: 3
+          compression-level: 0
+
+  coast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements-basemap.txt
+      - name: Spot dal database
+        run: |
+          curl -sf "${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/spots?select=lat,lng" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" > spots.json
+          python -c "import json; print(len(json.load(open('spots.json'))), 'spot')"
+      - name: Ortofoto costa intera (zoom 14-15)
+        run: python -u pipeline/basemap.py ortho --bbox $BBOX_ISOLA --out dist/coast --zmin 12 --zsave 14 --zmax 15 --workers 6
+      - name: Più dettaglio attorno agli spot (zoom 16 nel raggio di ~11 km, zoom 17 di ~2 km)
+        run: |
+          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.10 --zmax 16 --workers 6
+          python -u pipeline/basemap.py ortho-spots --spots spots.json --out dist/coast --radius 0.02 --zmax 17 --workers 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coast
+          path: dist/coast
+          retention-days: 3
+          compression-level: 0
+
+  deploy:
+    needs: [sat, coast]
+    if: ${{ inputs.deploy }}
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sat
+          path: dist/sat
+      - uses: actions/download-artifact@v4
+        with:
+          name: coast
+          path: dist/coast
+      - name: Intestazioni (CORS per il browser, cache lunga: le tessere cambiano 1-2 volte l'anno)
+        run: |
+          for d in sat coast; do
+            printf '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=2592000\n' > dist/$d/_headers
+            echo "$d: $(find dist/$d -name '*.webp' | wc -l) tessere, $(du -sh dist/$d | cut -f1)"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Pubblica su Cloudflare
+        run: |
+          npx -y wrangler@4 deploy --assets dist/sat --name "seapulse-sat${{ inputs.suffix }}" --compatibility-date 2026-09-01
+          npx -y wrangler@4 deploy --assets dist/coast --name "seapulse-coast${{ inputs.suffix }}" --compatibility-date 2026-09-01
