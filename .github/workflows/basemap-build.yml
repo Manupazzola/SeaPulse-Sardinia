@@ -90,7 +90,7 @@ jobs:
         with:
           name: coast
           path: dist/coast
-      - name: Intestazioni (CORS per il browser, cache lunga: le tessere cambiano 1-2 volte l'anno)
+      - name: "Intestazioni (CORS per il browser, cache lunga perché le tessere cambiano 1-2 volte l'anno)"
         run: |
           for d in sat coast; do
             printf '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=2592000\n' > dist/$d/_headers
