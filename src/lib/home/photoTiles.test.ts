@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { thumbTiles, tilePosition } from "./photoTiles";
+import { THUMB_FALLBACK_ZOOM, thumbTiles, tilePosition } from "./photoTiles";
 
 describe("photoTiles", () => {
   it("posizione XYZ: (0°, 0°) a zoom 1 è il centro delle 2×2 tessere", () => {
@@ -18,5 +18,12 @@ describe("photoTiles", () => {
     // il punto cade a (x - floor(x)) * 100 px dentro la tessera centrale
     expect(center.left + (x - Math.floor(x)) * 100).toBeCloseTo(48, 6);
     expect(center.top + (y - Math.floor(y)) * 100).toBeCloseTo(48, 6);
+  });
+
+  it("zoom di riserva: stesse 9 tessere a z15 e una sola marcata come centrale", () => {
+    const tiles = thumbTiles(39.2051, 9.1668, 200, 96, THUMB_FALLBACK_ZOOM);
+    expect(tiles).toHaveLength(9);
+    expect(tiles.every((t) => t.url.includes(`/${THUMB_FALLBACK_ZOOM}/`))).toBe(true);
+    expect(tiles.filter((t) => t.center)).toHaveLength(1);
   });
 });

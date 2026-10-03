@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
-import { thumbTiles } from "@/lib/home/photoTiles";
+import { THUMB_FALLBACK_ZOOM, thumbTiles } from "@/lib/home/photoTiles";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
@@ -112,6 +112,8 @@ export function SpotSheet({
 }: Props) {
   const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
+  // punto (lat,lng) la cui tessera di dettaglio (zoom 16) manca: si ripiega sullo zoom 15
+  const [thumbFallbackFor, setThumbFallbackFor] = useState("");
 
   useEffect(() => {
     onViewChange?.(view);
@@ -122,6 +124,10 @@ export function SpotSheet({
   // bussola compatto sempre visibile nella scheda principale. Segue hourOffset
   // come il resto della scheda (non più fissa su "adesso").
   const windNow = useWindNow(spotId, hourOffset);
+  const thumbKey = windNow.data ? `${windNow.data.lat},${windNow.data.lng}` : "";
+  const thumbFallback = thumbKey !== "" && thumbFallbackFor === thumbKey;
+  // a zoom 15 una tessera copre il doppio: 200 px mantengono la stessa inquadratura della miniatura
+  const thumbTilePx = thumbFallback ? 200 : 100;
   const bestWindow = useBestWindow(spotId);
   // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
   const reviewsPreview = useSpotReviews(spotId, 2);
@@ -279,17 +285,26 @@ export function SpotSheet({
                 >
                   {/* miniatura dalle tessere dell'ortofoto della costa: 96 px ≈ 440 m */}
                   <div aria-hidden className="absolute inset-0 bg-[#0e2a3d]">
-                    {thumbTiles(windNow.data.lat, windNow.data.lng, 100, 96).map((t) => (
+                    {thumbTiles(
+                      windNow.data.lat,
+                      windNow.data.lng,
+                      thumbTilePx,
+                      96,
+                      thumbFallback ? THUMB_FALLBACK_ZOOM : undefined,
+                    ).map((t) => (
                       // eslint-disable-next-line @next/next/no-img-element -- tessera statica, next/image non serve
                       <img
                         key={t.url}
                         src={t.url}
                         alt=""
-                        width={100}
-                        height={100}
-                        onError={(e) => (e.currentTarget.style.display = "none")}
+                        width={thumbTilePx}
+                        height={thumbTilePx}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          if (t.center) setThumbFallbackFor(thumbKey);
+                        }}
                         className="absolute max-w-none"
-                        style={{ left: t.left, top: t.top, width: 100, height: 100 }}
+                        style={{ left: t.left, top: t.top, width: thumbTilePx, height: thumbTilePx }}
                       />
                     ))}
                   </div>
