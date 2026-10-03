@@ -28,7 +28,57 @@ export const SAT_MAX_ZOOM = 13;
 export const COAST_MAX_ZOOM = 16;
 export const COAST_MIN_ZOOM = 14;
 
-const SEA = "#0e2a3d";
+/**
+ * Area coperta dal mosaico Sentinel (BBOX_ISOLA di basemap-build.yml, 7.9 38.7 10.0 41.5, ridotta di
+ * ~0,05° per i bordi); fuori le tessere sono nere. Il margine tra quest'area e la costa è ~0,1° a sud
+ * ed est, più largo altrove.
+ */
+export const SAT_COVERAGE_BOUNDS: [number, number, number, number] = [7.95, 38.75, 9.98, 41.47];
+
+/** Fondo mare: tono medio del mare al largo nel mosaico (~rgb 31,41,66), così il raccordo non si nota. */
+const SEA = "#1f2942";
+
+/** Limiti di panoramica: oltre l'area coperta si vede solo il mare di fondo (con sfumatura sul bordo). */
+export const MAP_MAX_BOUNDS: [number, number, number, number] = [5.0, 37.5, 13.0, 42.5];
+/** Zoom minimo: l'isola intera sta nello schermo di un telefono in verticale (iPhone 13). */
+export const MAP_MIN_ZOOM = 7.1;
+
+const FEATHER_STEPS = 10;
+const FEATHER_STEP_DEG = 0.01;
+const FEATHER_OPACITY = 0.3;
+
+/** Mondo intero con un buco: il buco è l'area coperta ristretta di `inset` gradi. */
+function outsideCoverage(inset: number): GeoJSON.Feature<GeoJSON.Polygon> {
+  const [w, s, e, n] = SAT_COVERAGE_BOUNDS;
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [[-30, 20], [60, 20], [60, 60], [-30, 60], [-30, 20]],
+        [[w + inset, s + inset], [e - inset, s + inset], [e - inset, n - inset], [w + inset, n - inset], [w + inset, s + inset]],
+      ],
+    },
+  };
+}
+
+/**
+ * Copre di mare pieno tutto ciò che sta fuori dall'area con foto e sfuma il bordo verso l'interno:
+ * dieci strati semitrasparenti con il buco sempre più stretto.
+ */
+const FEATHER_SOURCES: StyleSpecification["sources"] = Object.fromEntries(
+  Array.from({ length: FEATHER_STEPS }, (_, k) => [
+    `satmask-${k}`,
+    { type: "geojson", data: outsideCoverage(k * FEATHER_STEP_DEG) } as const,
+  ]),
+);
+const FEATHER_LAYERS: StyleSpecification["layers"] = Array.from({ length: FEATHER_STEPS }, (_, k) => ({
+  id: `satmask-${k}`,
+  type: "fill" as const,
+  source: `satmask-${k}`,
+  paint: { "fill-color": SEA, "fill-opacity": FEATHER_OPACITY, "fill-antialias": false },
+}));
 
 const SENTINEL_ATTRIBUTION =
   'Contains modified <a href="https://sentinels.copernicus.eu/" target="_blank" rel="noopener">Copernicus Sentinel</a> data 2025-2026';
@@ -61,10 +111,12 @@ export const BASEMAP_STYLE: StyleSpecification = {
       attribution: ORTHO_ATTRIBUTION,
     },
     openfreemap: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+    ...FEATHER_SOURCES,
   },
   layers: [
     { id: "sea", type: "background", paint: { "background-color": SEA } },
     { id: "sentinel", type: "raster", source: "sentinel" },
+    ...FEATHER_LAYERS,
     { id: "coast", type: "raster", source: "coast", minzoom: COAST_MIN_ZOOM - 0.5 },
     {
       id: BASEMAP_LABELS_LAYER,

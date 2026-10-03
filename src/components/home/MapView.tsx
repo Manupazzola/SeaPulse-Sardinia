@@ -35,7 +35,7 @@ import {
   type WaveGrid,
 } from "@/lib/home/waveLayer";
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
-import { BASEMAP_STYLE } from "@/lib/home/basemap";
+import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM } from "@/lib/home/basemap";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -502,6 +502,10 @@ export function MapView({
       style: BASEMAP_STYLE,
       center: SARDEGNA_CENTER,
       zoom: SARDEGNA_ZOOM,
+      // zoom-out fermo quando l'isola intera sta nello schermo; fuori dalla foto c'è mare di
+      // fondo sfumato, mai nero (basemap.ts)
+      minZoom: MAP_MIN_ZOOM,
+      maxBounds: MAP_MAX_BOUNDS,
       // fonti dati da citare (CC BY 4.0 / dati aperti): nei crediti "i" accanto a Esri e OSM
       attributionControl: { compact: true, customAttribution: DATA_CREDITS_HTML },
       // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
