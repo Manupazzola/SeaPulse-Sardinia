@@ -21,6 +21,8 @@ on:
 
 env:
   BBOX_ISOLA: "7.9 38.7 10.0 41.5"
+  # Mosaico Sentinel: Sardegna + Corsica (l'ortofoto della Regione copre solo la Sardegna: resta BBOX_ISOLA)
+  BBOX_SAT: "7.9 38.7 10.0 43.1"
 
 jobs:
   sat:
@@ -38,7 +40,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r pipeline/requirements-basemap.txt
       - name: Mosaico Sentinel-2
-        run: python -u pipeline/basemap.py sentinel --bbox $BBOX_ISOLA --out dist/sat --zmin 5 --zmax 13 --scenes 4 --workers 8
+        run: python -u pipeline/basemap.py sentinel --bbox $BBOX_SAT --out dist/sat --zmin 5 --zmax 13 --scenes 4 --workers 8
       - uses: actions/upload-artifact@v4
         with:
           name: sat
