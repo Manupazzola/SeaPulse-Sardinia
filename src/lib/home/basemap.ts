@@ -37,6 +37,19 @@ export const SAT_COVERAGE_BOUNDS: [number, number, number, number] = [7.95, 38.7
 
 /** Fondo mare: tono medio del mare al largo nel mosaico (~rgb 31,41,66), così il raccordo non si nota. */
 const SEA = "#1f2942";
+/** Terra fuori dalla foto: la foto sfuma in questo tono, il mare vettoriale ci sta sopra. */
+const LAND = "#5a6450";
+/** Mare stilizzato (zoom bassi): il blu scuro scelto dall'autore (stesso tono del mare al largo nel mosaico). */
+const SEA_FILL = SEA;
+
+/** Solo la Sardegna: le etichette di città e paesi fuori da qui (Corsica, Italia) non servono. */
+const LABEL_AREA: ExpressionSpecification = [
+  "within",
+  {
+    type: "Polygon",
+    coordinates: [[[8.0, 38.8], [9.95, 38.8], [9.95, 41.33], [8.0, 41.33], [8.0, 38.8]]],
+  },
+];
 
 /** Limiti di panoramica: oltre l'area coperta si vede solo il mare di fondo (con sfumatura sul bordo). */
 export const MAP_MAX_BOUNDS: [number, number, number, number] = [5.0, 37.5, 13.0, 42.5];
@@ -77,7 +90,7 @@ const FEATHER_LAYERS: StyleSpecification["layers"] = Array.from({ length: FEATHE
   id: `satmask-${k}`,
   type: "fill" as const,
   source: `satmask-${k}`,
-  paint: { "fill-color": SEA, "fill-opacity": FEATHER_OPACITY, "fill-antialias": false },
+  paint: { "fill-color": LAND, "fill-opacity": FEATHER_OPACITY, "fill-antialias": false },
 }));
 
 const SENTINEL_ATTRIBUTION =
@@ -114,16 +127,25 @@ export const BASEMAP_STYLE: StyleSpecification = {
     ...FEATHER_SOURCES,
   },
   layers: [
-    { id: "sea", type: "background", paint: { "background-color": SEA } },
+    { id: "sea", type: "background", paint: { "background-color": LAND } },
     { id: "sentinel", type: "raster", source: "sentinel" },
     ...FEATHER_LAYERS,
+    // mare stilizzato sopra la foto agli zoom bassi (il mare del mosaico è scuro e granuloso);
+    // da zoom ~11 sparisce e torna la foto vera, utile per fondali e secche
+    {
+      id: "sea-fill",
+      type: "fill",
+      source: "openfreemap",
+      "source-layer": "water",
+      paint: { "fill-color": SEA_FILL, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 9.5, 1, 11.5, 0] },
+    },
     { id: "coast", type: "raster", source: "coast", minzoom: COAST_MIN_ZOOM - 0.5 },
     {
       id: BASEMAP_LABELS_LAYER,
       type: "symbol",
       source: "openfreemap",
       "source-layer": "place",
-      filter: ["in", ["get", "class"], ["literal", ["city", "town"]]],
+      filter: ["all", ["in", ["get", "class"], ["literal", ["city", "town"]]], LABEL_AREA],
       layout: {
         "text-field": NAME,
         "text-font": ["Noto Sans Bold"],
@@ -138,7 +160,7 @@ export const BASEMAP_STYLE: StyleSpecification = {
       source: "openfreemap",
       "source-layer": "place",
       minzoom: 10,
-      filter: ["in", ["get", "class"], ["literal", ["village", "hamlet", "suburb"]]],
+      filter: ["all", ["in", ["get", "class"], ["literal", ["village", "hamlet", "suburb"]]], LABEL_AREA],
       layout: {
         "text-field": NAME,
         "text-font": ["Noto Sans Regular"],
