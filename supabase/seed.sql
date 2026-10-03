@@ -61,6 +61,7 @@ insert into grid_cells (lat, lng) values
   (41.0, 8.9),  -- La Marinedda + Badesi
   (40.7, 8.2),  -- Porto Ferro
   (39.2, 9.1),  -- zona Sud (Cagliari)
+  (39.2, 9.2),  -- Poetto
   (40.3, 9.6),  -- zona Est (Cala Gonone)
   (40.3, 8.5)   -- zona Ovest (Bosa)
 on conflict (lat, lng) do nothing;
@@ -194,6 +195,12 @@ insert into spots (
     'N-NE', 0, 45, false,
     'sabbia', 'pubblico', 'Correnti forti vicino foce Coghinas',
     false, 'nord', (select id from grid_cells where lat = 41.0 and lng = 8.9)
+  ),
+  (
+    'poetto', 'Poetto', 39.2051, 9.1668, 160,
+    'E-S', 90, 180, false,
+    'sabbia', 'pubblico', 'Beach break facile con molti picchi. Onde fino a circa 2-2,5 m. Affollato in estate e nei weekend. Dopo i ripascimenti segnalata corrente laterale. Vento favorevole da NW (offshore); Scirocco e Libeccio al traverso',
+    false, 'sud', (select id from grid_cells where lat = 39.2 and lng = 9.2)
   )
 on conflict (slug) do update set
   name = excluded.name,

@@ -35,6 +35,7 @@ import {
   type WaveGrid,
 } from "@/lib/home/waveLayer";
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
+import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM } from "@/lib/home/basemap";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -57,7 +58,6 @@ const ZONE_MIN_ZOOM = 6.1;
  *  (richiesta esplicita dell'utente, "falle sparire da un po' più lontano"). */
 const TEMPERATURE_MIN_ZOOM = 8.5;
 
-const SATELLITE_ATTRIBUTION = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
 
 /** Semaforo intensità vento — allineato ai token in globals.css. */
 const RISK_COLOR: Record<RiskColor, string> = {
@@ -498,34 +498,14 @@ export function MapView({
       // scogli e i bagnasciuga dicono più cose utili di una mappa stradale.
       // L'overlay di etichette sopra ci mette i toponimi che la sola foto
       // non ha.
-      style: {
-        version: 8,
-        sources: {
-          satellite: {
-            type: "raster",
-            tiles: [
-              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: SATELLITE_ATTRIBUTION,
-          },
-          labels: {
-            type: "raster",
-            tiles: [
-              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-          },
-        },
-        layers: [
-          { id: "satellite", type: "raster", source: "satellite" },
-          { id: "labels", type: "raster", source: "labels" },
-        ],
-      },
+      // foto satellitare nostra + ortofoto costa + etichette OpenFreeMap: vedi basemap.ts
+      style: BASEMAP_STYLE,
       center: SARDEGNA_CENTER,
       zoom: SARDEGNA_ZOOM,
+      // zoom-out fermo quando l'isola intera sta nello schermo; fuori dalla foto c'è mare di
+      // fondo sfumato, mai nero (basemap.ts)
+      minZoom: MAP_MIN_ZOOM,
+      maxBounds: MAP_MAX_BOUNDS,
       // fonti dati da citare (CC BY 4.0 / dati aperti): nei crediti "i" accanto a Esri e OSM
       attributionControl: { compact: true, customAttribution: DATA_CREDITS_HTML },
       // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
