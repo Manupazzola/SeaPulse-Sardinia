@@ -13,7 +13,13 @@ name: Forecast pipeline (dati aperti)
 on:
   schedule:
     - cron: "15 8,20 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Progetto Supabase su cui scrivere (i giri programmati vanno sempre su prod)"
+        type: choice
+        options: [prod, dev]
+        default: prod
 
 concurrency:
   group: forecast-pipeline
@@ -24,10 +30,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TARGET: ${{ inputs.target || 'prod' }}
     steps:
       - uses: actions/checkout@v4
+
+      # Prod di default (giri programmati). Con target=dev servono i segreti DEV_*; se mancano, o se
+      # l'URL dev punta alla produzione, si ferma: niente ripiego silenzioso sulla produzione.
+      - name: Progetto Supabase di destinazione
+        env:
+          PROD_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          PROD_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DEV_URL: ${{ secrets.DEV_SUPABASE_URL }}
+          DEV_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ "$TARGET" = "dev" ]; then
+            if [ -z "$DEV_URL" ] || [ -z "$DEV_KEY" ]; then
+              echo "Mancano i segreti DEV_SUPABASE_URL / DEV_SUPABASE_SERVICE_ROLE_KEY"; exit 1
+            fi
+            case "$DEV_URL" in
+              *ynpietibzxfbfugmjenl*) echo "DEV_SUPABASE_URL punta alla produzione: stop"; exit 1 ;;
+            esac
+            URL="$DEV_URL"; KEY="$DEV_KEY"
+          else
+            URL="$PROD_URL"; KEY="$PROD_KEY"
+          fi
+          echo "NEXT_PUBLIC_SUPABASE_URL=$URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "Progetto Supabase di destinazione: $TARGET"
 
       - uses: actions/setup-python@v5
         with:
