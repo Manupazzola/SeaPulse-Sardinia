@@ -3,8 +3,7 @@
  * regolare di punti su tutta la Sardegna (non i pochi punti zona),
  * interpolata in un'immagine sopra la mappa. La griglia la scarica il
  * server (src/app/api/grid/weather, con cache: vedi src/lib/grid/gridCache.ts),
- * mai il browser. Una sola richiesta per tutte le variabili, così vento e
- * nuvole non raddoppiano le chiamate.
+ * mai il browser; i dati vengono dalla pipeline a dati aperti.
  */
 
 /** Area ben più larga dell'isola: la sfumatura verso il trasparente deve
@@ -41,63 +40,6 @@ function range(min: number, max: number, step: number): number[] {
 
 export const SKY_LATS = range(SKY_BOUNDS.latMin, SKY_BOUNDS.latMax, SKY_STEP_DEG);
 export const SKY_LNGS = range(SKY_BOUNDS.lngMin, SKY_BOUNDS.lngMax, SKY_STEP_DEG);
-
-/**
- * Giorni di previsione chiesti (da mezzanotte UTC di oggi): 8, il massimo
- * della Marine API, per coprire "adesso + 7 giorni" a qualunque ora — la
- * cache si rinnova anche a ogni cambio di giorno (src/lib/grid/gridRoute.ts).
- * Per Open-Meteo non costa di più (conta doppio solo oltre le 2 settimane).
- */
-export const GRID_FORECAST_DAYS = "8";
-
-/** Open-Meteo accetta liste di coordinate APPAIATE (non un prodotto cartesiano). */
-export function weatherGridUrl(): string {
-  const lat: number[] = [];
-  const lng: number[] = [];
-  for (const la of SKY_LATS) for (const ln of SKY_LNGS) {
-    lat.push(la);
-    lng.push(ln);
-  }
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", lat.join(","));
-  url.searchParams.set("longitude", lng.join(","));
-  url.searchParams.set("hourly", "cloud_cover,precipitation,wind_speed_10m,wind_direction_10m");
-  url.searchParams.set("wind_speed_unit", "kn");
-  url.searchParams.set("forecast_days", GRID_FORECAST_DAYS);
-  url.searchParams.set("timezone", "GMT");
-  return url.toString();
-}
-
-type OpenMeteoPoint = {
-  hourly: {
-    time: string[];
-    cloud_cover: (number | null)[];
-    precipitation: (number | null)[];
-    wind_speed_10m: (number | null)[];
-    wind_direction_10m: (number | null)[];
-  };
-};
-
-export function parseWeatherGrid(body: OpenMeteoPoint[]): WeatherGrid {
-  const n = SKY_LATS.length * SKY_LNGS.length;
-  if (!Array.isArray(body) || body.length !== n) {
-    throw new Error(`Griglia meteo incompleta: attesi ${n} punti, arrivati ${Array.isArray(body) ? body.length : 0}`);
-  }
-  const times = body[0].hourly.time.map((t) => t.slice(0, 13));
-  const cloudPct = times.map(() => new Float32Array(n));
-  const precipMm = times.map(() => new Float32Array(n));
-  const windKt = times.map(() => new Float32Array(n));
-  const windDirDeg = times.map(() => new Float32Array(n));
-  body.forEach((p, i) => {
-    for (let t = 0; t < times.length; t++) {
-      cloudPct[t][i] = p.hourly.cloud_cover[t] ?? 0;
-      precipMm[t][i] = p.hourly.precipitation[t] ?? 0;
-      windKt[t][i] = p.hourly.wind_speed_10m[t] ?? 0;
-      windDirDeg[t][i] = p.hourly.wind_direction_10m[t] ?? 0;
-    }
-  });
-  return { lats: SKY_LATS, lngs: SKY_LNGS, times, cloudPct, precipMm, windKt, windDirDeg };
-}
 
 /**
  * Formato compatto delle griglie da /api/grid/* (−56% dopo gzip rispetto a

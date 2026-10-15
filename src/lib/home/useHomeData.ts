@@ -183,8 +183,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
         // Somma quadratica (significant wave height combinata), stessa
         // convenzione oceanografica di "wave_height" — qui ricostruita perché
         // la cache persiste solo le due componenti separate, non il totale
-        // già combinato che Open-Meteo restituisce (usato solo a runtime nel
-        // cron per il rischio kayak, mai salvato).
+        // già combinato (usato solo a runtime per il rischio kayak, mai salvato).
         const heightM =
           swell !== null && windWave !== null
             ? Math.sqrt(swell ** 2 + windWave ** 2)

@@ -1,8 +1,8 @@
-import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/openmeteo/types";
+import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/forecast/types";
 import type { MarineCacheInsert, WindCacheInsert } from "./repository";
 
 /**
- * Open-Meteo (con timezone=UTC) restituisce "2026-09-16T00:00", senza offset:
+ * I dati (in UTC) hanno il formato "2026-09-16T00:00", senza offset:
  * Postgres lo interpreterebbe nel timezone di sessione invece che UTC. La "Z"
  * esplicita lo rende inequivocabile.
  */

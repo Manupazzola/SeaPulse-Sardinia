@@ -1,4 +1,4 @@
-import type { WindHourlyRecord } from "@/lib/openmeteo/types";
+import type { WindHourlyRecord } from "@/lib/forecast/types";
 import { SKY_LATS, SKY_LNGS, type WeatherGrid } from "@/lib/home/weatherGrid";
 
 /**

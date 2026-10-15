@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMarineCacheRow, buildWindCacheRow, toUtcTimestamp } from "./rowMapping";
-import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/openmeteo/types";
+import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/forecast/types";
 
 describe("toUtcTimestamp", () => {
   it("aggiunge Z esplicito per evitare ambiguità di timezone", () => {

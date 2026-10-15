@@ -1,20 +1,17 @@
 /**
  * Livello onde "a macchie": stessa griglia e stessa resa dei livelli vento
- * e nuvole (vedi weatherGrid.ts), ma dati dalla Marine API di Open-Meteo e
+ * e nuvole (vedi weatherGrid.ts), ma dati Copernicus Marine (dalla pipeline) e
  * con una MASCHERA della costa vera: il colore si ferma esattamente sulla
  * riva invece di sbavare sulla terra.
  */
 import {
   edgeFade,
   fadeDistance,
-  GRID_FORECAST_DAYS,
   hoursFrom,
   packSeries,
   renderGridPixels,
   sampleGrid,
   SKY_BOUNDS,
-  SKY_LATS,
-  SKY_LNGS,
   unpackSeries,
 } from "./weatherGrid";
 
@@ -58,24 +55,6 @@ export function waveGridFromWire(w: WaveGridWire): WaveGrid {
 
 /** Anelli [lng, lat] della costa (terra = dentro), da public/coastline.json. */
 export type Coastline = { rings: [number, number][][] };
-
-export function waveGridUrl(): string {
-  const lat: number[] = [];
-  const lng: number[] = [];
-  for (const la of SKY_LATS) for (const ln of SKY_LNGS) {
-    lat.push(la);
-    lng.push(ln);
-  }
-  const url = new URL("https://marine-api.open-meteo.com/v1/marine");
-  url.searchParams.set("latitude", lat.join(","));
-  url.searchParams.set("longitude", lng.join(","));
-  url.searchParams.set("hourly", "wave_height,wave_direction");
-  url.searchParams.set("forecast_days", GRID_FORECAST_DAYS);
-  url.searchParams.set("timezone", "GMT");
-  return url.toString();
-}
-
-type MarinePoint = { hourly: { time: string[]; wave_height: (number | null)[]; wave_direction: (number | null)[] } };
 
 /**
  * Riempie i punti senza dato (terra, ma anche mare sotto costa dove il
@@ -128,30 +107,6 @@ export function fillGaps(height: Float32Array, dir: Float32Array, rows: number, 
       dir[i] = ((Math.atan2(uu, vv) * 180) / Math.PI + 360) % 360;
     }
   }
-}
-
-export function parseWaveGrid(body: MarinePoint[]): WaveGrid {
-  const rows = SKY_LATS.length;
-  const cols = SKY_LNGS.length;
-  const n = rows * cols;
-  if (!Array.isArray(body) || body.length !== n) {
-    throw new Error(`Griglia onde incompleta: attesi ${n} punti, arrivati ${Array.isArray(body) ? body.length : 0}`);
-  }
-  const times = body[0].hourly.time.map((t) => t.slice(0, 13));
-  const heightM = times.map(() => new Float32Array(n).fill(NaN));
-  const dirDeg = times.map(() => new Float32Array(n).fill(NaN));
-  body.forEach((p, i) => {
-    for (let t = 0; t < times.length; t++) {
-      const h = p.hourly.wave_height[t];
-      const d = p.hourly.wave_direction[t];
-      if (h != null && d != null) {
-        heightM[t][i] = h;
-        dirDeg[t][i] = d;
-      }
-    }
-  });
-  for (let t = 0; t < times.length; t++) fillGaps(heightM[t], dirDeg[t], rows, cols);
-  return { lats: SKY_LATS, lngs: SKY_LNGS, times, heightM, dirDeg };
 }
 
 /**

@@ -2,14 +2,12 @@ import { NextResponse } from "next/server";
 import { cachedGrid } from "./gridCache";
 
 /**
- * Ogni griglia si scarica da Open-Meteo al massimo una volta ogni 3 ore
- * (scelto con l'utente, 2026-09-27): Open-Meteo conta ogni punto (168) come
- * una richiesta, quindi ogni ora erano ~8.000 unità/giorno su 10.000 del
- * piano gratuito; ogni 3 ore ~2.700. I modelli meteo si aggiornano comunque
- * ogni poche ore, e la griglia copre 4 giorni: l'ora corrente c'è sempre.
+ * Ogni griglia si rilegge dallo storage della pipeline al massimo una volta
+ * ogni 3 ore: la pipeline gira 2 volte al giorno e la griglia copre 8 giorni,
+ * quindi l'ora corrente c'è sempre.
  */
 export const GRID_TTL_MS = 3 * 60 * 60 * 1000;
-/** Se Open-Meteo non risponde si serve l'ultima buona fino a 12 ore. */
+/** Se la lettura fallisce si serve l'ultima buona fino a 12 ore. */
 const GRID_MAX_STALE_MS = 12 * 60 * 60 * 1000;
 
 /**
@@ -40,11 +38,4 @@ export async function gridResponse<T>(key: string, load: () => Promise<T>) {
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
-}
-
-/** Scarica da Open-Meteo, trasformando un errore HTTP in un messaggio leggibile. */
-export async function fetchOpenMeteo(url: string, label: string): Promise<unknown> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`${label} ${res.status}`);
-  return res.json();
 }

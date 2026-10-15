@@ -7,10 +7,11 @@
  *    Supabase ("grids/weather.json", "grids/waves.json"), da dove le servono
  *    /api/grid/weather e /api/grid/waves.
  *
- * Uso locale: NODE_OPTIONS=--conditions=react-server npx tsx --env-file=.env.local scripts/forecast/run.mts weather.json marine.json
+ * Uso locale: NODE_OPTIONS=--conditions=react-server npx tsx --env-file=.env.development.local scripts/forecast/run.mts weather.json marine.json
  */
 import { readFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
+import { assertSafeTarget } from "../lib/supabaseTarget";
 import { createSupabaseForecastRepository } from "../../src/lib/cron/repository";
 import { runForecastUpdate } from "../../src/lib/cron/updateForecast";
 import { weatherGridToWire } from "../../src/lib/home/weatherGrid";
@@ -30,6 +31,7 @@ import {
 const [weatherPath = "weather.json", marinePath = "marine.json"] = process.argv.slice(2);
 const result = JSON.parse(readFileSync(weatherPath, "utf8")) as PipelineWeather;
 const marine = JSON.parse(readFileSync(marinePath, "utf8")) as PipelineMarine;
+assertSafeTarget();
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });

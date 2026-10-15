@@ -13,7 +13,7 @@ export type KayakZoneConfig = {
 export type KayakHourlyInput = {
   windSpeedKt: number;
   windDirectionDeg: number;
-  /** Altezza onda combinata (Open-Meteo `wave_height`, swell+wind wave), non solo swell. */
+  /** Altezza onda combinata (swell+wind wave combinati), non solo swell. */
   waveHeightM: number;
   waveDirectionDeg: number;
   oceanCurrentVelocityKmh: number;

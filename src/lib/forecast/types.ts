@@ -1,6 +1,6 @@
 /**
  * Un valore `null` significa dato assente per quell'ora in quella variabile
- * (Open-Meteo lo restituisce così sui buchi di modello) — non va mai
+ * (i modelli lo restituiscono così sui buchi di dato) — non va mai
  * confuso con uno zero: "mai un dato falso spacciato per vero".
  */
 export type MarineHourlyRecord = {
@@ -21,7 +21,7 @@ export type MarineHourlyRecord = {
 
 export type WindHourlyRecord = {
   time: string;
-  /** Già in nodi: richiesto a Open-Meteo con wind_speed_unit=kn. */
+  /** Già in nodi. */
   windSpeed10mKt: number | null;
   windDirection10mDeg: number | null;
   cloudCoverPct: number | null;
@@ -36,6 +36,13 @@ export type WindHourlyRecord = {
 export type ForecastRequest = {
   latitude: number;
   longitude: number;
-  /** Giorni di previsione da oggi, 1-8 per la Marine API, 1-16 per la Weather API. */
+  /** Giorni di previsione da oggi, la pipeline a dati aperti ne copre 8 (adesso + 7 giorni). */
   forecastDays: number;
+};
+
+export type DailySunTimes = {
+  /** Data locale (YYYY-MM-DD) del giorno solare, non un timestamp orario. */
+  date: string;
+  sunrise: string;
+  sunset: string;
 };

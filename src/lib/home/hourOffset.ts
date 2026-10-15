@@ -1,7 +1,7 @@
 /**
  * Ore di previsione navigabili da adesso: 7 giorni (scelto con l'utente,
- * 2026-09-27). Il limite vero è la Marine API di Open-Meteo, 8 giorni da
- * mezzanotte: a qualunque ora del giorno "adesso + 168h" ci sta dentro.
+ * 2026-09-27). La pipeline produce 8 giorni da mezzanotte UTC:
+ * a qualunque ora del giorno "adesso + 168h" ci sta dentro.
  */
 export const FORECAST_HOURS = 168;
 

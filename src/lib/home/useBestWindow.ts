@@ -171,7 +171,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         });
       }
 
-      // calcolati qui (astronomia), non chiesti a Open-Meteo: una richiesta in meno per scheda aperta
+      // calcolati qui (astronomia), non chiesti a un servizio esterno: una richiesta in meno per scheda aperta
       const sun = sunTimes(spot.lat, spot.lng, SUN_FORECAST_DAYS);
       const windows = Object.fromEntries(
         SURF_LEVELS.map((level, i) => [

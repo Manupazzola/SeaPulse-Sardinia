@@ -4,13 +4,12 @@ import {
   coastTouchTester,
   fillGaps,
   landTester,
-  parseWaveGrid,
   waveArrowFeatures,
   waveGridFromWire,
   waveGridToWire,
-  waveGridUrl,
   wavePixel,
   type Coastline,
+  type WaveGrid,
 } from "./waveLayer";
 import { SKY_LATS, SKY_LNGS } from "./weatherGrid";
 
@@ -18,20 +17,20 @@ const ROWS = SKY_LATS.length;
 const COLS = SKY_LNGS.length;
 const N = ROWS * COLS;
 
-function body(h: (i: number) => number | null, d: (i: number) => number | null = () => 270) {
-  return Array.from({ length: N }, (_, i) => ({
-    hourly: { time: ["2026-09-25T10:00"], wave_height: [h(i)], wave_direction: [h(i) == null ? null : d(i)] },
-  }));
+/** Griglia di prova di un'ora, con i buchi (null) riempiti dai vicini come fa la pipeline. */
+function makeWaveGrid(h: (i: number) => number | null, d: (i: number) => number | null = () => 270): WaveGrid {
+  const heightM = new Float32Array(N).fill(NaN);
+  const dirDeg = new Float32Array(N).fill(NaN);
+  for (let i = 0; i < N; i++) {
+    const v = h(i);
+    if (v != null) {
+      heightM[i] = v;
+      dirDeg[i] = d(i) ?? NaN;
+    }
+  }
+  fillGaps(heightM, dirDeg, ROWS, COLS);
+  return { lats: SKY_LATS, lngs: SKY_LNGS, times: ["2026-09-25T10"], heightM: [heightM], dirDeg: [dirDeg] };
 }
-
-describe("waveGridUrl", () => {
-  it("usa la Marine API con altezza e direzione, un punto per incrocio", () => {
-    const url = new URL(waveGridUrl());
-    expect(url.hostname).toBe("marine-api.open-meteo.com");
-    expect(url.searchParams.get("hourly")).toBe("wave_height,wave_direction");
-    expect(url.searchParams.get("latitude")!.split(",")).toHaveLength(N);
-  });
-});
 
 describe("fillGaps", () => {
   it("riempie i buchi con i vicini, fino a non lasciare nulla di vuoto", () => {
@@ -52,9 +51,9 @@ describe("fillGaps", () => {
   });
 });
 
-describe("parseWaveGrid", () => {
+describe("makeWaveGrid", () => {
   it("i punti di terra (null) vengono riempiti dal mare vicino", () => {
-    const g = parseWaveGrid(body((i) => (i % 2 ? null : 0.8)));
+    const g = makeWaveGrid((i) => (i % 2 ? null : 0.8));
     expect([...g.heightM[0]].every((v) => Number.isFinite(v))).toBe(true);
   });
 });
@@ -131,7 +130,7 @@ describe("arrowSites", () => {
 
 describe("waveArrowFeatures", () => {
   it("niente simboli dove il mare è piatto (< 0.2 m)", () => {
-    const g = parseWaveGrid(body((i) => (i % COLS < COLS / 2 ? 0.1 : 1)));
+    const g = makeWaveGrid((i) => (i % COLS < COLS / 2 ? 0.1 : 1));
     const sites = arrowSites({ stepDeg: 0.1, minzoom: 9, maxzoom: 24 }, landTester(island), coastTouchTester(island), [], []);
     const fc = waveArrowFeatures(g, 0, sites);
     expect(fc.features.length).toBeGreaterThan(0);
@@ -139,7 +138,7 @@ describe("waveArrowFeatures", () => {
   });
 
   it("il simbolo punta dove VA l'onda: onda da ovest (270°) → rotta 90°", () => {
-    const g = parseWaveGrid(body(() => 1, () => 270));
+    const g = makeWaveGrid(() => 1, () => 270);
     const fc = waveArrowFeatures(g, 0, [[8, 40], [9.8, 39]]);
     for (const f of fc.features) expect(f.properties.rot).toBeCloseTo(90, 3);
   });
@@ -147,7 +146,7 @@ describe("waveArrowFeatures", () => {
 
 describe("waveGridToWire / waveGridFromWire", () => {
   it("andata e ritorno conservano i valori (arrotondati al cm e a 5°)", () => {
-    const g = parseWaveGrid(body((i) => 0.1234 + i / 1000, (i) => (i * 7.4) % 360));
+    const g = makeWaveGrid((i) => 0.1234 + i / 1000, (i) => (i * 7.4) % 360);
     const back = waveGridFromWire(JSON.parse(JSON.stringify(waveGridToWire(g))));
     expect(back.times).toEqual(g.times);
     for (let i = 0; i < N; i++) {

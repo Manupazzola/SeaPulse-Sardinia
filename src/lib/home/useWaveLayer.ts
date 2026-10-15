@@ -23,7 +23,7 @@ export function useWaveLayer(enabled: boolean): State {
     (async () => {
       setState({ grid: null, coast: null, loading: true, error: null });
       try {
-        // griglia dal nostro server (/api/grid/waves, con cache), mai da Open-Meteo direttamente
+        // griglia dal nostro server (/api/grid/waves, con cache), mai dalla sorgente dati direttamente
         const [gridRes, coastRes] = await Promise.all([fetch("/api/grid/waves"), fetch("/coastline.json")]);
         const gridBody = await gridRes.json();
         if (!gridRes.ok) throw new Error(gridBody?.error ?? `griglia onde ${gridRes.status}`);

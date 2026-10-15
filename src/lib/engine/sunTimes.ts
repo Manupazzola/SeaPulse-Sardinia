@@ -1,8 +1,8 @@
-import type { DailySunTimes } from "@/lib/openmeteo/weather";
+import type { DailySunTimes } from "@/lib/forecast/types";
 
 const RAD = Math.PI / 180;
 
-/** "YYYY-MM-DDTHH:MM" in UTC, stesso formato di Open-Meteo con timezone=UTC. */
+/** "YYYY-MM-DDTHH:MM" in UTC, stesso formato delle ore dei dati. */
 function isoMinute(ms: number): string {
   return new Date(Math.round(ms / 60_000) * 60_000).toISOString().slice(0, 16);
 }
@@ -11,7 +11,7 @@ function isoMinute(ms: number): string {
  * Alba e tramonto (UTC) per un giorno, con l'algoritmo NOAA (equazione del
  * tempo + declinazione, rifrazione standard −0.833°). Scarto tipico sotto il
  * minuto: più che sufficiente per dire se una finestra surf cade col buio.
- * Calcolato qui invece di chiederlo a Open-Meteo: sono pura astronomia, e
+ * Calcolato qui invece di chiederlo a un servizio esterno: sono pura astronomia, e
  * ogni scheda spot aperta era una richiesta in più sul limite giornaliero.
  */
 export function sunTimesForDay(latitude: number, longitude: number, dateUtc: string): DailySunTimes {

@@ -16,6 +16,4 @@ export const env = {
     requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   supabaseServiceRoleKey: () =>
     requireEnv("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY),
-  /** Verifica la richiesta cron in arrivo, non serve al cron per chiamare fuori. */
-  cronSecret: () => requireEnv("CRON_SECRET", process.env.CRON_SECRET),
 };

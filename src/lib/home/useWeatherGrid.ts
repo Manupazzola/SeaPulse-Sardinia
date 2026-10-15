@@ -8,7 +8,7 @@ type State = { grid: WeatherGrid | null; loading: boolean; error: string | null 
 /**
  * Scarica la griglia meteo (nuvole, pioggia, vento) UNA volta, alla prima
  * attivazione di un livello a macchie, dal nostro server (/api/grid/weather,
- * con cache) — mai direttamente da Open-Meteo. Non si ripete cambiando
+ * con cache) — mai direttamente dalla sorgente dati. Non si ripete cambiando
  * livello o ora.
  */
 export function useWeatherGrid(enabled: boolean): State {

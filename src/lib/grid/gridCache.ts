@@ -1,14 +1,11 @@
 /**
- * Cache in memoria del server per le griglie Open-Meteo (meteo e onde).
+ * Cache in memoria del server per le griglie della pipeline (meteo e onde).
  *
- * Le griglie sono ~170 punti ciascuna e Open-Meteo conta OGNI punto come una
- * richiesta sul limite giornaliero: scaricarle dal browser di ogni utente
- * esauriva il limite in poche decine di aperture (è successo in sviluppo).
- * Ora le scarica solo il server, al massimo una volta per `ttlMs`; davanti
+ * Le legge solo il server dallo storage, al massimo una volta per `ttlMs`; davanti
  * c'è anche la cache CDN di Vercel (vedi le route in src/app/api/grid).
  *
  * - Richieste concorrenti mentre si scarica aspettano lo stesso download.
- * - Se Open-Meteo fallisce (429, rete) si serve l'ultima griglia buona finché
+ * - Se la lettura fallisce (rete, storage) si serve l'ultima griglia buona finché
  *   non è più vecchia di `maxStaleMs`: meglio un'ora fa che una mappa vuota.
  */
 type Entry = { value: unknown; fetchedAt: number };

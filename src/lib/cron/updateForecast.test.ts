@@ -10,7 +10,7 @@ import type {
   WindCacheInsert,
 } from "./repository";
 import type { ThresholdRow } from "./thresholdLookup";
-import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/openmeteo/types";
+import type { MarineHourlyRecord, WindHourlyRecord } from "@/lib/forecast/types";
 
 const band = (
   sportId: string,
@@ -203,7 +203,7 @@ describe("runForecastUpdate", () => {
   it("isola il fallimento di una cella: le altre celle e le entità non collegate restano intatte", async () => {
     const repo = makeFakeRepo();
     const fetchMarine = vi.fn(async ({ latitude }: { latitude: number }) => {
-      if (latitude === 40.8) throw new Error("Open-Meteo down");
+      if (latitude === 40.8) throw new Error("fonte dati giù");
       const complete: MarineHourlyRecord = {
         time: HOUR_1,
         waveHeightM: 0.3,
@@ -237,7 +237,7 @@ describe("runForecastUpdate", () => {
     expect(result.gridCellsOk).toBe(1);
     expect(result.gridCellsFailed).toHaveLength(1);
     expect(result.gridCellsFailed[0].gridCellId).toBe(1);
-    expect(result.gridCellsFailed[0].error).toMatch(/Open-Meteo down/);
+    expect(result.gridCellsFailed[0].error).toMatch(/fonte dati giù/);
 
     // Lo spot è sulla cella 1 (fallita): nessuna riga scritta per lui.
     expect(repo.riskWrites.some((r) => r.spot_id === 100)).toBe(false);

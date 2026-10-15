@@ -1,4 +1,4 @@
-import type { MarineHourlyRecord } from "@/lib/openmeteo/types";
+import type { MarineHourlyRecord } from "@/lib/forecast/types";
 import { SKY_LATS, SKY_LNGS } from "@/lib/home/weatherGrid";
 import { fillGaps, type WaveGrid } from "@/lib/home/waveLayer";
 import { gridKey, pipelineTimes } from "./openDataWeather";

@@ -1,7 +1,5 @@
 import "server-only";
-import { fetchMarineForecast } from "@/lib/openmeteo/marine";
-import { fetchWindForecast } from "@/lib/openmeteo/weather";
-import type { MarineHourlyRecord, WindHourlyRecord, ForecastRequest } from "@/lib/openmeteo/types";
+import type { MarineHourlyRecord, WindHourlyRecord, ForecastRequest } from "@/lib/forecast/types";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { computeKayakHour, type KayakZoneConfig, type KayakHourlyInput } from "@/lib/engine/computeKayakRisk";
 import { buildKayakThresholdSet, buildSurfThresholdSet } from "./thresholdLookup";
@@ -19,8 +17,9 @@ export type WindFetcher = (request: ForecastRequest) => Promise<WindHourlyRecord
 
 export type UpdateForecastOptions = {
   forecastDays?: number;
-  fetchMarine?: MarineFetcher;
-  fetchWind?: WindFetcher;
+  /** Fonte dei dati: oggi la pipeline a dati aperti (scripts/forecast/run.mts). */
+  fetchMarine: MarineFetcher;
+  fetchWind: WindFetcher;
 };
 
 export type UpdateForecastResult = {
@@ -30,8 +29,8 @@ export type UpdateForecastResult = {
   zoneHoursComputed: number;
 };
 
-/** 8 = massimo della Marine API: da mezzanotte, così "adesso + 7 giorni"
- *  (lo slider) ha sempre i dati, a qualunque ora giri il cron. */
+/** 8 giorni da mezzanotte, così "adesso + 7 giorni" (lo slider) ha sempre
+ *  i dati, a qualunque ora giri l'aggiornamento. */
 const DEFAULT_FORECAST_DAYS = 8;
 
 function hasAllSurfInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean {
@@ -57,9 +56,9 @@ function hasAllKayakInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean 
 
 /**
  * Aggiorna cache grezza + derivati + rischio precalcolato per tutti gli spot e
- * le zone kayak/SUP. Pensato per girare 2 volte al giorno (Vercel Cron).
+ * le zone kayak/SUP. Gira 2 volte al giorno dalla pipeline (forecast-pipeline.yml).
  *
- * Isolamento errori per cella: se una cella Open-Meteo fallisce, la saltiamo
+ * Isolamento errori per cella: se una cella fallisce, la saltiamo
  * (la cache di quella cella resta quella dell'ultimo run buono — "mai un dato
  * falso spacciato per vero") e continuiamo con le altre, invece di far fallire
  * l'intero aggiornamento per un problema isolato.
@@ -70,11 +69,10 @@ function hasAllKayakInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean 
  */
 export async function runForecastUpdate(
   repo: ForecastRepository,
-  options: UpdateForecastOptions = {},
+  options: UpdateForecastOptions,
 ): Promise<UpdateForecastResult> {
   const forecastDays = options.forecastDays ?? DEFAULT_FORECAST_DAYS;
-  const fetchMarine = options.fetchMarine ?? fetchMarineForecast;
-  const fetchWind = options.fetchWind ?? fetchWindForecast;
+  const { fetchMarine, fetchWind } = options;
 
   const [gridCells, spots, zones, sportLevels, thresholdRows, weightRows] = await Promise.all([
     repo.fetchGridCells(),

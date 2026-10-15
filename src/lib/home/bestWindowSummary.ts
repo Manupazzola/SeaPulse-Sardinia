@@ -1,5 +1,5 @@
 import type { BestWindow } from "@/lib/engine/bestWindow";
-import type { DailySunTimes } from "@/lib/openmeteo/weather";
+import type { DailySunTimes } from "@/lib/forecast/types";
 import { hourOffsetToDate } from "./hourOffset";
 import { computeTrend, type Trend } from "./trend";
 

@@ -1,5 +1,5 @@
 /**
- * Temporali dal codice meteo WMO di Open-Meteo (`weather_code`):
+ * Temporali dal codice meteo WMO (`weather_code`):
  * 95 = temporale, 96 / 99 = temporale con grandine (lieve / forte).
  *
  * È un AVVISO, non un giudizio: il semaforo dello spot non cambia e le

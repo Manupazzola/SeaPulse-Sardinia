@@ -2,9 +2,13 @@
  * Inserisce lo spot Poetto (stessi dati di supabase/migrations/0015_spot_poetto.sql).
  * Solo dati, nessuna modifica allo schema; si può rilanciare (upsert).
  *
- * Uso: npx tsx --env-file=.env.local scripts/add-spot-poetto.mts
+ * Uso: npx tsx --env-file=.env.development.local scripts/add-spot-poetto.mts
+ * (produzione: SEAPULSE_ALLOW_PROD=1 e --env-file=.env.local; vedi scripts/lib/supabaseTarget.ts)
  */
 import { createClient } from "@supabase/supabase-js";
+import { assertSafeTarget } from "./lib/supabaseTarget";
+
+assertSafeTarget();
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },

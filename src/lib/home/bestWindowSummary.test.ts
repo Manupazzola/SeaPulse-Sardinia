@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizeWindows } from "./bestWindowSummary";
 import type { BestWindow } from "@/lib/engine/bestWindow";
-import type { DailySunTimes } from "@/lib/openmeteo/weather";
+import type { DailySunTimes } from "@/lib/forecast/types";
 
 const NOW = new Date("2026-09-17T00:00:00Z"); // mezzanotte, per offset puliti
 
