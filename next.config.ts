@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   // Il badge "N" di sviluppo di Next.js finiva sempre sopra qualche
@@ -10,4 +11,27 @@ const nextConfig: NextConfig = {
   devIndicators: false,
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  // Gli eventi passano dal nostro dominio: molti blocca-pubblicità
+  // scartano le chiamate dirette a sentry.io.
+  tunnelRoute: "/monitoring",
+  telemetry: false,
+  silent: !process.env.CI,
+  // Source map caricate su Sentry (codice leggibile negli errori) solo se
+  // c'è SENTRY_AUTH_TOKEN (segreto, solo su Vercel); dopo il caricamento
+  // vengono cancellate dalla build, quindi non sono pubbliche. Senza token
+  // (in locale) la build resta com'era.
+  org: "seapulse",
+  project: "seapulse",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  // Solo errori, niente tracing né Replay: nessun hook di navigazione e
+  // fuori dal bundle il codice che non usiamo.
+  suppressOnRouterTransitionStartWarning: true,
+  bundleSizeOptimizations: {
+    excludeTracing: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+});
