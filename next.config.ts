@@ -17,9 +17,14 @@ export default withSentryConfig(nextConfig, {
   tunnelRoute: "/monitoring",
   telemetry: false,
   silent: !process.env.CI,
-  // Caricamento delle source map rimandato (serve SENTRY_AUTH_TOKEN, segreto):
-  // per ora gli errori arrivano con il codice minificato.
-  sourcemaps: { disable: true },
+  // Source map caricate su Sentry (codice leggibile negli errori) solo se
+  // c'è SENTRY_AUTH_TOKEN (segreto, solo su Vercel); dopo il caricamento
+  // vengono cancellate dalla build, quindi non sono pubbliche. Senza token
+  // (in locale) la build resta com'era.
+  org: "seapulse",
+  project: "seapulse",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
   // Solo errori, niente tracing né Replay: nessun hook di navigazione e
   // fuori dal bundle il codice che non usiamo.
   suppressOnRouterTransitionStartWarning: true,
