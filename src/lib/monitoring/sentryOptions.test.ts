@@ -65,7 +65,18 @@ describe("sentryOptions", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://k@o1.ingest.de.sentry.io/1");
     for (const env of ["production", "preview"]) {
       vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", env);
-      expect(sentryOptions()).toMatchObject({ enabled: true, environment: env, sendDefaultPii: false });
+      expect(sentryOptions()).toMatchObject({
+        enabled: true,
+        environment: env,
+        dataCollection: {
+          userInfo: false,
+          cookies: false,
+          httpHeaders: false,
+          httpBodies: [],
+          urlQueryParams: false,
+          stackFrameVariables: false,
+        },
+      });
     }
   });
 });

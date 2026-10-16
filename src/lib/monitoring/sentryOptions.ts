@@ -1,4 +1,6 @@
-import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
+import type { Breadcrumb, ErrorEvent, init } from "@sentry/nextjs";
+
+type SentryInitOptions = NonNullable<Parameters<typeof init>[0]>;
 
 // Opzioni di Sentry comuni a browser, server ed edge. Solo errori: niente
 // tracing, niente Session Replay, niente dati personali (IP, email,
@@ -43,7 +45,7 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   return breadcrumb;
 }
 
-export function sentryOptions() {
+export function sentryOptions(): SentryInitOptions {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
   const environment = vercelEnv();
   return {
@@ -52,7 +54,17 @@ export function sentryOptions() {
     // Attivo solo sui deploy Vercel (Production e Preview) e solo con la DSN:
     // in locale e senza variabile l'app funziona come prima, senza inviare nulla.
     enabled: Boolean(dsn) && environment !== "development",
-    sendDefaultPii: false,
+    // Dalla v11 `sendDefaultPii` non esiste più: i dati personali si
+    // spengono qui, e i predefiniti raccolgono tutto (IP e città compresi,
+    // visto il 16/10 sul primo errore di prova).
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false,
+    },
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
   };
