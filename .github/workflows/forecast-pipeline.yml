@@ -84,3 +84,18 @@ jobs:
         run: npx tsx scripts/forecast/run.mts weather.json marine.json
         env:
           NODE_OPTIONS: --conditions=react-server
+
+      # Dead man's switch (healthchecks.io): il ping parte solo se i dati passano il controllo
+      # di validità. Se non arriva entro periodo + margine, healthchecks.io manda una mail.
+      # Solo su prod: un giro su dev non deve far credere che la produzione sia viva.
+      - name: Controllo dati e ping healthchecks.io
+        if: env.TARGET == 'prod'
+        run: npx tsx scripts/forecast/healthcheck.mts weather.json marine.json
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+      # Giro fallito prima del controllo: avviso subito invece di aspettare la scadenza.
+      - name: Segnala il fallimento a healthchecks.io
+        if: failure() && env.TARGET == 'prod'
+        run: curl -fsS -m 15 --retry 3 -X POST "$HEALTHCHECKS_PING_URL/fail" || true
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
