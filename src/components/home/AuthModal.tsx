@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSessionHistory } from "@/lib/home/useSessionHistory";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
 import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
+import { trackEvent } from "@/lib/analytics/analytics";
 import { Avatar } from "./Avatar";
 import { DISPLAY_NAME_MAX, type ProfileState } from "@/lib/home/useProfile";
 
@@ -94,6 +95,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
         setError("Email o password non corrette.");
         return;
       }
+      trackEvent("login", { method: "email" });
       resetAndClose();
       return;
     }
@@ -105,6 +107,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
       return;
     }
     if (data.session) {
+      trackEvent("login", { method: "signup" });
       resetAndClose();
     } else {
       setCheckEmail(true);
@@ -132,7 +135,11 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
     if (oauthError) {
       setLoading(false);
       setError("Non sono riuscito ad avviare l'accesso con Google. Riprova.");
+      return;
     }
+    // Il browser sta andando su Google: conta l'avvio dell'accesso, non il
+    // suo esito (dopo il ritorno la pagina riparte da zero).
+    trackEvent("login", { method: "google" });
   };
 
   // Foto profilo: il file passa da /api/avatar (storage), poi il link si

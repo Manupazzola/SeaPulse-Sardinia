@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
@@ -24,6 +24,7 @@ import { useIsDesktop } from "@/lib/home/useIsDesktop";
 import { useWeatherGrid } from "@/lib/home/useWeatherGrid";
 import { useWaveLayer } from "@/lib/home/useWaveLayer";
 import { hourOffsetToTimestamp } from "@/lib/home/hourOffset";
+import { dayIndexFromNow, trackEvent } from "@/lib/analytics/analytics";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
@@ -55,7 +56,19 @@ export default function Home() {
   const grid = useWeatherGrid(zoneMode === "sky" || zoneMode === "wind");
   const waves = useWaveLayer(zoneMode === "wave");
 
-  const handleSpotClick = useCallback((spot: HomeSpot) => setSelectedSpot(spot), []);
+  const handleSpotClick = useCallback((spot: HomeSpot) => {
+    setSelectedSpot(spot);
+    trackEvent("spot_open", { spot: spot.name });
+  }, []);
+
+  // Analytics: solo quando cambia il giorno guardato, non a ogni ora dello slider.
+  const day = dayIndexFromNow(hourOffset);
+  const lastDay = useRef(day);
+  useEffect(() => {
+    if (lastDay.current === day) return;
+    lastDay.current = day;
+    trackEvent("day_change", { giorni: day });
+  }, [day]);
 
   return (
     // Mappa sempre a piena altezza/larghezza, mobile e desktop: niente più

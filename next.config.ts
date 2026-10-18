@@ -9,6 +9,14 @@ const nextConfig: NextConfig = {
   // nostro — disattivato del tutto invece di continuare a inseguirne uno
   // libero. Non esiste comunque in produzione, solo con `next dev`.
   devIndicators: false,
+  // Umami (analytics) passa dal nostro dominio: i blocca-pubblicità
+  // scartano le chiamate dirette a umami.is. Script e invio eventi.
+  async rewrites() {
+    return [
+      { source: "/stats/script.js", destination: "https://cloud.umami.is/script.js" },
+      { source: "/stats/api/send", destination: "https://gateway.umami.is/api/send" },
+    ];
+  },
 };
 
 export default withSentryConfig(nextConfig, {

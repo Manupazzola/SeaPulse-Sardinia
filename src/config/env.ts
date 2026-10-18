@@ -16,4 +16,6 @@ export const env = {
     requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   supabaseServiceRoleKey: () =>
     requireEnv("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY),
+  // Opzionale: senza, Umami resta spento (v. src/app/layout.tsx).
+  umamiWebsiteId: () => process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID,
 };
