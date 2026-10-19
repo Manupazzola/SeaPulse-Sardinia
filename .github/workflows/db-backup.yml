@@ -34,6 +34,21 @@ jobs:
             *) echo "SUPABASE_DB_URL non è il progetto di produzione: stop"; exit 1 ;;
           esac
 
+      # Diagnostica senza rivelare la password: forma dell'URL e caratteri che la rompono.
+      - name: Forma di SUPABASE_DB_URL
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          from urllib.parse import urlsplit
+          raw = os.environ["DB_URL"]
+          print("spazi/a capo nel segreto:", raw != raw.strip() or bool(re.search(r"\s", raw)))
+          u = urlsplit(raw.strip())
+          pw = u.password or ""
+          print("schema:", u.scheme, "| utente:", u.username, "| host:", u.hostname, "| porta:", u.port, "| db:", u.path)
+          print("lunghezza password:", len(pw), "| segnaposto [ ] rimasto:", "[" in pw or "]" in pw)
+          print("caratteri non codificati che rompono l'URL:", sorted(set(re.findall(r"[^A-Za-z0-9%._~-]", pw))))
+          EOF
+
       # pg_dump deve avere versione >= quella del server (Supabase è su Postgres 17).
       - name: Client PostgreSQL 17 e age
         run: |
