@@ -1,0 +1,86 @@
+name: Backup notturno del database
+
+# Supabase Free non ha backup automatici. Ogni notte: pg_dump della PRODUZIONE
+# -> cifratura con age (chiave pubblica sotto; la privata sta solo all'autore,
+# fuori dal repo) -> artifact di GitHub Actions, tenuto RETENTION_DAYS giorni
+# (GitHub lo cancella da sé). Ultimo passo: ping a healthchecks.io (check
+# dedicato, segreto facoltativo BACKUP_PING_URL), mail se manca una notte.
+# Niente R2 per ora (richiede una carta): una copia fuori da GitHub si potrà
+# aggiungere come passo in più. Il test di ripristino è in settimana 20.
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AGE_PUBLIC_KEY: age19pjzdryl5l0ne68r9guee5lh6yz4xcrqgm5zms6afhsd0q6m755qtdr9ft
+      RETENTION_DAYS: 30
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      # Il DB è la produzione: se l'URL non è quello, si ferma.
+      - name: Controllo segreto e destinazione
+        run: |
+          [ -n "$DB_URL" ] || { echo "Manca il segreto SUPABASE_DB_URL"; exit 1; }
+          case "$DB_URL" in
+            *ynpietibzxfbfugmjenl*) ;;
+            *) echo "SUPABASE_DB_URL non è il progetto di produzione: stop"; exit 1 ;;
+          esac
+
+      # pg_dump deve avere versione >= quella del server (Supabase è su Postgres 17).
+      - name: Client PostgreSQL 17 e age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 age
+
+      # Schemi dell'app (public) e utenti (auth); lo storage resta fuori: ci sono
+      # solo le griglie rigenerabili e gli avatar (file, non righe).
+      - name: Dump
+        run: |
+          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" \
+            --no-owner --no-privileges --schema=public --schema=auth \
+            --format=custom --file=seapulse.dump
+          # il dump deve essere leggibile e contenere le tabelle chiave
+          /usr/lib/postgresql/17/bin/pg_restore --list seapulse.dump > lista.txt
+          for t in spots thresholds; do
+            grep -q "TABLE DATA public $t " lista.txt || { echo "Nel dump manca la tabella $t"; exit 1; }
+          done
+          ls -l seapulse.dump
+
+      - name: Cifratura
+        run: |
+          age -r "$AGE_PUBLIC_KEY" -o seapulse.dump.age seapulse.dump
+          rm seapulse.dump lista.txt
+          ls -l seapulse.dump.age
+
+      - name: Conserva il backup cifrato
+        uses: actions/upload-artifact@v4
+        with:
+          name: seapulse-db-${{ github.run_id }}
+          path: seapulse.dump.age
+          retention-days: ${{ env.RETENTION_DAYS }}
+          if-no-files-found: error
+
+      - name: Ping healthchecks.io
+        if: success()
+        env:
+          PING_URL: ${{ secrets.BACKUP_PING_URL }}
+        run: |
+          if [ -n "$PING_URL" ]; then curl -fsS --retry 3 -m 10 "$PING_URL" && echo "ping inviato"; else echo "BACKUP_PING_URL non impostato: nessun ping"; fi
+
+      - name: Segnala il fallimento
+        if: failure()
+        env:
+          PING_URL: ${{ secrets.BACKUP_PING_URL }}
+        run: |
+          if [ -n "$PING_URL" ]; then curl -fsS --retry 3 -m 10 "$PING_URL/fail" || true; fi
