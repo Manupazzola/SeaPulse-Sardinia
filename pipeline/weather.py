@@ -233,16 +233,33 @@ def accumulated_to_intervals(acc):
     return [(a, b, np.maximum(acc[b] - acc[a], 0)) for a, b in zip(times, times[1:])]
 
 
+def attempt(name, fn, empty_vars):
+    """Prova una fonte: (corsa, dati, errore). Se cade, dati vuoti e l'errore da segnalare (mai silenzioso)."""
+    try:
+        run, data = fn()
+        return run, data, None
+    except Exception as e:  # noqa: BLE001 — qualunque guasto di una fonte non deve fermare le altre
+        print(f"ATTENZIONE: fonte {name} non disponibile ({type(e).__name__}: {e}), si va avanti con le altre")
+        return None, {v: {} for v in empty_vars}, f"{type(e).__name__}: {e}"
+
+
 def main(points_path, out_path):
     points = json.load(open(points_path))
     n = len(points)
-    run2i, a = icon2i(points)
-    last_2i = max(a["u"])
-    runeu, b = iconeu(points, after=last_2i)
-    last_eu = max(b["u"]) if b["u"] else last_2i
-    runec, c = ecmwf(points, after=last_eu)
+    # Ripiego automatico: ogni fonte cade da sola, le altre coprono quel che possono.
+    # Dove nessuna fonte arriva il dato resta mancante (null → "—"), mai inventato.
+    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    run2i, a, err2i = attempt("ICON-2I", lambda: icon2i(points), ICON2I_VARS)
+    after_eu = max(a["u"]) if a["u"] else day_start - timedelta(hours=1)
+    runeu, b, erreu = attempt("ICON-EU", lambda: iconeu(points, after=after_eu), ICONEU_VARS)
+    after_ec = max(b["u"]) if b["u"] else after_eu
+    runec, c, errec = attempt("ECMWF", lambda: ecmwf(points, after=after_ec), ECMWF_VARS)
+    failed = {k: e for k, e in (("icon2i", err2i), ("iconeu", erreu), ("ecmwf", errec)) if e}
 
-    t0 = min(a["u"])
+    starts = [min(d["u"]) for d in (a, b, c) if d["u"]]
+    if not starts:
+        raise RuntimeError(f"Nessuna fonte meteo disponibile: {failed}")
+    t0 = min(starts)
     hours = [t0 + timedelta(hours=i) for i in range(HOURS + 1)]
 
     # campioni per variabile continua, per ora di validità, fonte a priorità più alta vince
@@ -308,6 +325,9 @@ def main(points_path, out_path):
         "t0": t0.strftime("%Y-%m-%dT%H:00"),
         "hours": len(hours),
         "runs": {"icon2i": run2i, "iconeu": runeu, "ecmwf": runec},
+        # fonti cadute in questo giro (vuoto = tutto regolare): l'interfaccia lo segnala
+        "degraded": sorted(failed),
+        "errors": failed,
         "points": {},
     }
     for k, p in enumerate(points):

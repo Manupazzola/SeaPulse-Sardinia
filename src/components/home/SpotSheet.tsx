@@ -24,6 +24,7 @@ import { WithInfo } from "./InfoTip";
 import { DATA_CREDITS } from "@/lib/home/credits";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
+import { useModelFallbackNotice } from "@/lib/home/useModelStatus";
 
 export type SheetView = "main" | "hourly" | "satellite" | "reviews";
 
@@ -129,6 +130,7 @@ export function SpotSheet({
   // a zoom 15 una tessera copre il doppio: 200 px mantengono la stessa inquadratura della miniatura
   const thumbTilePx = thumbFallback ? 200 : 100;
   const bestWindow = useBestWindow(spotId);
+  const modelNotice = useModelFallbackNotice();
   // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
   const reviewsPreview = useSpotReviews(spotId, 2);
   const reviewsAll = useSpotReviews(view === "reviews" ? spotId : null, 20);
@@ -397,6 +399,13 @@ export function SpotSheet({
           </div>
 
           {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}
+
+          {/* ripiego automatico di un modello meteo: mai silenzioso. Neutro, non usa i colori del rischio. */}
+          {modelNotice && (
+            <p role="status" className="rounded-xl border border-line px-3 py-2 text-[12px] leading-snug text-ink-2">
+              <span className="font-semibold text-ink">Modello di riserva.</span> {modelNotice}
+            </p>
+          )}
 
           <div className="border-t border-line pt-3">
             <WithInfo term="affidabilita">

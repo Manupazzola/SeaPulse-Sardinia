@@ -22,7 +22,14 @@ function marine(over: Partial<PipelineMarine> = {}): PipelineMarine {
 
 describe("checkPipelineHealth", () => {
   it("dati buoni: ok", () => {
-    expect(checkPipelineHealth(weather(), marine(), NOW)).toEqual({ ok: true, problems: [] });
+    expect(checkPipelineHealth(weather(), marine(), NOW)).toEqual({ ok: true, problems: [], warnings: [] });
+  });
+
+  it("ICON-2I caduta: dati validi (ok) ma con avviso di ripiego", () => {
+    const w = weather({ runs: { icon2i: null, iconeu: "2026101700", ecmwf: "2026101700" }, degraded: ["icon2i"] });
+    const r = checkPipelineHealth(w, marine(), NOW);
+    expect(r.ok).toBe(true);
+    expect(r.warnings.join()).toMatch(/icon2i/);
   });
 
   it("bollettino vecchio", () => {

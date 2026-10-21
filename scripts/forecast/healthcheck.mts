@@ -26,10 +26,13 @@ async function ping(suffix: string, body?: string) {
 
 const weather = JSON.parse(readFileSync(weatherPath, "utf8")) as PipelineWeather;
 const marine = JSON.parse(readFileSync(marinePath, "utf8")) as PipelineMarine;
-const { ok, problems } = checkPipelineHealth(weather, marine, new Date());
+const { ok, problems, warnings } = checkPipelineHealth(weather, marine, new Date());
+
+// ripiego attivo: dati validi, ma l'autore deve vederlo nel log del giro (e nell'interfaccia)
+for (const w of warnings) console.log(`::warning::${w}`);
 
 if (ok) {
-  await ping("", "dati validi");
+  await ping("", ["dati validi", ...warnings].join("\n"));
   console.log("controllo dati ok: ping inviato");
 } else {
   console.error("controllo dati FALLITO:\n- " + problems.join("\n- "));

@@ -1,6 +1,8 @@
 import type { WindHourlyRecord } from "@/lib/forecast/types";
 import { SKY_LATS, SKY_LNGS, type WeatherGrid } from "@/lib/home/weatherGrid";
 
+export type WeatherSource = "icon2i" | "iconeu" | "ecmwf";
+
 /**
  * Risultato di pipeline/weather.py: meteo da dati aperti (ICON-2I, ICON-EU,
  * ECMWF) ora per ora, per le celle del cron e per la griglia della mappa.
@@ -10,7 +12,10 @@ export type PipelineWeather = {
   /** Prima ora, "YYYY-MM-DDTHH:00" UTC. */
   t0: string;
   hours: number;
-  runs: Record<string, string>;
+  /** Corsa usata per fonte ("YYYYMMDDHH"), null se la fonte è caduta in questo giro. */
+  runs: Record<string, string | null>;
+  /** Fonti cadute in questo giro (ripiego automatico); assente nei file vecchi. */
+  degraded?: WeatherSource[];
   points: Record<string, PipelinePointSeries>;
 };
 

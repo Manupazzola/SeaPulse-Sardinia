@@ -22,7 +22,8 @@ export const HEALTH_LIMITS = {
   seaTemperatureC: [5, 35],
 } as const;
 
-export type HealthResult = { ok: boolean; problems: string[] };
+/** `warnings`: dati validi ma di riserva (una fonte è caduta); non fermano il ping, vanno però sempre mostrati. */
+export type HealthResult = { ok: boolean; problems: string[]; warnings: string[] };
 
 /** "YYYYMMDDHH" (formato delle corse in pipeline/weather.py) → ms UTC, NaN se non valido. */
 function runToMs(run: string | undefined): number {
@@ -39,10 +40,14 @@ export function checkPipelineHealth(weather: PipelineWeather, marine: PipelineMa
   const problems: string[] = [];
 
   // bollettino recente
-  const runMs = runToMs(weather.runs?.icon2i);
-  const ecmwfMs = runToMs(weather.runs?.ecmwf);
-  const newest = Math.max(Number.isNaN(runMs) ? -Infinity : runMs, Number.isNaN(ecmwfMs) ? -Infinity : ecmwfMs);
-  if (!Number.isFinite(newest)) problems.push("nessuna corsa meteo riconoscibile (icon2i/ecmwf)");
+  // la più recente tra le fonti presenti: se ICON-2I è caduta valgono ICON-EU e ECMWF
+  const newest = Math.max(
+    ...(["icon2i", "iconeu", "ecmwf"] as const).map((s) => {
+      const ms = runToMs(weather.runs?.[s] ?? undefined);
+      return Number.isNaN(ms) ? -Infinity : ms;
+    }),
+  );
+  if (!Number.isFinite(newest)) problems.push("nessuna corsa meteo riconoscibile (icon2i/iconeu/ecmwf)");
   else if (now.getTime() - newest > L.maxRunAgeHours * 3_600_000)
     problems.push(`bollettino meteo vecchio: corsa ${new Date(newest).toISOString().slice(0, 13)}Z`);
 
@@ -93,5 +98,6 @@ export function checkPipelineHealth(weather: PipelineWeather, marine: PipelineMa
   count("periodo (s)", badPeriod);
   count("temperatura del mare (°C)", badSea);
 
-  return { ok: problems.length === 0, problems };
+  const warnings = (weather.degraded ?? []).map((s) => `fonte meteo ${s} caduta: dati di riserva da altri modelli`);
+  return { ok: problems.length === 0, problems, warnings };
 }

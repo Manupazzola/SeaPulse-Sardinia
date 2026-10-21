@@ -7,7 +7,7 @@ const PIPELINE_MAX_AGE_MS = 36 * 60 * 60 * 1000;
  * Griglia prodotta dalla pipeline a dati aperti (scripts/forecast/run.mts →
  * storage "grids"), se c'è ed è recente; altrimenti null.
  */
-export async function pipelineGrid<T extends { t0: string }>(name: "weather.json" | "waves.json"): Promise<T | null> {
+export async function pipelineGrid<T extends { t0: string }>(name: "weather.json" | "waves.json" | "status.json"): Promise<T | null> {
   try {
     const res = await fetch(`${env.supabaseUrl()}/storage/v1/object/public/grids/${name}`, { cache: "no-store" });
     if (!res.ok) return null;
