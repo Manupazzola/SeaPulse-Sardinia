@@ -68,7 +68,13 @@ async function saveGrid(name: string, wire: unknown) {
 await saveGrid("weather.json", weatherGridToWire(weatherGridFromPipeline(result)));
 await saveGrid("waves.json", waveGridToWire(waveGridFromPipeline(marine)));
 // stato dei modelli per l'interfaccia (avviso di ripiego): vedi src/lib/home/modelFallback.ts
-await saveGrid("status.json", { t0: weatherGridFromPipeline(result).times[0], degraded: result.degraded ?? [] });
+// + corse usate e ora del giro: bollettino e "dati non aggiornati" (src/lib/home/dataFreshness.ts)
+await saveGrid("status.json", {
+  t0: weatherGridFromPipeline(result).times[0],
+  degraded: result.degraded ?? [],
+  runs: result.runs,
+  generatedAt: new Date().toISOString(),
+});
 console.log(`corse meteo ${JSON.stringify(result.runs)}, mare da ${marine.t0}`);
 
 if (update.gridCellsFailed.length > 0) process.exit(1);

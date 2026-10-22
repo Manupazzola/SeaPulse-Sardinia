@@ -1,7 +1,14 @@
 import type { WeatherSource } from "@/lib/pipeline/openDataWeather";
 
 /** Come lo scrive scripts/forecast/run.mts in "grids/status.json". */
-export type ModelStatus = { t0: string; degraded: WeatherSource[] };
+export type ModelStatus = {
+  t0: string;
+  degraded: WeatherSource[];
+  /** Corsa usata per fonte ("YYYYMMDDHH" UTC), null se la fonte è caduta. Assente nei file vecchi. */
+  runs?: Record<string, string | null>;
+  /** Quando la pipeline ha scritto lo stato (ISO UTC). Assente nei file vecchi. */
+  generatedAt?: string;
+};
 
 const MODELS: Record<WeatherSource, { name: string; role: string }> = {
   icon2i: { name: "ICON-2I", role: "i dettagli delle prime 72 ore" },
