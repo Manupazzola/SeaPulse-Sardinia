@@ -1,10 +1,11 @@
 /**
- * Interruttore unico per ogni funzione "freemium" prevista dal brief
- * (nuvole/pioggia, in futuro swell/corrente dettagliati, webcam, previsione
- * 7gg...). Oggi tutto `false` = gratis per chiunque, loggato o no; girare un
- * flag a `true` quando si deciderà di metterlo dietro login (o pagamento) —
- * un solo posto da toccare, non serve riscrivere la logica nei componenti
- * che già chiamano `isFeatureUnlocked`.
+ * Interruttore unico per le funzioni dietro login (livelli di accesso nel
+ * brief v4: Ospite / Registrato / Premium spento). Oggi tutto `false` =
+ * gratis per chiunque, loggato o no; girare un flag a `true` per metterlo
+ * dietro login — un solo posto da toccare, non serve riscrivere la logica
+ * nei componenti che già chiamano `isFeatureUnlocked`.
+ * Mai mettere qui semafori, temporali, avvisi o la previsione a 7 giorni:
+ * la sicurezza non si chiude mai.
  */
 export const FEATURE_GATES = {
   cloudsRain: false,
