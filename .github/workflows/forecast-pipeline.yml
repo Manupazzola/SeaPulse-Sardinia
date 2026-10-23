@@ -93,9 +93,17 @@ jobs:
         run: npx tsx scripts/forecast/healthcheck.mts weather.json marine.json
         env:
           HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+      # Riepilogo giornaliero per spot (spot_daily_summary) dei giorni più vecchi di 2 giorni
+      # interi, poi cancellazione delle loro righe orarie: scripts/forecast/prune.mts.
+      # Dopo il ping: se fallisce, il giro diventa rosso (mail di GitHub) ma i dati del giro
+      # sono buoni, quindi niente /fail al dead man's switch (vedi la condizione sotto).
+      - name: Riepilogo giornaliero e pulizia
+        id: prune
+        run: npx tsx scripts/forecast/prune.mts
+
       # Giro fallito prima del controllo: avviso subito invece di aspettare la scadenza.
       - name: Segnala il fallimento a healthchecks.io
-        if: failure() && env.TARGET == 'prod'
+        if: failure() && env.TARGET == 'prod' && steps.prune.outcome != 'failure'
         run: curl -fsS -m 15 --retry 3 -X POST "$HEALTHCHECKS_PING_URL/fail" || true
         env:
           HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
