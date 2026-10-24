@@ -13,6 +13,11 @@ Il modello è solo mare: un punto che cade a terra (o troppo sotto costa) prende
 il valore del punto di mare più vicino entro ~15 km; se non c'è, resta vuoto
 (la griglia della mappa poi riempie i buchi dai vicini, come già faceva).
 
+Per le sole celle del cron anche l'altezza d'onda di ECMWF WAM (dati aperti ECMWF,
+CC BY 4.0, 0,25° ≈ 25 km), per l'indice di accordo tra modelli
+(src/lib/engine/modelAgreement.ts). WAM non sostituisce Copernicus: se non risponde
+il giro va avanti e l'indice delle onde resta "—".
+
 Uso:  python pipeline/marine.py points.json marine.json
 """
 
@@ -22,7 +27,10 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import copernicusmarine
+import eccodes
 import numpy as np
+
+from weather import get_ecmwf, iter_messages
 
 HOURS = 192
 # margine attorno all'area della mappa (SKY_BOUNDS in src/lib/home/weatherGrid.ts)
@@ -32,6 +40,9 @@ SEARCH_CELLS = 3  # ~15 km: oltre, meglio nessun dato che un mare lontano
 WAVES = ("cmems_mod_med_wav_anfc_4.2km_PT1H-i", ["VHM0", "VMDR", "VHM0_SW1", "VMDR_SW1", "VTM01_SW1", "VHM0_WW", "VMDR_WW"])
 CURRENTS = ("cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m", ["uo", "vo"])
 TEMPERATURE = ("cmems_mod_med_phy-tem_anfc_4.2km-2D_PT1H-m", ["thetao"])
+# WAM ha una maglia di ~25 km: un punto sotto costa prende il punto di mare più
+# vicino entro questa distanza, oltre resta vuoto (meglio "—" che un mare lontano)
+WAM_MAX_KM = 30
 
 
 def load(dataset, variables, start, end):
@@ -67,6 +78,73 @@ def nearest_sea(lats, lngs, valid, lat, lng):
                 if best_d is None or d < best_d:
                     best, best_d = (y, x), d
     return best
+
+
+class WamSampler:
+    """Bilineare sui 4 punti di mare attorno; se uno è terra, il punto di mare più
+    vicino entro WAM_MAX_KM; altrimenti nessun valore. La maschera terra/mare di WAM
+    è fissa, quindi la scelta si fa una volta sul primo campo."""
+
+    def __init__(self, h, values, points):
+        g = lambda k: eccodes.codes_get(h, k)
+        la1, lo1 = g("latitudeOfFirstGridPointInDegrees"), g("longitudeOfFirstGridPointInDegrees")
+        di, dj = g("iDirectionIncrementInDegrees"), g("jDirectionIncrementInDegrees")
+        ni, nj = g("Ni"), g("Nj")
+        sign = 1 if g("jScansPositively") == 1 else -1
+        valid = np.isfinite(values)
+        self.plan = []
+        for p in points:
+            x = ((p["lng"] - lo1) % 360) / di
+            y = sign * (p["lat"] - la1) / dj
+            x0, y0 = min(max(int(np.floor(x)), 0), ni - 2), min(max(int(np.floor(y)), 0), nj - 2)
+            corners = [y0 * ni + x0, y0 * ni + x0 + 1, (y0 + 1) * ni + x0, (y0 + 1) * ni + x0 + 1]
+            if all(valid[i] for i in corners):
+                tx, ty = x - x0, y - y0
+                self.plan.append((corners, [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty]))
+                continue
+            best, best_km = None, WAM_MAX_KM
+            for yy in range(y0 - 2, y0 + 4):
+                for xx in range(x0 - 2, x0 + 4):
+                    i = yy * ni + xx
+                    if not (0 <= yy < nj and 0 <= xx < ni and valid[i]):
+                        continue
+                    lat = la1 + sign * yy * dj
+                    dlng = (lo1 + xx * di - p["lng"] + 180) % 360 - 180  # la griglia ECMWF parte da 180°
+                    km = 111.2 * np.hypot(lat - p["lat"], dlng * np.cos(np.radians(p["lat"])))
+                    if km <= best_km:
+                        best, best_km = i, km
+            self.plan.append(([best], [1.0]) if best is not None else None)
+
+    def sample(self, values):
+        return np.array([np.nan if pl is None else float(np.dot(values[pl[0]], pl[1])) for pl in self.plan])
+
+
+def wam(points, start, end):
+    """Altezza d'onda significativa (swh) di ECMWF WAM dall'ultima corsa 00/12 UTC:
+    (corsa, {ora di validità: array per punto}), solo sui passi tra start ed end."""
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    for run_t in (today + timedelta(hours=12), today, today - timedelta(hours=12), today - timedelta(hours=24)):
+        base = f"{run_t:%Y%m%d}/{run_t:%H}z/ifs/0p25/wave/{run_t:%Y%m%d%H}0000"
+        try:
+            get_ecmwf(f"{base}-198h-wave-fc.index", headers={"Range": "bytes=0-0"})
+            break
+        except Exception:  # noqa: BLE001 — corsa non ancora pubblicata
+            continue
+    else:
+        raise RuntimeError("Nessuna corsa ECMWF WAM disponibile")
+    steps = [s for s in list(range(0, 145, 3)) + list(range(150, 205, 6)) if start <= run_t + timedelta(hours=s) <= end]
+    out, sampler = {}, None
+    for s in steps:
+        idx = [json.loads(l) for l in get_ecmwf(f"{base}-{s}h-wave-fc.index").decode().splitlines() if l.strip()]
+        e = next(e for e in idx if e.get("param") == "swh")
+        data = get_ecmwf(f"{base}-{s}h-wave-fc.grib2", headers={"Range": f"bytes={e['_offset']}-{e['_offset'] + e['_length'] - 1}"})
+        for h, valid in iter_messages(data):
+            values = eccodes.codes_get_values(h)
+            if eccodes.codes_get(h, "bitmapPresent"):
+                values[values == eccodes.codes_get(h, "missingValue")] = np.nan  # terra
+            sampler = sampler or WamSampler(h, values, points)
+            out[valid] = sampler.sample(values)
+    return f"{run_t:%Y%m%d%H}", out
 
 
 def main(points_path, out_path):
@@ -111,7 +189,36 @@ def main(points_path, out_path):
     def r(x, d):
         return None if not np.isfinite(x) else round(float(x), d)
 
-    result = {"t0": t0.strftime("%Y-%m-%dT%H:00"), "hours": len(hours), "points": {}}
+    # ECMWF WAM solo per le celle del cron (indice di accordo); passi di 3-6 h
+    # interpolati linearmente sulle ore, fuori dalla corsa = null
+    cells = [p for p in points if p["key"].startswith("cell:")]
+    try:
+        wam_run, wam_samples = wam(cells, t0, end)
+        wam_error = None
+    except Exception as e:  # noqa: BLE001 — l'indice è un extra: mai fermare il mare per lui
+        wam_run, wam_samples, wam_error = None, {}, f"{type(e).__name__}: {e}"
+        print(f"::warning::ECMWF WAM non disponibile ({wam_error}): indice di accordo delle onde vuoto")
+    wam_times = sorted(wam_samples)
+
+    def wam_at(t, k):
+        if t in wam_samples:
+            return wam_samples[t][k]
+        before = [s for s in wam_times if s < t]
+        after = [s for s in wam_times if s > t]
+        if not before or not after:
+            return np.nan
+        s0, s1 = before[-1], after[0]
+        w = (t - s0) / (s1 - s0)
+        return wam_samples[s0][k] * (1 - w) + wam_samples[s1][k] * w
+
+    wam_index = {p["key"]: k for k, p in enumerate(cells)}
+
+    result = {
+        "t0": t0.strftime("%Y-%m-%dT%H:00"),
+        "hours": len(hours),
+        "wam": {"run": wam_run, "error": wam_error},
+        "points": {},
+    }
     for p in points:
         uo, vo = series("uo", p), series("vo", p)
         speed_kmh = np.hypot(uo, vo) * 3.6
@@ -129,9 +236,12 @@ def main(points_path, out_path):
             "currentDirectionDeg": [r(x, 0) for x in towards],
             "seaTemperatureC": [r(x, 1) for x in series("thetao", p)],
         }
+        if p["key"] in wam_index:
+            k = wam_index[p["key"]]
+            result["points"][p["key"]]["waveHeightWamM"] = [r(wam_at(t, k), 2) for t in hours]
     json.dump(result, open(out_path, "w"), separators=(",", ":"))
     last = max(t for t in times) if times else None
-    print(f"ok: {len(points)} punti, {len(hours)} ore da {result['t0']} | onde fino a {last:%Y-%m-%dT%H}")
+    print(f"ok: {len(points)} punti, {len(hours)} ore da {result['t0']} | onde fino a {last:%Y-%m-%dT%H} | WAM {wam_run}")
 
 
 if __name__ == "__main__":

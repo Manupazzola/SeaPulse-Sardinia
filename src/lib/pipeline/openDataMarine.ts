@@ -11,6 +11,8 @@ import { gridKey, pipelineTimes } from "./openDataWeather";
 export type PipelineMarine = {
   t0: string;
   hours: number;
+  /** Corsa ECMWF WAM usata ("YYYYMMDDHH") o errore se non ha risposto; assente nei file vecchi. */
+  wam?: { run: string | null; error: string | null };
   points: Record<string, PipelineMarineSeries>;
 };
 
@@ -25,6 +27,8 @@ export type PipelineMarineSeries = {
   currentKmh: (number | null)[];
   currentDirectionDeg: (number | null)[];
   seaTemperatureC: (number | null)[];
+  /** ECMWF WAM (solo celle del cron, per l'indice di accordo); assente nei file vecchi. */
+  waveHeightWamM?: (number | null)[];
 };
 
 /** Serie di un punto come i record che il cron riceveva da Open-Meteo Marine. */
@@ -43,6 +47,7 @@ export function marineRecordsFromPipeline(result: PipelineMarine, key: string): 
     oceanCurrentVelocityKmh: p.currentKmh[i],
     oceanCurrentDirectionDeg: p.currentDirectionDeg[i],
     seaWaterTemperatureC: p.seaTemperatureC[i],
+    ...(p.waveHeightWamM && { waveHeightWamM: p.waveHeightWamM[i] }),
   }));
 }
 

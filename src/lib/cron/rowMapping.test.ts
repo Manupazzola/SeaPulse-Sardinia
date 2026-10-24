@@ -29,6 +29,10 @@ describe("buildMarineCacheRow", () => {
     expect(row.forecast_time).toBe("2026-09-16T00:00Z");
     expect(row.swell_wave_height_m).toBe(0.22);
     expect(row.is_missing).toBe(false);
+    // senza WAM l'altezza di Copernicus c'è comunque, quella di WAM resta null
+    expect(row.wave_height_cmems_m).toBe(0.3);
+    expect(row.wave_height_wam_m).toBeNull();
+    expect(buildMarineCacheRow(1, { ...full, waveHeightWamM: 0.4 }).wave_height_wam_m).toBe(0.4);
   });
 
   it("is_missing è true solo quando TUTTE le variabili sono null (riga inutilizzabile)", () => {
@@ -75,7 +79,37 @@ describe("buildWindCacheRow", () => {
       precipitation_probability_pct: 5,
       air_temperature_2m_c: 21.4,
       weather_code: 95,
+      wind_kt_icon2i: null,
+      wind_kt_iconeu: null,
+      wind_kt_ecmwf: null,
+      wind_dir_icon2i_deg: null,
+      wind_dir_iconeu_deg: null,
+      wind_dir_ecmwf_deg: null,
       is_missing: false,
+    });
+  });
+
+  it("vento per modello nelle sue colonne, senza toccare is_missing", () => {
+    const row = buildWindCacheRow(2, {
+      time: "2026-09-16T00:00",
+      windSpeed10mKt: null,
+      windDirection10mDeg: null,
+      cloudCoverPct: null,
+      precipitationMm: null,
+      precipitationProbabilityPct: null,
+      airTemperature2mC: null,
+      weatherCode: null,
+      windByModel: {
+        icon2i: { speedKt: 10, dirDeg: 270 },
+        iconeu: { speedKt: 12, dirDeg: 280 },
+        ecmwf: { speedKt: null, dirDeg: null },
+      },
+    });
+    expect(row).toMatchObject({
+      wind_kt_icon2i: 10,
+      wind_dir_iconeu_deg: 280,
+      wind_kt_ecmwf: null,
+      is_missing: true,
     });
   });
 });

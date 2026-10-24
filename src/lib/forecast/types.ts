@@ -17,6 +17,9 @@ export type MarineHourlyRecord = {
   oceanCurrentVelocityKmh: number | null;
   oceanCurrentDirectionDeg: number | null;
   seaWaterTemperatureC: number | null;
+  /** Altezza onda significativa di ECMWF WAM, solo per l'indice di accordo
+   *  (`waveHeightM` è quella di Copernicus). Assente se la fonte non la dà. */
+  waveHeightWamM?: number | null;
 };
 
 export type WindHourlyRecord = {
@@ -31,6 +34,9 @@ export type WindHourlyRecord = {
   airTemperature2mC: number | null;
   /** Codice meteo WMO: 95-99 = temporale (vedi src/lib/engine/thunderstorm.ts). */
   weatherCode: number | null;
+  /** Vento di ciascun modello, solo per l'indice di accordo (src/lib/engine/modelAgreement.ts):
+   *  la serie sopra è quella fusa. Assente se la fonte non la dà. */
+  windByModel?: Record<"icon2i" | "iconeu" | "ecmwf", { speedKt: number | null; dirDeg: number | null }>;
 };
 
 export type ForecastRequest = {

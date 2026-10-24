@@ -35,6 +35,8 @@ export type Database = {
           swell_wave_direction_deg: number | null
           swell_wave_height_m: number | null
           swell_wave_period_s: number | null
+          wave_height_cmems_m: number | null
+          wave_height_wam_m: number | null
           wind_wave_direction_deg: number | null
           wind_wave_height_m: number | null
         }
@@ -50,6 +52,8 @@ export type Database = {
           swell_wave_direction_deg?: number | null
           swell_wave_height_m?: number | null
           swell_wave_period_s?: number | null
+          wave_height_cmems_m?: number | null
+          wave_height_wam_m?: number | null
           wind_wave_direction_deg?: number | null
           wind_wave_height_m?: number | null
         }
@@ -65,6 +69,8 @@ export type Database = {
           swell_wave_direction_deg?: number | null
           swell_wave_height_m?: number | null
           swell_wave_period_s?: number | null
+          wave_height_cmems_m?: number | null
+          wave_height_wam_m?: number | null
           wind_wave_direction_deg?: number | null
           wind_wave_height_m?: number | null
         }
@@ -89,7 +95,13 @@ export type Database = {
           is_missing: boolean
           precipitation_mm: number | null
           precipitation_probability_pct: number | null
+          wind_dir_ecmwf_deg: number | null
+          wind_dir_icon2i_deg: number | null
+          wind_dir_iconeu_deg: number | null
           wind_direction_10m_deg: number | null
+          wind_kt_ecmwf: number | null
+          wind_kt_icon2i: number | null
+          wind_kt_iconeu: number | null
           wind_speed_10m_kt: number | null
           weather_code: number | null
         }
@@ -103,7 +115,13 @@ export type Database = {
           is_missing?: boolean
           precipitation_mm?: number | null
           precipitation_probability_pct?: number | null
+          wind_dir_ecmwf_deg?: number | null
+          wind_dir_icon2i_deg?: number | null
+          wind_dir_iconeu_deg?: number | null
           wind_direction_10m_deg?: number | null
+          wind_kt_ecmwf?: number | null
+          wind_kt_icon2i?: number | null
+          wind_kt_iconeu?: number | null
           wind_speed_10m_kt?: number | null
           weather_code?: number | null
         }
@@ -117,7 +135,13 @@ export type Database = {
           is_missing?: boolean
           precipitation_mm?: number | null
           precipitation_probability_pct?: number | null
+          wind_dir_ecmwf_deg?: number | null
+          wind_dir_icon2i_deg?: number | null
+          wind_dir_iconeu_deg?: number | null
           wind_direction_10m_deg?: number | null
+          wind_kt_ecmwf?: number | null
+          wind_kt_icon2i?: number | null
+          wind_kt_iconeu?: number | null
           wind_speed_10m_kt?: number | null
           weather_code?: number | null
         }

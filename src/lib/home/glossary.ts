@@ -19,6 +19,8 @@ export const GLOSSARY = {
     "Blocchi di almeno 2 ore con semaforo verde, al massimo un'ora gialla ai bordi, nelle ore di luce. ☾ = in parte col buio; ↑ ↓ = onda in crescita o in calo.",
   affidabilita:
     "Quanto fidarsi della previsione: alta entro 24 ore, media fino a 3 giorni, bassa oltre. Più lontano guardi, più può cambiare.",
+  accordo:
+    "Quanto si somigliano modelli diversi per quest'ora. Vento: ICON-2I, ICON-EU ed ECMWF; buono se differiscono al massimo di 4 kt e 30°, medio fino a 8 kt e 60° (sotto i 6 kt la direzione non conta). Onde: Copernicus ed ECMWF WAM; buono entro 0,3 m o il 25%, medio entro 0,6 m o il 50%. Se i modelli non sono d'accordo la previsione è meno sicura, anche a poche ore. Oltre i 5 giorni il vento ha un modello solo: —. Non cambia il semaforo.",
 } as const;
 
 export type GlossaryKey = keyof typeof GLOSSARY;

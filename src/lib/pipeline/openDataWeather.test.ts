@@ -45,6 +45,30 @@ describe("pipeline meteo", () => {
     const [a, b] = windRecordsFromPipeline(result, cellKey(7));
     expect(a).toMatchObject({ time: "2026-09-30T23:00", windSpeed10mKt: 5, precipitationMm: null });
     expect(b).toMatchObject({ weatherCode: 95, precipitationProbabilityPct: null, airTemperature2mC: 21 });
+    // file vecchi senza vento per modello: il campo non c'è
+    expect(a.windByModel).toBeUndefined();
+  });
+
+  it("vento per modello (indice di accordo); un modello assente dà null", () => {
+    const withModels: PipelineWeather = {
+      ...result,
+      points: {
+        [cellKey(7)]: {
+          ...series(5),
+          windByModel: {
+            icon2i: { windKt: [8, 9], windDirDeg: [270, 275] },
+            iconeu: { windKt: [10, null], windDirDeg: [280, null] },
+          } as NonNullable<PipelineWeather["points"][string]["windByModel"]>,
+        },
+      },
+    };
+    const [a, b] = windRecordsFromPipeline(withModels, cellKey(7));
+    expect(a.windByModel).toEqual({
+      icon2i: { speedKt: 8, dirDeg: 270 },
+      iconeu: { speedKt: 10, dirDeg: 280 },
+      ecmwf: { speedKt: null, dirDeg: null },
+    });
+    expect(b.windByModel?.iconeu).toEqual({ speedKt: null, dirDeg: null });
   });
 
   it("griglia della mappa: i buchi diventano 0, le ore tagliate a YYYY-MM-DDTHH", () => {

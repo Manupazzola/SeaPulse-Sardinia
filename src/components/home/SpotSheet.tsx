@@ -13,6 +13,7 @@ import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
+import type { Agreement } from "@/lib/engine/modelAgreement";
 import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
@@ -70,6 +71,9 @@ const SEA_CONDITION_LABEL: Record<SeaCondition, string> = {
 };
 
 const RELIABILITY_DOTS: Record<ForecastReliability, number> = { alta: 3, media: 2, bassa: 1 };
+
+/** Accordo tra modelli in parole; "—" se c'è un modello solo (mai un giudizio inventato). */
+const agreementLabel = (a: Agreement | null) => a?.level ?? "—";
 
 const WETSUIT_LABEL: Record<string, string> = {
   lycra: "Lycra",
@@ -439,6 +443,18 @@ export function SpotSheet({
                   </span>
                   <span className="tabular">Aggiornamento tra {countdown}</span>
                 </footer>
+              )}
+            </WithInfo>
+            {/* solo informativo, testo neutro: non usa i colori del rischio e non cambia i semafori */}
+            <WithInfo term="accordo">
+              {(infoButton) => (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-3">
+                  Accordo modelli
+                  {infoButton}
+                  <span className="text-ink-2">
+                    vento {agreementLabel(data.agreement.wind)} · onde {agreementLabel(data.agreement.wave)}
+                  </span>
+                </p>
               )}
             </WithInfo>
             {/* citazione obbligatoria delle fonti dati (CC BY 4.0 / dati aperti), vedi credits.ts */}

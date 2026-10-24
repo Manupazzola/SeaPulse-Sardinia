@@ -26,6 +26,8 @@ export type PipelinePointSeries = {
   precipMm: (number | null)[];
   tempC: (number | null)[];
   weatherCode: (number | null)[];
+  /** Vento di ogni modello (solo celle del cron, per l'indice di accordo); assente nei file vecchi. */
+  windByModel?: Record<WeatherSource, { windKt: (number | null)[]; windDirDeg: (number | null)[] }>;
 };
 
 export type PipelinePoint = { key: string; lat: number; lng: number };
@@ -60,7 +62,18 @@ export function windRecordsFromPipeline(result: PipelineWeather, key: string): W
     precipitationProbabilityPct: null,
     airTemperature2mC: p.tempC[i],
     weatherCode: p.weatherCode[i],
+    ...(p.windByModel && {
+      windByModel: {
+        icon2i: modelWindAt(p.windByModel.icon2i, i),
+        iconeu: modelWindAt(p.windByModel.iconeu, i),
+        ecmwf: modelWindAt(p.windByModel.ecmwf, i),
+      },
+    }),
   }));
+}
+
+function modelWindAt(s: { windKt: (number | null)[]; windDirDeg: (number | null)[] } | undefined, i: number) {
+  return { speedKt: s?.windKt[i] ?? null, dirDeg: s?.windDirDeg[i] ?? null };
 }
 
 /** Griglia della mappa (livelli a macchie vento/nuvole/pioggia) dal risultato della pipeline. */

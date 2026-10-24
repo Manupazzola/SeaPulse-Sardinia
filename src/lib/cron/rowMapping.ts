@@ -36,6 +36,9 @@ export function buildMarineCacheRow(gridCellId: number, record: MarineHourlyReco
     ocean_current_velocity_kmh: record.oceanCurrentVelocityKmh,
     ocean_current_direction_deg: record.oceanCurrentDirectionDeg,
     sea_water_temperature_c: record.seaWaterTemperatureC,
+    // per l'indice di accordo tra modelli: informativi, non contano per is_missing
+    wave_height_cmems_m: record.waveHeightM,
+    wave_height_wam_m: record.waveHeightWamM ?? null,
     is_missing: allNull(values),
   };
 }
@@ -55,6 +58,13 @@ export function buildWindCacheRow(gridCellId: number, record: WindHourlyRecord):
     precipitation_probability_pct: record.precipitationProbabilityPct,
     air_temperature_2m_c: record.airTemperature2mC,
     weather_code: record.weatherCode,
+    // vento di ogni modello per l'indice di accordo, informativo come sopra
+    wind_kt_icon2i: record.windByModel?.icon2i.speedKt ?? null,
+    wind_kt_iconeu: record.windByModel?.iconeu.speedKt ?? null,
+    wind_kt_ecmwf: record.windByModel?.ecmwf.speedKt ?? null,
+    wind_dir_icon2i_deg: record.windByModel?.icon2i.dirDeg ?? null,
+    wind_dir_iconeu_deg: record.windByModel?.iconeu.dirDeg ?? null,
+    wind_dir_ecmwf_deg: record.windByModel?.ecmwf.dirDeg ?? null,
     is_missing: allNull(values),
   };
 }

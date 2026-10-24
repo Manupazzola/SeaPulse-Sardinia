@@ -38,6 +38,17 @@ describe("pipeline mare", () => {
     expect(b).toMatchObject({ time: "2026-10-01T00:00", oceanCurrentVelocityKmh: 0.6, oceanCurrentDirectionDeg: 95 });
   });
 
+  it("ECMWF WAM solo se c'è nel file (indice di accordo)", () => {
+    expect(marineRecordsFromPipeline(result, cellKey(3))[0].waveHeightWamM).toBeUndefined();
+    const withWam: PipelineMarine = {
+      ...result,
+      points: { [cellKey(3)]: { ...sea(1.2), waveHeightWamM: [1.5, null] } },
+    };
+    const [a, b] = marineRecordsFromPipeline(withWam, cellKey(3));
+    expect(a.waveHeightWamM).toBe(1.5);
+    expect(b.waveHeightWamM).toBeNull();
+  });
+
   it("griglia della mappa: i punti a terra vengono riempiti dai vicini", () => {
     const g = waveGridFromPipeline(result);
     expect(g.times).toEqual(["2026-09-30T23", "2026-10-01T00"]);

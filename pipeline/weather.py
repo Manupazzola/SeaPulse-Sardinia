@@ -8,6 +8,9 @@ Meteo da dati aperti (uso commerciale ammesso, con citazione), al posto di Open-
 Per ogni punto richiesto (celle del cron + griglia della mappa) produce una serie
 ORA PER ORA: vento (kt e direzione di provenienza), nuvole %, pioggia mm/h,
 temperatura °C, codice meteo WMO (95-99 = temporale; ECMWF non lo fornisce).
+Per le celle del cron anche il vento di OGNI modello sulle ore che copre (ICON-EU ed
+ECMWF scaricano solo u/v anche sulle ore prima della loro fascia): serve all'indice
+di accordo tra modelli (src/lib/engine/modelAgreement.ts), non alla serie fusa.
 Dove una fonte ha passi di 3-6 ore, i valori continui si interpolano linearmente,
 la pioggia si spalma uniformemente sulle ore dell'intervallo, il codice meteo si
 prende dal passo più vicino.
@@ -168,8 +171,12 @@ def icon2i(points):
     return run, out
 
 
-def iconeu(points, after):
-    """ICON-EU dall'ultima corsa disponibile, solo i passi validi DOPO `after`."""
+WIND_VARS = ("u", "v")
+
+
+def iconeu(points, after, wind_after):
+    """ICON-EU dall'ultima corsa disponibile: passi validi DOPO `after`, e per il solo
+    vento (confronto tra modelli) anche quelli DOPO `wind_after`."""
     best = None
     for hh in ("21", "18", "15", "12", "09", "06", "03", "00"):
         names = [l for l in links(f"{ICONEU_BASE}{hh}/ww/") if l.endswith("_120_WW.grib2.bz2")]
@@ -180,12 +187,14 @@ def iconeu(points, after):
     if best is None:
         raise RuntimeError("Nessuna corsa ICON-EU completa")
     run_t = datetime.strptime(best, "%Y%m%d%H").replace(tzinfo=timezone.utc)
-    steps = [s for s in list(range(0, 79)) + list(range(81, 121, 3)) if run_t + timedelta(hours=s) > after]
+    every = list(range(0, 79)) + list(range(81, 121, 3))
+    steps = [s for s in every if run_t + timedelta(hours=s) > after]
     # per la pioggia accumulata serve anche il passo precedente al primo usato
     all_steps = sorted(set(steps) | {max(0, (steps[0] - (1 if steps[0] <= 78 else 3)))}) if steps else []
+    wind_steps = sorted(set(all_steps) | {s for s in every if run_t + timedelta(hours=s) > wind_after})
     out, sampler = {v: {} for v in ICONEU_VARS}, None
     for var, name in ICONEU_VARS.items():
-        for s in all_steps:
+        for s in wind_steps if var in WIND_VARS else all_steps:
             url = f"{ICONEU_BASE}{best[8:]}/{name}/icon-eu_europe_regular-lat-lon_single-level_{best}_{s:03d}_{name.upper()}.grib2.bz2"
             for h, valid in iter_messages(bz2.decompress(get(url))):
                 sampler = sampler or Sampler(h, points)
@@ -193,8 +202,9 @@ def iconeu(points, after):
     return best, out
 
 
-def ecmwf(points, after):
-    """ECMWF IFS 0.25° (dati aperti), passi validi DOPO `after` fino a HOURS dall'inizio."""
+def ecmwf(points, after, wind_after):
+    """ECMWF IFS 0.25° (dati aperti), passi validi DOPO `after` fino a HOURS dall'inizio;
+    per il solo vento (confronto tra modelli) anche quelli DOPO `wind_after`."""
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     base = None
     for run_t in (today + timedelta(hours=12), today, today - timedelta(hours=12), today - timedelta(hours=24)):
@@ -207,12 +217,15 @@ def ecmwf(points, after):
             continue
     if base is None:
         raise RuntimeError("Nessuna corsa ECMWF disponibile")
-    steps = [s for s in list(range(0, 145, 3)) + list(range(150, 205, 6)) if run_t + timedelta(hours=s) > after]
+    every = list(range(0, 145, 3)) + list(range(150, 205, 6))
+    steps = [s for s in every if run_t + timedelta(hours=s) > after]
     first = steps[0]
     prev = first - (3 if first <= 144 else 6)
-    wanted = set(ECMWF_VARS.values())
+    main_steps = set(steps) | ({prev} if prev >= 0 else set())
+    wind_only = {s for s in every if run_t + timedelta(hours=s) > wind_after} - main_steps
     out, sampler = {v: {} for v in ECMWF_VARS}, None
-    for s in sorted(set(steps) | ({prev} if prev >= 0 else set())):
+    for s in sorted(main_steps | wind_only):
+        wanted = {ECMWF_VARS[v] for v in WIND_VARS} if s in wind_only else set(ECMWF_VARS.values())
         idx = [json.loads(l) for l in get_ecmwf(f"{base}-{s}h-oper-fc.index").decode().splitlines() if l.strip()]
         for e in idx:
             if e.get("param") in wanted and e.get("levtype") == "sfc":
@@ -249,11 +262,17 @@ def main(points_path, out_path):
     # Ripiego automatico: ogni fonte cade da sola, le altre coprono quel che possono.
     # Dove nessuna fonte arriva il dato resta mancante (null → "—"), mai inventato.
     day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    wind_after = day_start - timedelta(hours=1)
     run2i, a, err2i = attempt("ICON-2I", lambda: icon2i(points), ICON2I_VARS)
-    after_eu = max(a["u"]) if a["u"] else day_start - timedelta(hours=1)
-    runeu, b, erreu = attempt("ICON-EU", lambda: iconeu(points, after=after_eu), ICONEU_VARS)
+    after_eu = max(a["u"]) if a["u"] else wind_after
+    runeu, b, erreu = attempt("ICON-EU", lambda: iconeu(points, after=after_eu, wind_after=wind_after), ICONEU_VARS)
+    # vento intero di ogni modello per il confronto; la serie fusa usa solo la sua fascia
+    wind_by_model = {"icon2i": a, "iconeu": {k: b[k] for k in WIND_VARS}}
+    b = {**b, **{k: {t: x for t, x in b[k].items() if t > after_eu} for k in WIND_VARS}}
     after_ec = max(b["u"]) if b["u"] else after_eu
-    runec, c, errec = attempt("ECMWF", lambda: ecmwf(points, after=after_ec), ECMWF_VARS)
+    runec, c, errec = attempt("ECMWF", lambda: ecmwf(points, after=after_ec, wind_after=wind_after), ECMWF_VARS)
+    wind_by_model["ecmwf"] = {k: c[k] for k in WIND_VARS}
+    c = {**c, **{k: {t: x for t, x in c[k].items() if t > after_ec} for k in WIND_VARS}}
     failed = {k: e for k, e in (("icon2i", err2i), ("iconeu", erreu), ("ecmwf", errec)) if e}
 
     starts = [min(d["u"]) for d in (a, b, c) if d["u"]]
@@ -290,6 +309,11 @@ def main(points_path, out_path):
         return samples[s0] * (1 - w) + samples[s1] * w
 
     series = {k: [interp(v, t) for t in hours] for k, v in cont.items()}
+    # vento per modello, ora per ora (passi di 3-6 h interpolati come sopra; fuori dalla
+    # fascia del modello NaN = null). Solo per le celle del cron: la mappa non lo usa.
+    model_series = {
+        m: {k: [interp(d[k], t) for t in hours] for k in WIND_VARS} for m, d in wind_by_model.items()
+    }
 
     # pioggia: intervalli di ogni fonte, ogni fonte solo dove le precedenti non arrivano
     precip = np.full((len(hours), n), np.nan)
@@ -330,11 +354,13 @@ def main(points_path, out_path):
         "errors": failed,
         "points": {},
     }
+    def wind(u_series, v_series, k):
+        u = np.array([s[k] for s in u_series])
+        v = np.array([s[k] for s in v_series])
+        return np.hypot(u, v) * 1.943844, (np.degrees(np.arctan2(-u, -v)) + 360) % 360
+
     for k, p in enumerate(points):
-        u = np.array([s[k] for s in series["u"]])
-        v = np.array([s[k] for s in series["v"]])
-        speed = np.hypot(u, v) * 1.943844
-        direction = (np.degrees(np.arctan2(-u, -v)) + 360) % 360
+        speed, direction = wind(series["u"], series["v"], k)
         result["points"][p["key"]] = {
             "windKt": [r(x, 1) for x in speed],
             "windDirDeg": [r(x, 0) for x in direction],
@@ -343,6 +369,12 @@ def main(points_path, out_path):
             "tempC": [r(s[k] - 273.15, 1) for s in series["temp_k"]],
             "weatherCode": [r(x[k], 0) for x in ww],
         }
+        if p["key"].startswith("cell:"):
+            by_model = {}
+            for m, ms in model_series.items():
+                sp, di = wind(ms["u"], ms["v"], k)
+                by_model[m] = {"windKt": [r(x, 1) for x in sp], "windDirDeg": [r(x, 0) for x in di]}
+            result["points"][p["key"]]["windByModel"] = by_model
     json.dump(result, open(out_path, "w"), separators=(",", ":"))
     print(f"ok: {n} punti, {len(hours)} ore da {result['t0']} | corse {result['runs']}")
 

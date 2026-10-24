@@ -6,6 +6,7 @@ import { hourOffsetToTimestamp } from "./hourOffset";
 import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
 import { forecastReliability, type ForecastReliability } from "@/lib/engine/reliability";
+import { waveAgreement, windAgreement, type WaveAgreement, type WindAgreement } from "@/lib/engine/modelAgreement";
 import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
 import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
@@ -24,6 +25,8 @@ export type SpotDetailData = {
   seaCondition: SeaCondition | null;
   waterTempC: number | null;
   reliability: ForecastReliability;
+  /** Accordo tra modelli per quest'ora (null = meno di due modelli col dato). Non cambia i semafori. */
+  agreement: { wind: WindAgreement | null; wave: WaveAgreement | null };
   wetsuit: WetsuitRecommendation | null;
   /** Giudizio per livello (null = nessun dato di rischio per quel livello). */
   verdicts: ByLevel<LevelVerdict | null>;
@@ -89,14 +92,14 @@ export function useSpotDetail(
         supabase
           .from("forecast_cache_wind")
           .select(
-            "wind_speed_10m_kt, wind_direction_10m_deg, cloud_cover_pct, precipitation_mm, precipitation_probability_pct, is_missing",
+            "wind_speed_10m_kt, wind_direction_10m_deg, cloud_cover_pct, precipitation_mm, precipitation_probability_pct, is_missing, wind_kt_icon2i, wind_kt_iconeu, wind_kt_ecmwf, wind_dir_icon2i_deg, wind_dir_iconeu_deg, wind_dir_ecmwf_deg",
           )
           .eq("grid_cell_id", gridCellId)
           .eq("forecast_time", forecastTime)
           .maybeSingle(),
         supabase
           .from("forecast_cache_marine")
-          .select("sea_water_temperature_c, swell_wave_period_s, is_missing")
+          .select("sea_water_temperature_c, swell_wave_period_s, is_missing, wave_height_cmems_m, wave_height_wam_m")
           .eq("grid_cell_id", gridCellId)
           .eq("forecast_time", forecastTime)
           .maybeSingle(),
@@ -217,6 +220,14 @@ export function useSpotDetail(
           seaCondition,
           waterTempC,
           reliability: forecastReliability(hourOffset),
+          agreement: {
+            wind: windAgreement([
+              { speedKt: windRes.data?.wind_kt_icon2i ?? null, dirDeg: windRes.data?.wind_dir_icon2i_deg ?? null },
+              { speedKt: windRes.data?.wind_kt_iconeu ?? null, dirDeg: windRes.data?.wind_dir_iconeu_deg ?? null },
+              { speedKt: windRes.data?.wind_kt_ecmwf ?? null, dirDeg: windRes.data?.wind_dir_ecmwf_deg ?? null },
+            ]),
+            wave: waveAgreement(marineRes.data?.wave_height_cmems_m ?? null, marineRes.data?.wave_height_wam_m ?? null),
+          },
           wetsuit: waterTempC !== null ? wetsuitRecommendation(waterTempC) : null,
           verdicts,
           isMissing,
