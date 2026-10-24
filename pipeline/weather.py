@@ -191,7 +191,9 @@ def iconeu(points, after, wind_after):
     steps = [s for s in every if run_t + timedelta(hours=s) > after]
     # per la pioggia accumulata serve anche il passo precedente al primo usato
     all_steps = sorted(set(steps) | {max(0, (steps[0] - (1 if steps[0] <= 78 else 3)))}) if steps else []
-    wind_steps = sorted(set(all_steps) | {s for s in every if run_t + timedelta(hours=s) > wind_after})
+    # per il confronto basta un passo ogni 3 ore (come ECMWF), le ore in mezzo si
+    # interpolano: scaricarle tutte triplicava il tempo del passo (decisione dell'autore 24/10)
+    wind_steps = sorted(set(all_steps) | {s for s in every if s % 3 == 0 and run_t + timedelta(hours=s) > wind_after})
     out, sampler = {v: {} for v in ICONEU_VARS}, None
     for var, name in ICONEU_VARS.items():
         for s in wind_steps if var in WIND_VARS else all_steps:

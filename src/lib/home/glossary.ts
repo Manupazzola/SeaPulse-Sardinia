@@ -20,7 +20,7 @@ export const GLOSSARY = {
   affidabilita:
     "Quanto fidarsi della previsione: alta entro 24 ore, media fino a 3 giorni, bassa oltre. Più lontano guardi, più può cambiare.",
   accordo:
-    "Quanto si somigliano modelli diversi per quest'ora. Vento: ICON-2I, ICON-EU ed ECMWF; buono se differiscono al massimo di 4 kt e 30°, medio fino a 8 kt e 60° (sotto i 6 kt la direzione non conta). Onde: Copernicus ed ECMWF WAM; buono entro 0,3 m o il 25%, medio entro 0,6 m o il 50%. Se i modelli non sono d'accordo la previsione è meno sicura, anche a poche ore. Oltre i 5 giorni il vento ha un modello solo: —. Non cambia il semaforo.",
+    "Quanto si somigliano i modelli meteo sul vento per quest'ora: ICON-2I, ICON-EU ed ECMWF. Buono se differiscono al massimo di 4 kt e 30°, medio fino a 8 kt e 60° (sotto i 6 kt la direzione non conta), scarso oltre. Se i modelli non sono d'accordo la previsione è meno sicura, anche a poche ore. Oltre i 5 giorni c'è un modello solo: —. Non cambia il semaforo.",
 } as const;
 
 export type GlossaryKey = keyof typeof GLOSSARY;

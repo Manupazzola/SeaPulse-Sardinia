@@ -445,15 +445,15 @@ export function SpotSheet({
                 </footer>
               )}
             </WithInfo>
-            {/* solo informativo, testo neutro: non usa i colori del rischio e non cambia i semafori */}
+            {/* solo informativo, testo neutro: non usa i colori del rischio e non cambia i semafori.
+                Solo il vento: le onde (Copernicus vs WAM) hanno uno scarto fisso da capire prima
+                con le prove sul campo (decisione dell'autore 24/10); i dati restano nel DB. */}
             <WithInfo term="accordo">
               {(infoButton) => (
                 <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-3">
                   Accordo modelli
                   {infoButton}
-                  <span className="text-ink-2">
-                    vento {agreementLabel(data.agreement.wind)} · onde {agreementLabel(data.agreement.wave)}
-                  </span>
+                  <span className="text-ink-2">vento {agreementLabel(data.agreement.wind)}</span>
                 </p>
               )}
             </WithInfo>
