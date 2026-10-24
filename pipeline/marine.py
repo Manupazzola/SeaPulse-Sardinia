@@ -192,8 +192,10 @@ def main(points_path, out_path):
     # ECMWF WAM solo per le celle del cron (indice di accordo); passi di 3-6 h
     # interpolati linearmente sulle ore, fuori dalla corsa = null
     cells = [p for p in points if p["key"].startswith("cell:")]
+    started = datetime.now(timezone.utc)
     try:
         wam_run, wam_samples = wam(cells, t0, end)
+        print(f"ECMWF WAM: corsa {wam_run} in {(datetime.now(timezone.utc) - started).total_seconds():.0f} s")
         wam_error = None
     except Exception as e:  # noqa: BLE001 — l'indice è un extra: mai fermare il mare per lui
         wam_run, wam_samples, wam_error = None, {}, f"{type(e).__name__}: {e}"

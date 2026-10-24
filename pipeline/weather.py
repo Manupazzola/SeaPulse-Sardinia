@@ -248,8 +248,10 @@ def accumulated_to_intervals(acc):
 
 def attempt(name, fn, empty_vars):
     """Prova una fonte: (corsa, dati, errore). Se cade, dati vuoti e l'errore da segnalare (mai silenzioso)."""
+    start = time.monotonic()
     try:
         run, data = fn()
+        print(f"{name}: corsa {run} in {time.monotonic() - start:.0f} s")
         return run, data, None
     except Exception as e:  # noqa: BLE001 — qualunque guasto di una fonte non deve fermare le altre
         print(f"ATTENZIONE: fonte {name} non disponibile ({type(e).__name__}: {e}), si va avanti con le altre")
