@@ -22,7 +22,7 @@ import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
 import { ThunderAlertCard } from "./ThunderAlertCard";
 import { WithInfo } from "./InfoTip";
-import { DATA_CREDITS } from "@/lib/home/credits";
+import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT } from "@/lib/home/credits";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import { useModelStatus } from "@/lib/home/useModelStatus";
@@ -463,8 +463,8 @@ export function SpotSheet({
                     {c.label}
                   </a>
                 </span>
-              ))}{" "}
-              (CC BY 4.0)
+              ))}
+              . {DATA_LICENSE_TEXT} {MODEL_HORIZONS_TEXT}
             </p>
           </div>
         </div>
