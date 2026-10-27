@@ -3,6 +3,9 @@ import type { DailySunTimes } from "@/lib/forecast/types";
 import { hourOffsetToDate } from "./hourOffset";
 import { computeTrend, type Trend } from "./trend";
 
+/** Oltre questa durata una finestra copre più giorni: alba e tramonto di uno solo sarebbero fuorvianti. */
+const MAX_SUN_LINE_MINUTES = 24 * 60;
+
 export type DaylightStatus = "full" | "partial" | "none";
 
 export type BestWindowSummary = BestWindow & {
@@ -63,6 +66,11 @@ export function summarizeWindows(
       waveHeightByHourOffset.get(firstHour) ?? null,
       waveHeightByHourOffset.get(lastHour) ?? null,
     );
+
+    // finestra di più giorni: nessun alba/tramonto da mostrare (il giudizio sulla luce resta in `daylight`)
+    if (w.durationMinutes > MAX_SUN_LINE_MINUTES) {
+      return { ...w, daylight, trend, sunriseMs: null, sunsetMs: null, lightFromMs: null, lightUntilMs: null };
+    }
 
     // il buio tocca l'inizio (prima dell'alba) e/o la fine (dopo il tramonto)
     const lightFromMs = daylight === "partial" && sunriseMs !== null && startMs < sunriseMs ? sunriseMs : null;

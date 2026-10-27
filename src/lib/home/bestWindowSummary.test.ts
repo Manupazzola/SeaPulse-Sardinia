@@ -64,6 +64,16 @@ describe("summarizeWindows", () => {
     expect(result[0].sunsetMs).toBeNull();
   });
 
+  it("finestra oltre le 24 ore: niente alba/tramonto (coprirebbe più giorni)", () => {
+    const samples = Array.from({ length: 30 }, (_, i) => 5 + i);
+    const result = summarizeWindows([window(5, 35, samples)], sunTimes, new Map(), NOW);
+    expect(result[0].daylight).not.toBe("none");
+    expect(result[0].sunriseMs).toBeNull();
+    expect(result[0].sunsetMs).toBeNull();
+    expect(result[0].lightFromMs).toBeNull();
+    expect(result[0].lightUntilMs).toBeNull();
+  });
+
   it("calcola il trend confrontando altezza onda al primo e ultimo campione", () => {
     const heights = new Map([
       [9, 0.5],
