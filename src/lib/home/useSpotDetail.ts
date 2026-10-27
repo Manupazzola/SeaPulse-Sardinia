@@ -9,6 +9,7 @@ import { forecastReliability, type ForecastReliability } from "@/lib/engine/reli
 import { waveAgreement, windAgreement, type WaveAgreement, type WindAgreement } from "@/lib/engine/modelAgreement";
 import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
 import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
+import { RAIN_LOOKAHEAD_HOURS, lightRainNotice, rainAlert, type RainAlert } from "@/lib/engine/heavyRain";
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
 import { isFeatureUnlocked } from "./featureGates";
@@ -39,6 +40,10 @@ export type SpotDetailData = {
   precipitationProbabilityPct: number | null;
   /** Avviso temporale per l'ora scelta e le 6 successive (null = nessuno). Non cambia i semafori. */
   thunder: ThunderAlert | null;
+  /** Pioggia forte/intensa nelle prossime ore: avviso aperto a tutti, anche se nuvole/pioggia sono dietro login. */
+  rain: RainAlert | null;
+  /** Qualsiasi pioggia nelle prossime ore (consiglio): solo registrati, come le metriche pioggia. */
+  lightRain: RainAlert | null;
 };
 
 export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean };
@@ -124,10 +129,10 @@ export function useSpotDetail(
           .in("variable_code", ["vento_onshore", "vento_crossshore", "vento_offshore"]),
         supabase
           .from("forecast_cache_wind")
-          .select("forecast_time, weather_code")
+          .select("forecast_time, weather_code, precipitation_mm")
           .eq("grid_cell_id", gridCellId)
           .gte("forecast_time", forecastTime)
-          .lte("forecast_time", hourOffsetToTimestamp(hourOffset + THUNDER_LOOKAHEAD_HOURS)),
+          .lte("forecast_time", hourOffsetToTimestamp(hourOffset + Math.max(THUNDER_LOOKAHEAD_HOURS, RAIN_LOOKAHEAD_HOURS))),
       ]);
       if (cancelled) return;
 
@@ -164,6 +169,14 @@ export function useSpotDetail(
       const codesByOffset = Array.from(
         { length: THUNDER_LOOKAHEAD_HOURS + 1 },
         (_, i) => codeByTime.get(new Date(hourOffsetToTimestamp(hourOffset + i)).getTime()) ?? null,
+      );
+
+      const mmByTime = new Map(
+        (codesRes.data ?? []).map((r) => [new Date(r.forecast_time).getTime(), r.precipitation_mm]),
+      );
+      const rainByOffset = Array.from(
+        { length: RAIN_LOOKAHEAD_HOURS + 1 },
+        (_, i) => mmByTime.get(new Date(hourOffsetToTimestamp(hourOffset + i)).getTime()) ?? null,
       );
 
       const riskRows = riskRes.data ?? [];
@@ -236,6 +249,8 @@ export function useSpotDetail(
           precipitationMm,
           precipitationProbabilityPct,
           thunder: thunderAlert(codesByOffset),
+          rain: rainAlert(rainByOffset),
+          lightRain: isFeatureUnlocked("cloudsRain", loggedIn) ? lightRainNotice(rainByOffset) : null,
         },
       });
     })();

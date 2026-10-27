@@ -20,6 +20,7 @@ import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
 import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
+import { RainAlertCard } from "./RainAlertCard";
 import { ThunderAlertCard } from "./ThunderAlertCard";
 import { WithInfo } from "./InfoTip";
 import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT } from "@/lib/home/credits";
@@ -320,6 +321,11 @@ export function SpotSheet({
           </div>
 
           {data.thunder && <ThunderAlertCard alert={data.thunder} hourOffset={hourOffset} />}
+          {data.rain ? (
+            <RainAlertCard alert={data.rain} hourOffset={hourOffset} />
+          ) : (
+            data.lightRain && <RainAlertCard alert={data.lightRain} hourOffset={hourOffset} />
+          )}
 
           {/* Dati principali: label → valore → unità → contesto */}
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">

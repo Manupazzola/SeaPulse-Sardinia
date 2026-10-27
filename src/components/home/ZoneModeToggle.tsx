@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import type { ZoneMode } from "./MapView";
 
 type Props = {
   mode: ZoneMode;
   onChange: (mode: ZoneMode) => void;
+  /** Utente con account: senza, il livello nuvole/pioggia propone il login. */
+  loggedIn: boolean;
+  onLoginRequest: () => void;
   /** Contenuto sopra il bottone (es. legenda nuvole), nascosto a menu aperto
    *  così le voci non ci finiscono sopra mescolandosi. */
   above?: ReactNode;
@@ -35,7 +39,7 @@ const OPTIONS: {
  * un menu verticale animato con le tre voci. Si chiude scegliendo, toccando
  * fuori o con Esc.
  */
-export function ZoneModeToggle({ mode, onChange, above }: Props) {
+export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingChange = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +75,10 @@ export function ZoneModeToggle({ mode, onChange, above }: Props) {
   const choose = (m: ZoneMode) => {
     setOpen(false);
     if (m === mode) return;
+    if (m === "sky" && !isFeatureUnlocked("cloudsRain", loggedIn)) {
+      pendingChange.current = setTimeout(onLoginRequest, CLOSE_MS);
+      return;
+    }
     if (pendingChange.current) clearTimeout(pendingChange.current);
     pendingChange.current = setTimeout(() => onChange(m), CLOSE_MS);
   };
@@ -127,6 +135,9 @@ export function ZoneModeToggle({ mode, onChange, above }: Props) {
               >
                 <Icon />
                 {label}
+                {m === "sky" && !isFeatureUnlocked("cloudsRain", loggedIn) && (
+                  <span className="text-[11px] text-ink-3">· accedi</span>
+                )}
               </button>
             );
           })}

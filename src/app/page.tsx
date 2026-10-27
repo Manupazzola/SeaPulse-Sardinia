@@ -28,7 +28,7 @@ import { dayIndexFromNow, trackEvent } from "@/lib/analytics/analytics";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
-  const [zoneMode, setZoneMode] = useState<ZoneMode>("wind");
+  const [chosenZoneMode, setZoneMode] = useState<ZoneMode>("wind");
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [sliderOpen, setSliderOpen] = useState(false);
@@ -37,6 +37,8 @@ export default function Home() {
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
   const { user } = useAuth();
+  // Uscendo dall'account il livello nuvole/pioggia (solo registrati) torna al vento.
+  const zoneMode: ZoneMode = !user && chosenZoneMode === "sky" ? "wind" : chosenZoneMode;
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
   const profileState = useProfile(user);
   const session = useSession(user);
@@ -151,6 +153,8 @@ export default function Home() {
         <ZoneModeToggle
           mode={zoneMode}
           onChange={setZoneMode}
+          loggedIn={!!user}
+          onLoginRequest={() => setAuthOpen(true)}
           above={
             zoneMode === "sky" ? (
               <SkyLegend loading={grid.loading} error={grid.error} />
