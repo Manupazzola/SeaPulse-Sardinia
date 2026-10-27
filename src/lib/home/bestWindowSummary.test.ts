@@ -38,6 +38,32 @@ describe("summarizeWindows", () => {
     expect(result[0].daylight).toBe("partial");
   });
 
+  it("riporta alba e tramonto del giorno della finestra", () => {
+    const result = summarizeWindows([window(9, 13, [9, 10, 11, 12])], sunTimes, new Map(), NOW);
+    expect(result[0].sunriseMs).toBe(Date.parse("2026-09-17T05:00:00Z"));
+    expect(result[0].sunsetMs).toBe(Date.parse("2026-09-17T18:00:00Z"));
+    expect(result[0].lightFromMs).toBeNull();
+    expect(result[0].lightUntilMs).toBeNull();
+  });
+
+  it("finestra che attraversa l'alba: luce dalle 05:00", () => {
+    const result = summarizeWindows([window(4, 6, [4, 5])], sunTimes, new Map(), NOW);
+    expect(result[0].lightFromMs).toBe(Date.parse("2026-09-17T05:00:00Z"));
+    expect(result[0].lightUntilMs).toBeNull();
+  });
+
+  it("finestra che attraversa il tramonto: luce fino alle 18:00", () => {
+    const result = summarizeWindows([window(17, 19, [17, 18])], sunTimes, new Map(), NOW);
+    expect(result[0].lightUntilMs).toBe(Date.parse("2026-09-17T18:00:00Z"));
+    expect(result[0].lightFromMs).toBeNull();
+  });
+
+  it("finestra notturna: nessun alba/tramonto", () => {
+    const result = summarizeWindows([window(1, 3, [1, 2])], sunTimes, new Map(), NOW);
+    expect(result[0].sunriseMs).toBeNull();
+    expect(result[0].sunsetMs).toBeNull();
+  });
+
   it("calcola il trend confrontando altezza onda al primo e ultimo campione", () => {
     const heights = new Map([
       [9, 0.5],

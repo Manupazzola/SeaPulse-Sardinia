@@ -1,7 +1,7 @@
 "use client";
 
 import type { BestWindowState } from "@/lib/home/useBestWindow";
-import { formatHourLabel } from "@/lib/home/hourOffset";
+import { formatClock, formatHourLabel } from "@/lib/home/hourOffset";
 import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { useInfoTip } from "./InfoTip";
@@ -69,26 +69,40 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
 }
 
 function WindowRow({ window: w }: { window: BestWindowSummary }) {
+  const lightNote = [
+    w.lightFromMs !== null ? `luce dalle ${formatClock(w.lightFromMs)}` : null,
+    w.lightUntilMs !== null ? `luce fino alle ${formatClock(w.lightUntilMs)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <li className="flex items-baseline gap-2 py-1.5">
-      <span className="tabular flex-1 text-[13px] font-semibold text-ink">
-        {formatHourLabel(w.startHourOffset)}
-        <span className="px-1 text-ink-3">→</span>
-        {formatHourLabel(w.endHourOffset)}
-      </span>
-      <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
-      {w.daylight === "partial" && (
-        <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
-          ☾
+    <li className="py-1.5">
+      <div className="flex items-baseline gap-2">
+        <span className="tabular flex-1 text-[13px] font-semibold text-ink">
+          {formatHourLabel(w.startHourOffset)}
+          <span className="px-1 text-ink-3">→</span>
+          {formatHourLabel(w.endHourOffset)}
         </span>
-      )}
-      {w.trend && w.trend !== "stabile" && (
-        <span
-          className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
-          aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
-        >
-          {w.trend === "crescita" ? "↑" : "↓"}
-        </span>
+        <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
+        {w.daylight === "partial" && (
+          <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
+            ☾
+          </span>
+        )}
+        {w.trend && w.trend !== "stabile" && (
+          <span
+            className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
+            aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
+          >
+            {w.trend === "crescita" ? "↑" : "↓"}
+          </span>
+        )}
+      </div>
+      {w.sunriseMs !== null && w.sunsetMs !== null && (
+        <p className="tabular mt-0.5 text-[11px] text-ink-3">
+          Alba {formatClock(w.sunriseMs)} · Tramonto {formatClock(w.sunsetMs)}
+          {lightNote && <span className="text-ink-2"> · {lightNote}</span>}
+        </p>
       )}
     </li>
   );

@@ -18,6 +18,7 @@ import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
+import { daySunLabels } from "@/lib/home/daylightLabel";
 import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
 import { HourStepper } from "./HourStepper";
 import { RainAlertCard } from "./RainAlertCard";
@@ -132,6 +133,8 @@ export function SpotSheet({
   // a zoom 15 una tessera copre il doppio: 200 px mantengono la stessa inquadratura della miniatura
   const thumbTilePx = thumbFallback ? 200 : 100;
   const bestWindow = useBestWindow(spotId);
+  // alba e tramonto del giorno guardato sullo slider (calcolati, ora italiana)
+  const daySun = windNow.data ? daySunLabels(windNow.data.lat, windNow.data.lng, hourOffset) : null;
   const modelStatus = useModelStatus();
   // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
   const reviewsPreview = useSpotReviews(spotId, 2);
@@ -325,6 +328,16 @@ export function SpotSheet({
             <RainAlertCard alert={data.rain} hourOffset={hourOffset} />
           ) : (
             data.lightRain && <RainAlertCard alert={data.lightRain} hourOffset={hourOffset} />
+          )}
+
+          {daySun && (
+            <p className="tabular flex items-center justify-center gap-3 text-[12px] text-ink-2">
+              <span>Alba {daySun.sunrise}</span>
+              <span className="text-ink-3" aria-hidden>
+                ·
+              </span>
+              <span>Tramonto {daySun.sunset}</span>
+            </p>
           )}
 
           {/* Dati principali: label → valore → unità → contesto */}

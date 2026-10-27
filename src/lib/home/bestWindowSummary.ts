@@ -10,6 +10,12 @@ export type BestWindowSummary = BestWindow & {
   daylight: DaylightStatus;
   /** Onda in crescita/calo dal primo all'ultimo campione della finestra. */
   trend: Trend;
+  /** Alba e tramonto (ms) del giorno che la finestra copre di più; null se è tutta col buio. */
+  sunriseMs: number | null;
+  sunsetMs: number | null;
+  /** Finestra 'partial': da quando c'è luce / fino a quando c'è luce (ms), se il buio tocca l'inizio o la fine. */
+  lightFromMs: number | null;
+  lightUntilMs: number | null;
 };
 
 function overlapMs(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
@@ -34,10 +40,19 @@ export function summarizeWindows(
     const totalMs = endMs - startMs;
 
     let daylightMs = 0;
+    let bestOverlapMs = 0;
+    let sunriseMs: number | null = null;
+    let sunsetMs: number | null = null;
     for (const day of sunTimes) {
-      const sunriseMs = new Date(`${day.sunrise}Z`).getTime();
-      const sunsetMs = new Date(`${day.sunset}Z`).getTime();
-      daylightMs += overlapMs(startMs, endMs, sunriseMs, sunsetMs);
+      const dayRiseMs = new Date(`${day.sunrise}Z`).getTime();
+      const daySetMs = new Date(`${day.sunset}Z`).getTime();
+      const overlap = overlapMs(startMs, endMs, dayRiseMs, daySetMs);
+      daylightMs += overlap;
+      if (overlap > bestOverlapMs) {
+        bestOverlapMs = overlap;
+        sunriseMs = dayRiseMs;
+        sunsetMs = daySetMs;
+      }
     }
 
     const daylight: DaylightStatus = daylightMs <= 0 ? "none" : daylightMs >= totalMs - 1 ? "full" : "partial";
@@ -49,6 +64,10 @@ export function summarizeWindows(
       waveHeightByHourOffset.get(lastHour) ?? null,
     );
 
-    return { ...w, daylight, trend };
+    // il buio tocca l'inizio (prima dell'alba) e/o la fine (dopo il tramonto)
+    const lightFromMs = daylight === "partial" && sunriseMs !== null && startMs < sunriseMs ? sunriseMs : null;
+    const lightUntilMs = daylight === "partial" && sunsetMs !== null && endMs > sunsetMs ? sunsetMs : null;
+
+    return { ...w, daylight, trend, sunriseMs, sunsetMs, lightFromMs, lightUntilMs };
   });
 }

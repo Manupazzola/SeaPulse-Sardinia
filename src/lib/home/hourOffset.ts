@@ -66,6 +66,16 @@ export function formatTimeLabel(offset: number, now: Date = new Date()): string 
   return timeInZone.format(hourOffsetToDate(offset, now));
 }
 
+/** Orario (ora italiana) di un istante in millisecondi, es. "07:12". */
+export function formatClock(ms: number): string {
+  return timeInZone.format(new Date(ms));
+}
+
+/** Giorno di calendario italiano ("YYYY-MM-DD") dell'ora `offset`. */
+export function italianDayKey(offset: number, now: Date = new Date()): string {
+  return dayKey(hourOffsetToDate(offset, now));
+}
+
 /**
  * Etichetta breve per lo slider (ora italiana), es. "Oggi 14:00" / "dom 08:00".
  * Giorno e orario sempre nello STESSO fuso: calcolare il giorno in un fuso e
