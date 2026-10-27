@@ -30,12 +30,16 @@ describe("rainAlert", () => {
 });
 
 describe("lightRainNotice", () => {
-  it("da 0,1 mm/h; sotto è rumore", () => {
-    expect(lightRainNotice([0, 0.05, 0.09, null])).toBeNull();
-    expect(lightRainNotice([0, 0.1, 0.4, 0])).toEqual({ kind: "soon", fromOffset: 1, toOffset: 2, level: "light" });
+  it("serve una pioggia che dura: 2 ore di fila ≥ 0,3 mm/h", () => {
+    expect(lightRainNotice([0, 0.5, 0, 0.5, 0, 0.29, 0.29])).toBeNull();
+    expect(lightRainNotice([0, 0.3, 0.2, 0.3])).toBeNull();
+    expect(lightRainNotice([0, 0.3, 0.4, 0])).toEqual({ kind: "soon", fromOffset: 1, toOffset: 2, level: "light" });
+  });
+  it("salta uno spruzzo isolato e trova il blocco dopo", () => {
+    expect(lightRainNotice([0.6, 0, 0.5, 0.5, 0.5])).toEqual({ kind: "soon", fromOffset: 2, toOffset: 4, level: "light" });
   });
   it("all'ora scelta → 'now'; oltre le 6 ore non avvisa", () => {
-    expect(lightRainNotice([1, 0])?.kind).toBe("now");
-    expect(lightRainNotice([0, 0, 0, 0, 0, 0, 0, 1])).toBeNull();
+    expect(lightRainNotice([1, 1, 0])?.kind).toBe("now");
+    expect(lightRainNotice([0, 0, 0, 0, 0, 0, 0, 1, 1])).toBeNull();
   });
 });

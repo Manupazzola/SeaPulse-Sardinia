@@ -9,11 +9,14 @@
  */
 export const HEAVY_RAIN_MM_H = 8;
 /**
- * Pioggia qualsiasi (consiglio, non avviso): da 0,1 mm/h, perché i dati sono
- * arrotondati a 0,01 e meno è rumore del modello. Scelta di Claude per
- * "qualsiasi pioggia" (autore, 27/10): da confermare.
+ * "Pioggia prevista" (consiglio, non avviso): solo se è abbastanza sicura, cioè
+ * almeno LIGHT_RAIN_MIN_HOURS ore di fila a ≥ LIGHT_RAIN_MM_H mm/h. I dati non
+ * hanno una probabilità (`precipitation_probability_pct` non è mai riempita),
+ * quindi la "sicurezza" è la persistenza: esclude spruzzi isolati e rumore del
+ * modello. Scelta dell'autore (27/10): "2 ore di fila ≥ 0,3 mm/h".
  */
-export const LIGHT_RAIN_MM_H = 0.1;
+export const LIGHT_RAIN_MM_H = 0.3;
+export const LIGHT_RAIN_MIN_HOURS = 2;
 export const VERY_HEAVY_RAIN_MM_H = 10;
 
 /** Ore dopo quella scelta in cui la pioggia forte fa scattare l'avviso "in arrivo". */
@@ -57,8 +60,20 @@ export function rainAlert(mm: (number | null)[]): RainAlert | null {
   return { kind: b.kind, fromOffset: b.first, toOffset: b.last, level: veryHeavy ? "very-heavy" : "heavy" };
 }
 
-/** Come `rainAlert` ma per qualsiasi pioggia (≥ LIGHT_RAIN_MM_H): livello sempre "light". */
+/**
+ * Come `rainAlert` ma per la pioggia "sicura": il primo blocco di almeno
+ * LIGHT_RAIN_MIN_HOURS ore consecutive a ≥ LIGHT_RAIN_MM_H, livello sempre "light".
+ */
 export function lightRainNotice(mm: (number | null)[]): RainAlert | null {
-  const b = firstBlock(mm, (v) => v !== null && v >= LIGHT_RAIN_MM_H);
-  return b ? { kind: b.kind, fromOffset: b.first, toOffset: b.last, level: "light" } : null;
+  const isRain = (v: number | null) => v !== null && v >= LIGHT_RAIN_MM_H;
+  for (let start = 0; start <= RAIN_LOOKAHEAD_HOURS; start++) {
+    if (!isRain(mm[start])) continue;
+    let end = start;
+    while (end + 1 < mm.length && end + 1 <= RAIN_LOOKAHEAD_HOURS && isRain(mm[end + 1])) end++;
+    if (end - start + 1 >= LIGHT_RAIN_MIN_HOURS) {
+      return { kind: start === 0 ? "now" : "soon", fromOffset: start, toOffset: end, level: "light" };
+    }
+    start = end;
+  }
+  return null;
 }
