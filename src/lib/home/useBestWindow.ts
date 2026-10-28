@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
+import { windSeaExposure } from "@/lib/engine/windSea";
+import { capRiskColor } from "@/lib/engine/spotLevelCap";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { findBestWindows, THRESHOLD_TOLERANCE, type HourlyColorSample } from "@/lib/engine/bestWindow";
 import { summarizeWindows, type BestWindowSummary } from "./bestWindowSummary";
@@ -54,7 +56,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
       const spotRes = await supabase
         .from("spots")
         .select(
-          "lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, grid_cell_id",
+          "slug, lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, grid_cell_id",
         )
         .eq("id", spotId)
         .single();
@@ -109,6 +111,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         swellWindowWraps: spot.swell_window_wraps,
         bottomType: spot.bottom_type,
         hasAsinaraShielding: spot.has_asinara_shielding,
+        windSeaExposure: windSeaExposure(spot.slug),
       };
       const thresholdRows: ThresholdRow[] = (thresholdsRes.data ?? []).map((r) => ({
         sportId: r.sport_id,
@@ -165,7 +168,10 @@ export function useBestWindow(spotId: number | null): BestWindowState {
 
         SURF_LEVELS.forEach((_, i) => {
           const result = computeSurfHour(config, input, thresholdsByLevel[i], weights, THRESHOLD_TOLERANCE);
-          samplesByLevel[i].push({ hourOffset, color: result.risk.color });
+          samplesByLevel[i].push({ hourOffset, color: capRiskColor(spot.slug, SURF_LEVELS[i], result.risk.color, {
+              speedKt: input.windSpeedKt,
+              directionDeg: input.windDirectionDeg,
+            }) });
           // l'altezza derivata non dipende dal livello
           if (i === 0) waveHeightByHourOffset.set(hourOffset, result.derived.swellEffectiveHeightM);
         });

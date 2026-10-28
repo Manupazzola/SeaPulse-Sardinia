@@ -1,0 +1,49 @@
+import type { RiskColor } from "@/lib/supabase/enums";
+import { isWithinSwellWindow } from "./exposureWindow";
+
+type WindCap = {
+  color: RiskColor;
+  /** Settore di provenienza del vento, gradi [min, max] (a cavallo di 0 se min > max). */
+  windFromMinDeg: number;
+  windFromMaxDeg: number;
+  /** Vento minimo (nodi, incluso) da cui il tetto scatta. */
+  minWindKt: number;
+};
+
+/**
+ * Pericoli che il motore non misura (es. corrente), decisi dall'autore per spot e
+ * livello: con la condizione di vento indicata il colore non può essere migliore
+ * del tetto. Tetto "rosso" = rosso. Solo il colore finale: punteggio e veto
+ * del motore non cambiano.
+ *
+ * - platamona-torretta / principiante (28/10/2026, istruttore): con maestrale
+ *   la corrente in quel tratto porta via fino a 3 spiagge di distanza ⇒ rosso.
+ *   Soglia 15 kt scelta dall'autore. Settore NW 292,5°–337,5° PROVVISORIO: scelto
+ *   da Claude attorno al caso del 24/10 (vento 296–310°), l'autore non ha dato i
+ *   gradi. Il Surfer non cambia.
+ */
+const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
+  "platamona-torretta": {
+    principiante: { color: "rosso", windFromMinDeg: 292.5, windFromMaxDeg: 337.5, minWindKt: 15 },
+  },
+};
+
+const ORDER: Record<RiskColor, number> = { verde: 0, giallo: 1, rosso: 2 };
+
+export function capRiskColor(
+  slug: string,
+  levelCode: string,
+  color: RiskColor,
+  wind: { speedKt: number; directionDeg: number },
+): RiskColor {
+  const cap = WIND_CAPS[slug]?.[levelCode];
+  if (!cap) return color;
+  const inSector = isWithinSwellWindow(
+    wind.directionDeg,
+    cap.windFromMinDeg,
+    cap.windFromMaxDeg,
+    cap.windFromMinDeg > cap.windFromMaxDeg,
+  );
+  if (!inSector || wind.speedKt < cap.minWindKt) return color;
+  return ORDER[color] >= ORDER[cap.color] ? color : cap.color;
+}

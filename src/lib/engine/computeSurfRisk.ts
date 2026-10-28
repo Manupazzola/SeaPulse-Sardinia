@@ -7,6 +7,7 @@ import { windWaveToSwellRatio } from "./waveQuality";
 import { isWithinSwellWindow } from "./exposureWindow";
 import { evaluateThresholdWithTolerance } from "./thresholds";
 import { aggregateRisk } from "./score";
+import { combineWaveHeights, windSeaAtSpot } from "./windSea";
 import type { RiskAggregation, ThresholdBand, VariableColor, VariableWeight } from "@/types/engine";
 import type { SeaCondition } from "@/lib/supabase/enums";
 
@@ -17,6 +18,8 @@ export type SurfSpotConfig = {
   swellWindowWraps: boolean;
   bottomType: string;
   hasAsinaraShielding: boolean;
+  /** Quota di mare di vento che arriva a riva (0/assente = solo swell). Vedi windSea.ts. */
+  windSeaExposure?: number;
 };
 
 export type SurfHourlyInput = {
@@ -94,7 +97,17 @@ export function computeSurfHour(
     input.swellWaveDirectionDeg,
     config.hasAsinaraShielding,
   );
-  const perceivedHeightM = perceivedWaveHeight(swellEffectiveHeightM, config.bottomType);
+  // Mare di vento (solo spot con esposizione tarata): somma in energia allo swell.
+  // L'altezza mostrata, la soglia onda e il piatto usano il totale; energia e
+  // rapporto di qualità restano sul solo swell.
+  const windSeaM = windSeaAtSpot(
+    input.windWaveHeightM,
+    input.windDirectionDeg,
+    config.bearingDeg,
+    config.windSeaExposure ?? 0,
+  );
+  const waveHeightM = combineWaveHeights(swellEffectiveHeightM, windSeaM);
+  const perceivedHeightM = perceivedWaveHeight(waveHeightM, config.bottomType);
   const energyKj = waveEnergyKj(swellEffectiveHeightM, input.swellWavePeriodS);
   const sea = seaCondition(input.windSpeedKt, input.swellWavePeriodS);
 
@@ -132,7 +145,7 @@ export function computeSurfHour(
   }
 
   return {
-    derived: { swellEffectiveHeightM, energyKj, seaCondition: sea },
+    derived: { swellEffectiveHeightM: waveHeightM, energyKj, seaCondition: sea },
     risk,
   };
 }

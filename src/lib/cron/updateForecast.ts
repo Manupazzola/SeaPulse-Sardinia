@@ -1,5 +1,7 @@
 import "server-only";
 import type { MarineHourlyRecord, WindHourlyRecord, ForecastRequest } from "@/lib/forecast/types";
+import { windSeaExposure } from "@/lib/engine/windSea";
+import { capRiskColor } from "@/lib/engine/spotLevelCap";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { computeKayakHour, type KayakZoneConfig, type KayakHourlyInput } from "@/lib/engine/computeKayakRisk";
 import { buildKayakThresholdSet, buildSurfThresholdSet } from "./thresholdLookup";
@@ -140,6 +142,7 @@ export async function runForecastUpdate(
       swellWindowWraps: spot.swellWindowWraps,
       bottomType: spot.bottomType,
       hasAsinaraShielding: spot.hasAsinaraShielding,
+      windSeaExposure: windSeaExposure(spot.slug),
     };
 
     for (const [time, m] of marineMap) {
@@ -206,7 +209,10 @@ export async function runForecastUpdate(
           sport_id: "surf",
           level_code: level,
           forecast_time: forecastTime,
-          color: result.risk.color,
+          color: capRiskColor(spot.slug, level, result.risk.color, {
+            speedKt: input.windSpeedKt,
+            directionDeg: input.windDirectionDeg,
+          }),
           score: result.risk.score,
           veto_triggered: result.risk.vetoTriggered,
           veto_reason: result.risk.vetoReason,
