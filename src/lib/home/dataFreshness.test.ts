@@ -34,6 +34,14 @@ describe("dataFreshness", () => {
     expect(f.staleNotice).toBeNull();
   });
 
+  it("ultimo aggiornamento dall'ora reale del giro (13:43 UTC), ore intere per difetto", () => {
+    expect(dataFreshness(base, at("2026-10-21T14:20:00Z")).updatedAgo).toBe("Ultimo aggiornamento meno di un'ora fa");
+    expect(dataFreshness(base, at("2026-10-21T14:43:00Z")).updatedAgo).toBe("Ultimo aggiornamento 1 ora fa");
+    expect(dataFreshness(base, at("2026-10-21T20:00:00Z")).updatedAgo).toBe("Ultimo aggiornamento 6 ore fa");
+    expect(dataFreshness(base, at("2026-10-21T13:00:00Z")).updatedAgo).toBe("Ultimo aggiornamento meno di un'ora fa"); // orologio indietro
+    expect(dataFreshness({ ...base, generatedAt: undefined }, at("2026-10-21T20:00:00Z")).updatedAgo).toBeNull();
+  });
+
   it("l'avviso non scatta a una distanza normale tra due giri (14,6 h)", () => {
     expect(dataFreshness(base, at("2026-10-21T13:43:00Z") + 14.6 * 3_600_000).staleNotice).toBeNull();
   });
@@ -46,6 +54,6 @@ describe("dataFreshness", () => {
 
   it("senza l'ora del giro nessun avviso e nessuna data inventata", () => {
     const f = dataFreshness({ t0: base.t0, degraded: [] }, at("2026-12-01T00:00:00Z"));
-    expect(f).toEqual({ bulletin: null, processed: null, staleNotice: null });
+    expect(f).toEqual({ bulletin: null, processed: null, staleNotice: null, updatedAgo: null });
   });
 });

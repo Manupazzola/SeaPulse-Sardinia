@@ -37,6 +37,14 @@ export default function Home() {
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
   const { user } = useAuth();
+  // Appena si accede (login o sessione ritrovata all'apertura) la mappa mostra le onde
+  // (scelta dell'autore 29/10); dopo resta il livello scelto. Aggiornato in render, non in un effetto.
+  const userId = user?.id ?? null;
+  const [seenUserId, setSeenUserId] = useState<string | null>(null);
+  if (userId !== seenUserId) {
+    setSeenUserId(userId);
+    if (userId && !seenUserId) setZoneMode("wave");
+  }
   // Uscendo dall'account il livello nuvole/pioggia (solo registrati) torna al vento.
   const zoneMode: ZoneMode = !user && chosenZoneMode === "sky" ? "wind" : chosenZoneMode;
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account

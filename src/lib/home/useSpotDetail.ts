@@ -12,6 +12,7 @@ import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
 import { RAIN_LOOKAHEAD_HOURS, lightRainNotice, rainAlert, type RainAlert } from "@/lib/engine/heavyRain";
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
+import { capReason } from "@/lib/engine/spotLevelCap";
 import { isFeatureUnlocked } from "./featureGates";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
@@ -46,7 +47,8 @@ export type SpotDetailData = {
   lightRain: RainAlert | null;
 };
 
-export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean };
+/** `capReason`: perché il colore è stato abbassato da un tetto per spot (spotLevelCap.ts), null = nessuno. */
+export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean; capReason: string | null };
 
 export type SpotDetailState = {
   loading: boolean;
@@ -83,7 +85,7 @@ export function useSpotDetail(
       dataSpot.current = spotId;
       const spotRes = await supabase
         .from("spots")
-        .select("bearing_deg, grid_cell_id")
+        .select("bearing_deg, grid_cell_id, slug")
         .eq("id", spotId)
         .single();
       if (cancelled) return;
@@ -186,7 +188,15 @@ export function useSpotDetail(
           return [
             level,
             row && !row.is_missing && row.color
-              ? { color: row.color as RiskColor, vetoTriggered: row.veto_triggered ?? false }
+              ? {
+                  color: row.color as RiskColor,
+                  vetoTriggered: row.veto_triggered ?? false,
+                  // stesso vento della riga di rischio (cron): il tetto si riconosce da qui
+                  capReason:
+                    windSpeedKt !== null && windDirectionDeg !== null && row.color === "rosso"
+                      ? capReason(spotRes.data.slug, level, { speedKt: windSpeedKt, directionDeg: windDirectionDeg })
+                      : null,
+                }
               : null,
           ];
         }),

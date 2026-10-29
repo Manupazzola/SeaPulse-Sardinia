@@ -54,6 +54,8 @@ export type DataFreshness = {
   processed: string | null;
   /** Avviso "Dati non aggiornati da X ore", null se i dati sono freschi o l'ora del giro non è nota. */
   staleNotice: string | null;
+  /** "Ultimo aggiornamento 3 ore fa" (dall'ora reale del giro), null se non nota. */
+  updatedAgo: string | null;
 };
 
 export function dataFreshness(status: ModelStatus, nowMs: number): DataFreshness {
@@ -63,12 +65,17 @@ export function dataFreshness(status: ModelStatus, nowMs: number): DataFreshness
   const processed = generatedMs !== null ? `Dati elaborati il ${formatMoment(new Date(generatedMs))}` : null;
 
   let staleNotice: string | null = null;
+  let updatedAgo: string | null = null;
   if (generatedMs !== null) {
     const ageMs = nowMs - generatedMs;
+    const ageHours = Math.floor(Math.max(0, ageMs) / 3_600_000);
+    updatedAgo = `Ultimo aggiornamento ${
+      ageHours === 0 ? "meno di un'ora fa" : `${ageHours} ${ageHours === 1 ? "ora" : "ore"} fa`
+    }`;
     if (ageMs > STALE_AFTER_MS) {
       const hours = Math.floor(ageMs / 3_600_000);
       staleNotice = `Dati non aggiornati da ${hours} ${hours === 1 ? "ora" : "ore"}: l'ultimo aggiornamento è del ${formatMoment(new Date(generatedMs))}. Le previsioni possono essere superate.`;
     }
   }
-  return { bulletin: bulletin ? `Bollettino ${bulletin}` : null, processed, staleNotice };
+  return { bulletin: bulletin ? `Bollettino ${bulletin}` : null, processed, staleNotice, updatedAgo };
 }

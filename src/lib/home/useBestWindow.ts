@@ -7,7 +7,8 @@ import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
 import { windSeaExposure } from "@/lib/engine/windSea";
 import { capRiskColor } from "@/lib/engine/spotLevelCap";
-import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
+import { computeSurfHour, type SurfSpotConfig } from "@/lib/engine/computeSurfRisk";
+import { validSurfInput, waveRiseTooFast } from "@/lib/engine/inputValidity";
 import { findBestWindows, THRESHOLD_TOLERANCE, type HourlyColorSample } from "@/lib/engine/bestWindow";
 import { summarizeWindows, type BestWindowSummary } from "./bestWindowSummary";
 import { SURF_LEVELS, type ByLevel } from "./surfLevel";
@@ -78,7 +79,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         supabase
           .from("forecast_cache_marine")
           .select(
-            "forecast_time, swell_wave_height_m, swell_wave_direction_deg, swell_wave_period_s, wind_wave_height_m, is_missing",
+            "forecast_time, wave_height_cmems_m, swell_wave_height_m, swell_wave_direction_deg, swell_wave_period_s, wind_wave_height_m, is_missing",
           )
           .eq("grid_cell_id", gridCellId)
           .gte("forecast_time", startTime)
@@ -143,28 +144,24 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         const w = windByTime.get(key);
         const m = marineByTime.get(key);
 
-        const hasAllInputs =
-          w &&
-          m &&
-          !w.is_missing &&
-          !m.is_missing &&
-          w.wind_speed_10m_kt !== null &&
-          w.wind_direction_10m_deg !== null &&
-          m.swell_wave_height_m !== null &&
-          m.swell_wave_direction_deg !== null &&
-          m.swell_wave_period_s !== null &&
-          m.wind_wave_height_m !== null;
-
-        if (!hasAllInputs) continue; // buco = interrompe la continuità, non un colore finto
-
-        const input: SurfHourlyInput = {
-          windSpeedKt: w.wind_speed_10m_kt as number,
-          windDirectionDeg: w.wind_direction_10m_deg as number,
-          swellWaveHeightM: m.swell_wave_height_m as number,
-          swellWaveDirectionDeg: m.swell_wave_direction_deg as number,
-          swellWavePeriodS: m.swell_wave_period_s as number,
-          windWaveHeightM: m.wind_wave_height_m as number,
-        };
+        // buco o valore assurdo = interrompe la continuità, non un colore finto
+        if (!w || !m || w.is_missing || m.is_missing) continue;
+        const prev = marineByTime.get(key - 3_600_000);
+        const heights = (r: typeof m) => ({
+          waveHeightM: r.wave_height_cmems_m,
+          swellWaveHeightM: r.swell_wave_height_m,
+          windWaveHeightM: r.wind_wave_height_m,
+        });
+        if (waveRiseTooFast(prev && heights(prev), heights(m))) continue;
+        const input = validSurfInput({
+          windSpeedKt: w.wind_speed_10m_kt,
+          windDirectionDeg: w.wind_direction_10m_deg,
+          swellWaveHeightM: m.swell_wave_height_m,
+          swellWaveDirectionDeg: m.swell_wave_direction_deg,
+          swellWavePeriodS: m.swell_wave_period_s,
+          windWaveHeightM: m.wind_wave_height_m,
+        });
+        if (!input) continue;
 
         SURF_LEVELS.forEach((_, i) => {
           const result = computeSurfHour(config, input, thresholdsByLevel[i], weights, THRESHOLD_TOLERANCE);

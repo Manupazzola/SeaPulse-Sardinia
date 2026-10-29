@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { capRiskColor } from "./spotLevelCap";
+import { capReason, capRiskColor } from "./spotLevelCap";
+
+describe("capReason", () => {
+  it("dice perché solo quando il tetto scatta", () => {
+    const maestrale = { speedKt: 17.3, directionDeg: 301 };
+    expect(capReason("platamona-torretta", "principiante", maestrale)).toBe("corrente estremamente forte");
+    expect(capReason("platamona-torretta", "principiante", { speedKt: 14.9, directionDeg: 301 })).toBeNull();
+    expect(capReason("platamona-torretta", "principiante", { speedKt: 20, directionDeg: 20 })).toBeNull();
+    expect(capReason("platamona-torretta", "praticante", maestrale)).toBeNull();
+    expect(capReason("porto-ferro", "principiante", maestrale)).toBeNull();
+  });
+});
 
 const T = "platamona-torretta";
 
@@ -19,6 +30,17 @@ describe("capRiskColor", () => {
   it("fuori dal settore NW il tetto non scatta", () => {
     expect(capRiskColor(T, "principiante", "verde", { speedKt: 20, directionDeg: 200 })).toBe("verde");
     expect(capRiskColor(T, "principiante", "verde", { speedKt: 20, directionDeg: 20 })).toBe("verde");
+  });
+
+  it("bordi del settore NW 292,5°–337,5° e direzioni fuori [0, 360)", () => {
+    const at = (directionDeg: number) => capRiskColor(T, "principiante", "verde", { speedKt: 20, directionDeg });
+    expect(at(292.5)).toBe("rosso");
+    expect(at(337.5)).toBe("rosso");
+    expect(at(292.4)).toBe("verde");
+    expect(at(337.6)).toBe("verde");
+    expect(at(-45)).toBe("rosso"); // = 315°
+    expect(at(675)).toBe("rosso"); // = 315°
+    expect(at(360)).toBe("verde"); // = 0°, N
   });
 
   it("Surfer e altri spot: invariati", () => {

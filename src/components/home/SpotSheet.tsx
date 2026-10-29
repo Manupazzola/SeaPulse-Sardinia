@@ -9,7 +9,6 @@ import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { isFeatureUnlocked } from "@/lib/home/featureGates";
-import { nextUpdateAt, formatCountdown } from "@/lib/home/nextUpdate";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
@@ -114,7 +113,6 @@ export function SpotSheet({
   onViewChange,
   onHourStep,
 }: Props) {
-  const [countdown, setCountdown] = useState("");
   const [view, setView] = useState<SheetView>("main");
   // punto (lat,lng) la cui tessera di dettaglio (zoom 16) manca: si ripiega sullo zoom 15
   const [thumbFallbackFor, setThumbFallbackFor] = useState("");
@@ -139,13 +137,6 @@ export function SpotSheet({
   // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
   const reviewsPreview = useSpotReviews(spotId, 2);
   const reviewsAll = useSpotReviews(view === "reviews" ? spotId : null, 20);
-
-  useEffect(() => {
-    const update = () => setCountdown(formatCountdown(nextUpdateAt()));
-    update();
-    const id = setInterval(update, 30_000);
-    return () => clearInterval(id);
-  }, []);
 
   const { data, loading, error } = detail;
 
@@ -254,6 +245,11 @@ export function SpotSheet({
                                 {verdict.vetoTriggered && (
                                   <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
                                     onda pericolosa
+                                  </span>
+                                )}
+                                {verdict.capReason && (
+                                  <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
+                                    {verdict.capReason}
                                   </span>
                                 )}
                               </>
@@ -457,7 +453,7 @@ export function SpotSheet({
                       ))}
                     </span>
                   </span>
-                  <span className="tabular">Aggiornamento tra {countdown}</span>
+                  {modelStatus.updatedAgo && <span className="tabular">{modelStatus.updatedAgo}</span>}
                 </footer>
               )}
             </WithInfo>

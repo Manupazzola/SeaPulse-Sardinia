@@ -200,6 +200,96 @@ describe("runForecastUpdate", () => {
     expect(zoneRisk.every((r) => r.is_missing === false)).toBe(true);
   });
 
+  it("un valore assurdo del modello (onda 40 m, vento 300 kt) rende l'ora mancante, non rossa", async () => {
+    const repo = makeFakeRepo();
+    const fetchMarine = vi.fn(async ({ latitude }: { latitude: number }) => {
+      const complete: MarineHourlyRecord = {
+        time: HOUR_1,
+        waveHeightM: 0.3,
+        waveDirectionDeg: 20,
+        swellWaveHeightM: 0.6,
+        swellWaveDirectionDeg: 20,
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0.1,
+        windWaveDirectionDeg: 20,
+        oceanCurrentVelocityKmh: 0.5,
+        oceanCurrentDirectionDeg: 90,
+        seaWaterTemperatureC: 20,
+      };
+      // cella A (spot surf): swell di 40 m; cella B (zona kayak): onda negativa
+      const absurd: MarineHourlyRecord =
+        latitude === 40.8
+          ? { ...complete, time: HOUR_2, swellWaveHeightM: 40 }
+          : { ...complete, time: HOUR_2, waveHeightM: -0.2 };
+      return [complete, absurd];
+    });
+    const fetchWind = vi.fn(async () => {
+      const complete: WindHourlyRecord = {
+        time: HOUR_1,
+        windSpeed10mKt: 5,
+        windDirection10mDeg: 20,
+        cloudCoverPct: 10,
+        precipitationMm: 0,
+        precipitationProbabilityPct: 5,
+        airTemperature2mC: 21,
+        weatherCode: 0,
+      };
+      return [{ ...complete, windDirection10mDeg: 360 }, { ...complete, time: HOUR_2, windSpeed10mKt: 300 }];
+    });
+
+    await runForecastUpdate(repo, { forecastDays: 1, fetchMarine, fetchWind });
+
+    const atHour = (time: string) => repo.riskWrites.filter((r) => r.forecast_time === `${time}Z`);
+    expect(atHour(HOUR_2).length).toBeGreaterThan(0);
+    expect(atHour(HOUR_2).every((r) => r.is_missing && r.veto_reason === "dati_mancanti")).toBe(true);
+    expect(repo.derivedWrites.find((r) => r.forecast_time === `${HOUR_2}Z`)?.is_missing).toBe(true);
+    // 360° (arrotondamento di 359,6°) è una direzione valida, non un buco
+    expect(atHour(HOUR_1).every((r) => r.is_missing === false)).toBe(true);
+  });
+
+  it("onda che sale di oltre 2 m in un'ora: quell'ora è mancante, la successiva (mare rimasto alto) torna valida", async () => {
+    const HOUR_3 = "2026-09-16T02:00";
+    const repo = makeFakeRepo();
+    const fetchMarine = vi.fn(async () => {
+      const base: MarineHourlyRecord = {
+        time: HOUR_1,
+        waveHeightM: 0.6,
+        waveDirectionDeg: 20,
+        swellWaveHeightM: 0.5,
+        swellWaveDirectionDeg: 20,
+        swellWavePeriodS: 10,
+        windWaveHeightM: 0.1,
+        windWaveDirectionDeg: 20,
+        oceanCurrentVelocityKmh: 0.5,
+        oceanCurrentDirectionDeg: 90,
+        seaWaterTemperatureC: 20,
+      };
+      const high = { ...base, waveHeightM: 3.2, swellWaveHeightM: 3.0 }; // +2,5 m su swell e totale
+      return [base, { ...high, time: HOUR_2 }, { ...high, time: HOUR_3 }];
+    });
+    const fetchWind = vi.fn(async () => {
+      const w: WindHourlyRecord = {
+        time: HOUR_1,
+        windSpeed10mKt: 5,
+        windDirection10mDeg: 20,
+        cloudCoverPct: 10,
+        precipitationMm: 0,
+        precipitationProbabilityPct: 5,
+        airTemperature2mC: 21,
+        weatherCode: 0,
+      };
+      return [w, { ...w, time: HOUR_2 }, { ...w, time: HOUR_3 }];
+    });
+
+    await runForecastUpdate(repo, { forecastDays: 1, fetchMarine, fetchWind });
+
+    const missingAt = (time: string) => repo.riskWrites.filter((r) => r.forecast_time === `${time}Z`).map((r) => r.is_missing);
+    expect(missingAt(HOUR_1).every((x) => x === false)).toBe(true);
+    expect(missingAt(HOUR_2).length).toBeGreaterThan(0);
+    expect(missingAt(HOUR_2).every((x) => x === true)).toBe(true); // spot surf e zona kayak
+    expect(missingAt(HOUR_3).every((x) => x === false)).toBe(true);
+  });
+
   it("isola il fallimento di una cella: le altre celle e le entità non collegate restano intatte", async () => {
     const repo = makeFakeRepo();
     const fetchMarine = vi.fn(async ({ latitude }: { latitude: number }) => {

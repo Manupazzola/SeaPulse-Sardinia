@@ -33,6 +33,11 @@ describe("windAgreement", () => {
     expect(windAgreement([w(10, 350), w(10, 15)])?.dirSpreadDeg).toBe(25);
   });
 
+  it("tre modelli attorno al nord (355°, 360°, 5°): 10° di scarto, buono", () => {
+    expect(windAgreement([w(10, 355), w(10, 360), w(10, 5)])).toMatchObject({ level: "buono", dirSpreadDeg: 10 });
+    expect(windAgreement([w(10, 360), w(10, 0)])?.dirSpreadDeg).toBe(0);
+  });
+
   it("sotto 6 kt in un modello la direzione non conta", () => {
     const r = windAgreement([w(3, 0), w(5, 180)]);
     expect(r).toMatchObject({ level: "buono", dirSpreadDeg: null });

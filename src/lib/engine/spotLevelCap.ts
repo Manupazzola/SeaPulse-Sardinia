@@ -8,6 +8,8 @@ type WindCap = {
   windFromMaxDeg: number;
   /** Vento minimo (nodi, incluso) da cui il tetto scatta. */
   minWindKt: number;
+  /** Perché, mostrato nella scheda accanto al semaforo (testo dell'autore). */
+  reason: string;
 };
 
 /**
@@ -24,26 +26,39 @@ type WindCap = {
  */
 const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
   "platamona-torretta": {
-    principiante: { color: "rosso", windFromMinDeg: 292.5, windFromMaxDeg: 337.5, minWindKt: 15 },
+    principiante: {
+      color: "rosso",
+      windFromMinDeg: 292.5,
+      windFromMaxDeg: 337.5,
+      minWindKt: 15,
+      reason: "corrente estremamente forte", // testo dell'autore, 29/10/2026
+    },
   },
 };
 
 const ORDER: Record<RiskColor, number> = { verde: 0, giallo: 1, rosso: 2 };
 
-export function capRiskColor(
-  slug: string,
-  levelCode: string,
-  color: RiskColor,
-  wind: { speedKt: number; directionDeg: number },
-): RiskColor {
+type Wind = { speedKt: number; directionDeg: number };
+
+function activeCap(slug: string, levelCode: string, wind: Wind): WindCap | null {
   const cap = WIND_CAPS[slug]?.[levelCode];
-  if (!cap) return color;
+  if (!cap) return null;
   const inSector = isWithinSwellWindow(
     wind.directionDeg,
     cap.windFromMinDeg,
     cap.windFromMaxDeg,
     cap.windFromMinDeg > cap.windFromMaxDeg,
   );
-  if (!inSector || wind.speedKt < cap.minWindKt) return color;
+  return inSector && wind.speedKt >= cap.minWindKt ? cap : null;
+}
+
+export function capRiskColor(slug: string, levelCode: string, color: RiskColor, wind: Wind): RiskColor {
+  const cap = activeCap(slug, levelCode, wind);
+  if (!cap) return color;
   return ORDER[color] >= ORDER[cap.color] ? color : cap.color;
+}
+
+/** Motivo del tetto se scatta con questo vento (null = nessun tetto). */
+export function capReason(slug: string, levelCode: string, wind: Wind): string | null {
+  return activeCap(slug, levelCode, wind)?.reason ?? null;
 }

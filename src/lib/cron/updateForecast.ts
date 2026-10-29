@@ -4,6 +4,7 @@ import { windSeaExposure } from "@/lib/engine/windSea";
 import { capRiskColor } from "@/lib/engine/spotLevelCap";
 import { computeSurfHour, type SurfSpotConfig, type SurfHourlyInput } from "@/lib/engine/computeSurfRisk";
 import { computeKayakHour, type KayakZoneConfig, type KayakHourlyInput } from "@/lib/engine/computeKayakRisk";
+import { validKayakInput, validSurfInput, waveRiseTooFast } from "@/lib/engine/inputValidity";
 import { buildKayakThresholdSet, buildSurfThresholdSet } from "./thresholdLookup";
 import { buildMarineCacheRow, buildWindCacheRow, toUtcTimestamp } from "./rowMapping";
 import type {
@@ -35,25 +36,36 @@ export type UpdateForecastResult = {
  *  i dati, a qualunque ora giri l'aggiornamento. */
 const DEFAULT_FORECAST_DAYS = 8;
 
-function hasAllSurfInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean {
-  return (
-    m.swellWaveHeightM !== null &&
-    m.swellWaveDirectionDeg !== null &&
-    m.swellWavePeriodS !== null &&
-    m.windWaveHeightM !== null &&
-    w.windSpeed10mKt !== null &&
-    w.windDirection10mDeg !== null
-  );
+/** "2026-09-16T01:00" → "2026-09-16T00:00" (formato di MarineHourlyRecord.time, UTC). */
+function previousHour(time: string): string {
+  return new Date(Date.parse(`${time}:00Z`) - 3_600_000).toISOString().slice(0, 16);
 }
 
-function hasAllKayakInputs(m: MarineHourlyRecord, w: WindHourlyRecord): boolean {
-  return (
-    m.waveHeightM !== null &&
-    m.waveDirectionDeg !== null &&
-    m.oceanCurrentVelocityKmh !== null &&
-    w.windSpeed10mKt !== null &&
-    w.windDirection10mDeg !== null
-  );
+/**
+ * null = un ingresso manca, è fuori dai limiti di plausibilità o l'onda sale di
+ * oltre 2 m dall'ora prima (vedi inputValidity.ts).
+ */
+function surfInputFor(m: MarineHourlyRecord, w: WindHourlyRecord, prev: MarineHourlyRecord | undefined): SurfHourlyInput | null {
+  if (waveRiseTooFast(prev, m)) return null;
+  return validSurfInput({
+    windSpeedKt: w.windSpeed10mKt,
+    windDirectionDeg: w.windDirection10mDeg,
+    swellWaveHeightM: m.swellWaveHeightM,
+    swellWaveDirectionDeg: m.swellWaveDirectionDeg,
+    swellWavePeriodS: m.swellWavePeriodS,
+    windWaveHeightM: m.windWaveHeightM,
+  });
+}
+
+function kayakInputFor(m: MarineHourlyRecord, w: WindHourlyRecord, prev: MarineHourlyRecord | undefined): KayakHourlyInput | null {
+  if (waveRiseTooFast(prev, m)) return null;
+  return validKayakInput({
+    windSpeedKt: w.windSpeed10mKt,
+    windDirectionDeg: w.windDirection10mDeg,
+    waveHeightM: m.waveHeightM,
+    waveDirectionDeg: m.waveDirectionDeg,
+    oceanCurrentVelocityKmh: m.oceanCurrentVelocityKmh,
+  });
 }
 
 /**
@@ -152,7 +164,8 @@ export async function runForecastUpdate(
       const forecastTime = toUtcTimestamp(time);
       spotHoursComputed++;
 
-      if (!hasAllSurfInputs(m, w)) {
+      const input = surfInputFor(m, w, marineMap.get(previousHour(time)));
+      if (!input) {
         derivedRows.push({
           spot_id: spot.id,
           forecast_time: forecastTime,
@@ -176,15 +189,6 @@ export async function runForecastUpdate(
         }
         continue;
       }
-
-      const input: SurfHourlyInput = {
-        windSpeedKt: w.windSpeed10mKt as number,
-        windDirectionDeg: w.windDirection10mDeg as number,
-        swellWaveHeightM: m.swellWaveHeightM as number,
-        swellWaveDirectionDeg: m.swellWaveDirectionDeg as number,
-        swellWavePeriodS: m.swellWavePeriodS as number,
-        windWaveHeightM: m.windWaveHeightM as number,
-      };
 
       let derivedWritten = false;
       for (const level of surfLevels) {
@@ -251,7 +255,8 @@ export async function runForecastUpdate(
       const forecastTime = toUtcTimestamp(time);
       zoneHoursComputed++;
 
-      if (!hasAllKayakInputs(m, w)) {
+      const input = kayakInputFor(m, w, marineMap.get(previousHour(time)));
+      if (!input) {
         for (const { sportId, levels } of kayakSportPlan) {
           for (const level of levels) {
             zoneRiskRows.push({
@@ -269,14 +274,6 @@ export async function runForecastUpdate(
         }
         continue;
       }
-
-      const input: KayakHourlyInput = {
-        windSpeedKt: w.windSpeed10mKt as number,
-        windDirectionDeg: w.windDirection10mDeg as number,
-        waveHeightM: m.waveHeightM as number,
-        waveDirectionDeg: m.waveDirectionDeg as number,
-        oceanCurrentVelocityKmh: m.oceanCurrentVelocityKmh as number,
-      };
 
       for (const { sportId, levels, thresholdsByLevel, weights } of kayakSportPlan) {
         for (const level of levels) {

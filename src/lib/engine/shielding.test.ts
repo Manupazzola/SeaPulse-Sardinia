@@ -13,6 +13,18 @@ describe("asinaraShieldingFactor", () => {
   it("gestisce input fuori [0,360)", () => {
     expect(asinaraShieldingFactor(-10)).toBe(0.45); // equivalente a 350
     expect(asinaraShieldingFactor(380)).toBe(0.75); // equivalente a 20
+    expect(asinaraShieldingFactor(360)).toBe(0.75); // = 0°, come 0
+  });
+
+  it("bordi delle bande: estremo inferiore incluso, superiore escluso", () => {
+    expect(asinaraShieldingFactor(314.9)).toBe(1.0);
+    expect(asinaraShieldingFactor(315)).toBe(0.2);
+    expect(asinaraShieldingFactor(344.9)).toBe(0.2);
+    expect(asinaraShieldingFactor(345)).toBe(0.45);
+    expect(asinaraShieldingFactor(359.9)).toBe(0.45);
+    expect(asinaraShieldingFactor(0)).toBe(0.75);
+    expect(asinaraShieldingFactor(45)).toBe(0.95);
+    expect(asinaraShieldingFactor(90)).toBe(1.0);
   });
 });
 

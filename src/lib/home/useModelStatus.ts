@@ -9,7 +9,7 @@ export type ModelStatusInfo = DataFreshness & {
   fallbackNotice: string | null;
 };
 
-const NO_INFO: ModelStatusInfo = { bulletin: null, processed: null, staleNotice: null, fallbackNotice: null };
+const NO_INFO: ModelStatusInfo = { bulletin: null, processed: null, staleNotice: null, updatedAgo: null, fallbackNotice: null };
 /** L'età si ricalcola ogni 5 minuti: una scheda lasciata aperta può diventare "non aggiornata". */
 const TICK_MS = 5 * 60 * 1000;
 
