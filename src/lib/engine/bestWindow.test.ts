@@ -103,6 +103,28 @@ describe("findBestWindows", () => {
     expect(threeSamples).toHaveLength(1); // 3h - 30min buffer = 150min ≥ 120min
   });
 
+  it("basta una sola ora verde se ha un'ora gialla per lato (comportamento attuale)", () => {
+    const result = findBestWindows(
+      samples([
+        [9, "giallo"],
+        [10, "verde"],
+        [11, "giallo"],
+      ]),
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0].durationMinutes).toBeCloseTo(150, 10);
+
+    // con un rosso accanto il margine sparisce e la finestra non basta più
+    const withRed = findBestWindows(
+      samples([
+        [9, "rosso"],
+        [10, "verde"],
+        [11, "giallo"],
+      ]),
+    );
+    expect(withRed).toHaveLength(0);
+  });
+
   it("ordina i campioni anche se arrivano fuori ordine", () => {
     const result = findBestWindows(
       samples([

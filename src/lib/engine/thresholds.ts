@@ -31,24 +31,36 @@ export function evaluateThreshold(
 }
 
 /**
- * Come `evaluateThreshold`, ma allarga ogni confine di banda di `tolerance`
- * (frazione, es. 0.05 = 5%) per renderlo più difficile da superare. Serve SOLO
- * alla scansione "finestra migliore del giorno" (src/lib/engine/bestWindow.ts):
- * un valore di poco oltre una soglia non deve spezzare una finestra di bel
- * tempo. Non va mai usata per il colore mostrato all'utente per una singola ora.
+ * Come `evaluateThreshold`, ma un giallo entro `tolerance` (frazione, es. 0.05
+ * = 5%) da una banda verde conta come verde: le bande verdi si allargano del 5%
+ * su entrambi i lati, quindi nel verso favorevole per ogni variabile (vento un
+ * po' sopra, periodo un po' sotto). Serve SOLO alla scansione "finestra
+ * migliore del giorno" (src/lib/engine/bestWindow.ts): un valore di poco oltre
+ * una soglia non deve spezzare una finestra di bel tempo. Non va mai usata per
+ * il colore mostrato all'utente per una singola ora.
  *
- * Vale solo per variabili non-negative (vento, onda, corrente, ...): allargare
- * un confine significa qui sempre spostarlo più in alto, mai invertirne il segno.
+ * Il rosso (con o senza veto) resta sempre rosso, anche a un soffio dalla
+ * soglia (decisione dell'autore, 30/10): una finestra non deve mai coprire
+ * un'ora che lo slider mostra rossa.
+ *
+ * Vale solo per variabili non-negative (vento, onda, corrente, ...).
  */
 export function evaluateThresholdWithTolerance(
   value: number,
   bands: ThresholdBand[],
   tolerance: number,
 ): ThresholdEvaluation {
-  const widenedBands = bands.map((band) => ({
-    ...band,
-    minValue: band.minValue === null ? null : band.minValue * (1 + tolerance),
-    maxValue: band.maxValue === null ? null : band.maxValue * (1 + tolerance),
-  }));
-  return evaluateThreshold(value, widenedBands);
+  const strict = evaluateThreshold(value, bands);
+  if (strict.color !== "giallo" || tolerance <= 0) return strict;
+
+  const nearGreen = bands
+    .filter((band) => band.color === "verde")
+    .some((band) =>
+      bandMatches(value, {
+        ...band,
+        minValue: band.minValue === null ? null : band.minValue * (1 - tolerance),
+        maxValue: band.maxValue === null ? null : band.maxValue * (1 + tolerance),
+      }),
+    );
+  return nearGreen ? { color: "verde", isVeto: false } : strict;
 }

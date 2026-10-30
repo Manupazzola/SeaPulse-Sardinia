@@ -144,8 +144,29 @@ describe("computeSurfHour", () => {
     expect(strict.risk.score).toBeGreaterThan(0); // onda in banda giallo (0.8-1.0)
 
     const tolerant = computeSurfHour(platamona, input, thresholds, weights, 0.05);
-    expect(tolerant.risk.score).toBeLessThan(strict.risk.score); // 0.82 rientra nel verde allargato (0.4-0.84)
+    expect(tolerant.risk.score).toBeLessThan(strict.risk.score); // 0.82 rientra nel verde allargato (0.38-0.84)
     expect(tolerant.risk.color).toBe("verde");
+  });
+
+  it("con tolleranza un'ora rossa resta rossa (punteggio e veto)", () => {
+    // vento offshore 10,3 kt e qualità rossi; onda 0,82 e periodo 7,8 gialli che la tolleranza
+    // farebbe verdi: punteggio 1,55 (rosso) senza tolleranza, sarebbe sceso a 1,1 (giallo)
+    const input = {
+      windSpeedKt: 10.3,
+      windDirectionDeg: 200,
+      swellWaveHeightM: 1.0933,
+      swellWaveDirectionDeg: 20,
+      swellWavePeriodS: 7.8,
+      windWaveHeightM: 0.7,
+    };
+    expect(computeSurfHour(platamona, input, thresholds, weights).risk.color).toBe("rosso");
+    expect(computeSurfHour(platamona, input, thresholds, weights, 0.05).risk.color).toBe("rosso");
+
+    // onda 1,03 m percepiti (veto Beginner): rosso anche nella scansione
+    const big = { ...input, windSpeedKt: 3, swellWaveHeightM: 1.03 / 0.75, swellWavePeriodS: 10 };
+    const tolerant = computeSurfHour(platamona, big, thresholds, weights, 0.05);
+    expect(tolerant.risk.color).toBe("rosso");
+    expect(tolerant.risk.vetoTriggered).toBe(true);
   });
 
   it("periodo sotto 5s = non surfabile: rosso anche se onda e vento sono buoni, senza veto", () => {

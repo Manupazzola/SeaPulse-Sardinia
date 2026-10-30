@@ -72,7 +72,7 @@ const WIND_BANDS_BY_CLASSIFICATION = {
  *   impatto pratico, dato che in quello scenario "onda" è già rosso piatto.
  *
  * `toleranceFraction` (default 0 = nessuna tolleranza, comportamento normale)
- * allarga le bande soglia — usato SOLO dalla scansione "finestra migliore del
+ * fa contare come verdi i gialli vicini al verde (il rosso resta rosso) — usato SOLO dalla scansione "finestra migliore del
  * giorno" (src/lib/engine/bestWindow.ts) per non far spezzare una finestra di
  * bel tempo da un valore di poco oltre soglia. Mai per il colore mostrato
  * all'utente per una singola ora.
@@ -84,6 +84,13 @@ export function computeSurfHour(
   weights: VariableWeight[],
   toleranceFraction = 0,
 ): SurfComputation {
+  // Un'ora rossa per l'utente resta rossa anche per le finestre: senza questo,
+  // gialli promossi a verde potevano abbassare un rosso da punteggio.
+  if (toleranceFraction > 0) {
+    const strict = computeSurfHour(config, input, thresholds, weights);
+    if (strict.risk.color === "rosso") return strict;
+  }
+
   const withinWindow = isWithinSwellWindow(
     input.swellWaveDirectionDeg,
     config.swellWindowMinDeg,
