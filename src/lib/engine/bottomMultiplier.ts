@@ -8,6 +8,9 @@ const BOTTOM_MULTIPLIERS: Record<string, number> = {
   roccia: 1.4,
 };
 
+/** Fondali che il motore conosce (es. per controllare le schede dei nuovi spot). */
+export const BOTTOM_TYPES = Object.keys(BOTTOM_MULTIPLIERS);
+
 export function bottomMultiplier(bottomType: string): number {
   const key = bottomType.trim().toLowerCase();
   const multiplier = BOTTOM_MULTIPLIERS[key];
