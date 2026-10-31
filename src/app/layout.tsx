@@ -13,6 +13,9 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   title: "SeaPulse",
   description: "Rischio e surfabilità meteo-mare per surf, kayak e SUP in Sardegna",
+  // Versione di prova aperta solo a chi ha il link (31/10): niente indicizzazione
+  // dei motori di ricerca finché l'autore non decide il lancio pubblico.
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
