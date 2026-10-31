@@ -1,5 +1,6 @@
 import type { Agreement } from "./modelAgreement";
 import type { ForecastReliability } from "./reliability";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Indicatore di affidabilità: combina orizzonte e accordo tra modelli in una frase onesta.
@@ -23,11 +24,9 @@ export function forecastConfidence(
     return {
       kind: "orizzonte",
       text:
-        reliability === "bassa"
-          ? "Previsione incerta: un solo modello, e più lontano guardi più può cambiare"
-          : "Un solo modello disponibile: affidabilità in base alla distanza",
+        reliability === "bassa" ? t("confidence.singleFar") : t("confidence.singleNear"),
     };
   }
-  if (agreement.level === "buono") return { kind: "concordano", text: "I modelli concordano" };
-  return { kind: "incerta", text: "Previsione incerta: i modelli meteo non concordano" };
+  if (agreement.level === "buono") return { kind: "concordano", text: t("confidence.agree") };
+  return { kind: "incerta", text: t("confidence.disagree") };
 }

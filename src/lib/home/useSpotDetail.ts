@@ -13,6 +13,8 @@ import { RAIN_LOOKAHEAD_HOURS, lightRainNotice, rainAlert, type RainAlert } from
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
 import { capReason } from "@/lib/engine/spotLevelCap";
+import { nothingToSurfReason, type NothingToSurfReason } from "@/lib/engine/computeSurfRisk";
+import type { MessageKey } from "@/lib/i18n/t";
 import { isFeatureUnlocked } from "./featureGates";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
@@ -47,8 +49,16 @@ export type SpotDetailData = {
   lightRain: RainAlert | null;
 };
 
-/** `capReason`: perché il colore è stato abbassato da un tetto per spot (spotLevelCap.ts), null = nessuno. */
-export type LevelVerdict = { color: RiskColor; vetoTriggered: boolean; capReason: string | null };
+/**
+ * `capReason`: chiave del perché il colore è stato abbassato da un tetto per spot (spotLevelCap.ts), null = nessuno.
+ * `nothingToSurf`: rosso perché non c'è niente da surfare (mare piatto, periodo corto), non un pericolo.
+ */
+export type LevelVerdict = {
+  color: RiskColor;
+  vetoTriggered: boolean;
+  capReason: MessageKey | null;
+  nothingToSurf: NothingToSurfReason | null;
+};
 
 export type SpotDetailState = {
   loading: boolean;
@@ -118,7 +128,7 @@ export function useSpotDetail(
           .maybeSingle(),
         supabase
           .from("forecast_risk")
-          .select("level_code, color, veto_triggered, is_missing")
+          .select("level_code, color, veto_triggered, veto_reason, is_missing")
           .eq("spot_id", spotId)
           .eq("sport_id", "surf")
           .in("level_code", [...SURF_LEVELS])
@@ -191,6 +201,7 @@ export function useSpotDetail(
               ? {
                   color: row.color as RiskColor,
                   vetoTriggered: row.veto_triggered ?? false,
+                  nothingToSurf: row.color === "rosso" ? nothingToSurfReason(row.veto_reason) : null,
                   // stesso vento della riga di rischio (cron): il tetto si riconosce da qui
                   capReason:
                     windSpeedKt !== null && windDirectionDeg !== null && row.color === "rosso"

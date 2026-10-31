@@ -27,6 +27,7 @@ import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT } from "@/lib/home
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import { useModelStatus } from "@/lib/home/useModelStatus";
+import { t, type MessageKey } from "@/lib/i18n/t";
 
 export type SheetView = "main" | "hourly" | "satellite" | "reviews";
 
@@ -56,11 +57,12 @@ function withViewTransition(update: () => void) {
   }
 }
 
-/** Status palette: il colore non è mai solo — porta sempre simbolo + etichetta. */
-const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: string }> = {
-  verde: { color: "var(--color-risk-green)", symbol: "✓", label: "Verde" },
-  giallo: { color: "var(--color-risk-amber)", symbol: "!", label: "Giallo" },
-  rosso: { color: "var(--color-risk-red)", symbol: "✕", label: "Rosso" },
+/** Status palette: il colore non è mai solo — porta sempre simbolo + etichetta
+ *  + significato ("condizioni adatte", mai "sicuro": decisione dell'autore, 31/10/2026). */
+const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: MessageKey; meaning: MessageKey }> = {
+  verde: { color: "var(--color-risk-green)", symbol: "✓", label: "risk.verde", meaning: "risk.verde.meaning" },
+  giallo: { color: "var(--color-risk-amber)", symbol: "!", label: "risk.giallo", meaning: "risk.giallo.meaning" },
+  rosso: { color: "var(--color-risk-red)", symbol: "✕", label: "risk.rosso", meaning: "risk.rosso.meaning" },
 };
 
 const SEA_CONDITION_LABEL: Record<SeaCondition, string> = {
@@ -240,16 +242,22 @@ export function SpotSheet({
                                   {SEMAFORO[verdict.color].symbol}
                                 </span>
                                 <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
-                                  {SEMAFORO[verdict.color].label}
+                                  {t(SEMAFORO[verdict.color].label)}
                                 </span>
+                                <span className="text-[12px] text-ink-2">{t(SEMAFORO[verdict.color].meaning)}</span>
                                 {verdict.vetoTriggered && (
                                   <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                                    onda pericolosa
+                                    {t("risk.veto")}
+                                  </span>
+                                )}
+                                {verdict.nothingToSurf && (
+                                  <span className="rounded-md bg-card-2 px-1.5 py-0.5 text-[11px] font-medium text-ink-2">
+                                    {t(`risk.nothing.${verdict.nothingToSurf}`)}
                                   </span>
                                 )}
                                 {verdict.capReason && (
                                   <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                                    {verdict.capReason}
+                                    {t(verdict.capReason)}
                                   </span>
                                 )}
                               </>
@@ -260,6 +268,18 @@ export function SpotSheet({
                         );
                       })}
                     </ul>
+                    {/* Rosso che può essere pericoloso (per uno qualsiasi dei
+                        livelli): una riga sola di attenzione, richiesta
+                        dell'autore 31/10/2026. Non col mare piatto o il periodo
+                        corto: lì non c'è niente da surfare, non un pericolo. */}
+                    {SURF_LEVELS.some((level) => {
+                      const v = data.verdicts[level];
+                      return v?.color === "rosso" && (v.nothingToSurf === null || v.capReason !== null);
+                    }) && (
+                      <p className="mt-2 text-[12px] font-medium leading-snug text-risk-red">
+                        {t("risk.rosso.caution")}
+                      </p>
+                    )}
                     {data.summaryPhrase && (
                       <p className="mt-2 border-t border-line pt-2 text-[13px] leading-snug text-ink-2">
                         {data.summaryPhrase}
@@ -294,20 +314,20 @@ export function SpotSheet({
                       thumbTilePx,
                       96,
                       thumbFallback ? THUMB_FALLBACK_ZOOM : undefined,
-                    ).map((t) => (
+                    ).map((tile) => (
                       // eslint-disable-next-line @next/next/no-img-element -- tessera statica, next/image non serve
                       <img
-                        key={t.url}
-                        src={t.url}
+                        key={tile.url}
+                        src={tile.url}
                         alt=""
                         width={thumbTilePx}
                         height={thumbTilePx}
                         onError={(e) => {
                           e.currentTarget.style.display = "none";
-                          if (t.center) setThumbFallbackFor(thumbKey);
+                          if (tile.center) setThumbFallbackFor(thumbKey);
                         }}
                         className="absolute max-w-none"
-                        style={{ left: t.left, top: t.top, width: thumbTilePx, height: thumbTilePx }}
+                        style={{ left: tile.left, top: tile.top, width: thumbTilePx, height: thumbTilePx }}
                       />
                     ))}
                   </div>

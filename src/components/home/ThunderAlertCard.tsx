@@ -2,16 +2,17 @@
 
 import type { ThunderAlert } from "@/lib/engine/thunderstorm";
 import { formatTimeLabel } from "@/lib/home/hourOffset";
+import { t } from "@/lib/i18n/t";
 
 /** Testo dell'avviso, orari in ora italiana; `hourOffset` = ora scelta sullo slider. */
 export function thunderAlertText(alert: ThunderAlert, hourOffset: number): string {
-  const what = alert.hail ? "Temporale con grandine" : "Temporale";
+  const what = t(alert.hail ? "thunder.whatHail" : "thunder.what");
   const from = formatTimeLabel(hourOffset + alert.fromOffset);
   // fine blocco = inizio dell'ora DOPO l'ultima con temporale
   const until = formatTimeLabel(hourOffset + alert.toOffset + 1);
   const single = alert.fromOffset === alert.toOffset;
-  if (alert.kind === "now") return single ? `${what} previsto a quest'ora` : `${what} previsto fino alle ${until}`;
-  return single ? `${what} in arrivo alle ${from}` : `${what} in arrivo: ${from}–${until}`;
+  if (alert.kind === "now") return t(single ? "thunder.nowSingle" : "thunder.nowUntil", { what, until });
+  return t(single ? "thunder.soonSingle" : "thunder.soonRange", { what, from, until });
 }
 
 /**
@@ -31,7 +32,7 @@ export function ThunderAlertCard({ alert, hourOffset }: { alert: ThunderAlert; h
       <div className="min-w-0">
         <p className="text-[13px] font-semibold leading-snug text-ink">{thunderAlertText(alert, hourOffset)}</p>
         <p className="mt-0.5 text-[12px] leading-snug text-ink-2">
-          In acqua sei il punto più alto: esci ai primi tuoni.
+          {t("thunder.advice")}
         </p>
       </div>
     </section>

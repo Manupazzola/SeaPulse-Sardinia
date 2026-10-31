@@ -5,6 +5,7 @@ import type { HomeSpot } from "@/lib/home/useHomeData";
 import { formatHourLabel } from "@/lib/home/hourOffset";
 import { useTopSpots } from "@/lib/home/useTopSpots";
 import { TOP_SPOTS_LOOKAHEAD_HOURS } from "@/lib/engine/topSpots";
+import { t } from "@/lib/i18n/t";
 
 const DOT: Record<"verde" | "giallo", string> = {
   verde: "var(--color-risk-green)",
@@ -77,16 +78,16 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot }: Props) {
           ) : error ? (
             <p className="px-1 py-3 text-[12px] text-risk-red">Classifica non disponibile: {error}</p>
           ) : entries.length === 0 ? (
-            <p className="px-1 py-3 text-[13px] leading-snug text-ink-2">Nessuno spot è consigliato per fare surf.</p>
+            <p className="px-1 py-3 text-[13px] leading-snug text-ink-2">{t("topSpots.none")}</p>
           ) : (
             <ol className="mt-2 flex flex-col gap-1">
-              {entries.map((t, i) => {
-                const spot = spotById.get(t.spotId);
+              {entries.map((entry, i) => {
+                const spot = spotById.get(entry.spotId);
                 if (!spot) return null;
                 const hoursLabel =
-                  t.goodHours > TOP_SPOTS_LOOKAHEAD_HOURS ? `${TOP_SPOTS_LOOKAHEAD_HOURS}h+` : `${t.goodHours}h`;
+                  entry.goodHours > TOP_SPOTS_LOOKAHEAD_HOURS ? `${TOP_SPOTS_LOOKAHEAD_HOURS}h+` : `${entry.goodHours}h`;
                 return (
-                  <li key={t.spotId}>
+                  <li key={entry.spotId}>
                     <button
                       type="button"
                       onClick={() => {
@@ -97,17 +98,17 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot }: Props) {
                     >
                       <span className="tabular w-3 text-[13px] font-semibold text-ink-3">{i + 1}</span>
                       <span
-                        aria-label={t.color}
+                        aria-label={entry.color}
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: DOT[t.color] }}
+                        style={{ backgroundColor: DOT[entry.color] }}
                       />
                       <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
                         {spot.name}
                         {/* buono solo per chi ha esperienza: non deve sembrare adatto a chi comincia */}
-                        {t.expertsOnly && <span className="text-[11px] font-normal text-ink-3"> · esperti</span>}
+                        {entry.expertsOnly && <span className="text-[11px] font-normal text-ink-3"> · esperti</span>}
                       </span>
                       <span className="tabular text-[12px] text-ink-2">
-                        {t.waveHeightM !== null ? `${t.waveHeightM.toFixed(1)} m` : "—"}
+                        {entry.waveHeightM !== null ? `${entry.waveHeightM.toFixed(1)} m` : "—"}
                       </span>
                       <span className="tabular w-9 text-right text-[11px] text-ink-3" title="Resta così per">
                         {hoursLabel}

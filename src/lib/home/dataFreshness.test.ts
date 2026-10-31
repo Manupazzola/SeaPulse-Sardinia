@@ -12,11 +12,11 @@ const at = (iso: string) => Date.parse(iso);
 
 describe("bulletinLabel", () => {
   it("usa ICON-2I e converte la corsa UTC in ora italiana (CEST = UTC+2)", () => {
-    expect(bulletinLabel(base)).toBe("ICON-2I del 21/10 alle 14:00");
+    expect(bulletinLabel(base)).toBe("Bollettino ICON-2I del 21/10 alle 14:00");
   });
 
   it("se ICON-2I è caduta usa la fonte successiva", () => {
-    expect(bulletinLabel({ runs: { icon2i: null, iconeu: "2026102100", ecmwf: "2026102100" } })).toBe("ICON-EU del 21/10 alle 02:00");
+    expect(bulletinLabel({ runs: { icon2i: null, iconeu: "2026102100", ecmwf: "2026102100" } })).toBe("Bollettino ICON-EU del 21/10 alle 02:00");
   });
 
   it("null se le corse mancano o non sono leggibili", () => {

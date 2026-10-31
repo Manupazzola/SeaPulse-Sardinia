@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeSurfHour, type SurfSpotConfig, type SurfThresholdSet } from "./computeSurfRisk";
+import { computeSurfHour, nothingToSurfReason, type SurfSpotConfig, type SurfThresholdSet } from "./computeSurfRisk";
 import type { ThresholdBand, VariableWeight } from "@/types/engine";
 
 const band = (
@@ -69,6 +69,7 @@ describe("computeSurfHour", () => {
     expect(result.derived.seaCondition).toBe("organizzato");
     expect(result.risk.color).toBe("verde");
     expect(result.risk.vetoTriggered).toBe(false);
+    expect(result.risk.vetoReason).toBeNull();
   });
 
   it("onda pericolosa attiva il veto, colore rosso a prescindere dal resto", () => {
@@ -186,6 +187,7 @@ describe("computeSurfHour", () => {
     );
     expect(result.risk.color).toBe("rosso");
     expect(result.risk.vetoTriggered).toBe(false);
+    expect(result.risk.vetoReason).toBe("periodo_corto");
   });
 
   it("mare piatto (coda bassa dell'onda) = rosso anche con vento e periodo buoni, senza veto", () => {
@@ -204,5 +206,14 @@ describe("computeSurfHour", () => {
     );
     expect(result.risk.color).toBe("rosso");
     expect(result.risk.vetoTriggered).toBe(false);
+    expect(result.risk.vetoReason).toBe("mare_piatto");
+  });
+
+  it("nothingToSurfReason riconosce solo mare piatto e periodo corto", () => {
+    expect(nothingToSurfReason("mare_piatto")).toBe("mare_piatto");
+    expect(nothingToSurfReason("periodo_corto")).toBe("periodo_corto");
+    expect(nothingToSurfReason("onda")).toBeNull();
+    expect(nothingToSurfReason("dati_mancanti")).toBeNull();
+    expect(nothingToSurfReason(null)).toBeNull();
   });
 });

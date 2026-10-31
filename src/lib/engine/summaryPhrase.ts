@@ -1,5 +1,6 @@
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
+import { t, type MessageKey } from "@/lib/i18n/t";
 
 export type SummaryPhraseInput = {
   seaCondition: SeaCondition;
@@ -7,7 +8,7 @@ export type SummaryPhraseInput = {
   windSpeedKt: number;
   windClassification: WindClassification;
   /** Colore della sola variabile vento (non l'aggregato, uguale per tutti i
-   *  livelli): serve solo per l'addon onshore forte. */
+   *  livelli): serve solo per gli avvisi onshore e offshore forte. */
   windColor: RiskColor;
   /** Se nota, appesa sempre in coda (brief); omessa se il trend non è ancora disponibile. */
   trend?: "crescita" | "calo";
@@ -23,20 +24,12 @@ export type SummaryPhraseInput = {
  *  livello onde in mappa (lì niente simbolo sotto 0.2 m). */
 const FLAT_SEA_MAX_M = 0.2;
 
-function roundHeight(m: number): string {
-  return m.toFixed(1).replace(/\.0$/, "");
-}
-
-function roundSpeed(kt: number): string {
-  return Math.round(kt).toString();
-}
-
 /** Sotto la soglia non vale la pena dirlo: cielo sereno/pioggia trascurabile
  *  sono il caso "di base" piacevole, menzionarli sempre sarebbe rumore. */
-function cloudFragment(pct: number): string | null {
+function cloudFragment(pct: number): MessageKey | null {
   if (pct < 20) return null;
-  if (pct < 70) return "cielo nuvoloso";
-  return "cielo molto nuvoloso";
+  if (pct < 70) return "summary.sky.nuvoloso";
+  return "summary.sky.moltoNuvoloso";
 }
 
 /**
@@ -44,11 +37,15 @@ function cloudFragment(pct: number): string | null {
  * debole < 2,5 mm/h, moderata < 7,6, oltre forte. Sotto 0,1 mm non si dice.
  * (Prima era la probabilità %: i dati aperti deterministici non la danno.)
  */
-function rainFragment(mm: number): string | null {
+function rainFragment(mm: number): MessageKey | null {
   if (mm < 0.1) return null;
-  if (mm < 2.5) return "pioggia debole";
-  if (mm < 7.6) return "pioggia moderata";
-  return "pioggia forte";
+  if (mm < 2.5) return "summary.rain.debole";
+  if (mm < 7.6) return "summary.rain.moderata";
+  return "summary.rain.forte";
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function buildSkyClause(
@@ -58,51 +55,69 @@ function buildSkyClause(
   const parts = [
     cloudCoverPct !== null ? cloudFragment(cloudCoverPct) : null,
     precipitationMm !== null ? rainFragment(precipitationMm) : null,
-  ].filter((p): p is string => p !== null);
+  ]
+    .filter((k): k is MessageKey => k !== null)
+    .map((k) => t(k));
   if (parts.length === 0) return null;
-  const joined = parts.join(", ");
-  return joined.charAt(0).toUpperCase() + joined.slice(1);
+  const [a, b] = parts;
+  return capitalize(b === undefined ? t("summary.sky.one", { a }) : t("summary.sky.two", { a, b }));
+}
+
+/**
+ * Pezzo sul vento. Due casi speciali, solo quando il vento è giallo o rosso
+ * per le soglie del DB (nessun numero nuovo):
+ * - onshore forte su onda vera: si dice che ne penalizza la qualità;
+ * - offshore ROSSO (31/10/2026, ok dell'autore): spinge verso il largo, conta
+ *   sia per la qualità dell'onda sia per chi è in acqua. Anche col mare piatto.
+ */
+function windFragment(input: SummaryPhraseInput, realWave: boolean): string {
+  const speed = Math.round(input.windSpeedKt);
+  if (input.windClassification === "offshore" && input.windColor === "rosso") {
+    return t("summary.wind.offshoreStrong", { speed });
+  }
+  if (input.windClassification === "onshore" && input.windColor !== "verde") {
+    return t(realWave ? "summary.wind.onshoreStrongPenalty" : "summary.wind.onshoreStrong", { speed });
+  }
+  return t("summary.wind", { speed, direction: t(`wind.${input.windClassification}`) });
 }
 
 /**
  * Frase oggettiva sul mare, UGUALE per tutti i livelli: la scheda spot mostra
  * due semafori (Beginner e Surfer) e il giudizio sta lì, quindi la frase non
- * dipende più dal colore — descrive solo onda, vento e cielo.
+ * dipende dal colore del semaforo — descrive solo onda, vento e cielo.
  *
- * Nata dai template del brief (sezione "Frase riassuntiva automatica", "in
- * fase di validazione, possono essere affinati"), senza la parte di giudizio
- * ("Condizioni ideali.", "Solo esperti."...) già tolta prima su richiesta
- * dell'utente perché ridondante col semaforo.
+ * Nata dai template del brief (sezione "Frase riassuntiva automatica"), senza
+ * la parte di giudizio ("Condizioni ideali.", "Solo esperti."...): il
+ * significato del colore ("condizioni adatte", mai "sicuro") è accanto al
+ * semaforo. Testi in `src/lib/i18n/it.ts`.
  */
 export function buildSummaryPhrase(input: SummaryPhraseInput): string {
-  const h = roundHeight(input.waveHeightM);
-  const strongOnshore = input.windClassification === "onshore" && input.windColor !== "verde";
-  const wind = `vento ${roundSpeed(input.windSpeedKt)}kt ${input.windClassification}${strongOnshore ? " forte" : ""}`;
+  const height = input.waveHeightM;
   let base: string;
-  if (input.waveHeightM < FLAT_SEA_MAX_M) {
-    base = input.seaCondition === "vetroso" ? "Mare piatto e a specchio." : `Mare quasi piatto, ${wind}.`;
+  if (height < FLAT_SEA_MAX_M) {
+    base =
+      input.seaCondition === "vetroso"
+        ? t("summary.flatGlassy")
+        : t("summary.flat", { wind: windFragment(input, false) });
   } else if (input.seaCondition === "vetroso") {
-    base = `Onda ${h}m a specchio, vento quasi assente.`;
-  } else if (input.seaCondition === "organizzato") {
-    base = `Onda ${h}m pulita, ${wind}.`;
-  } else if (input.seaCondition === "parzialmente_organizzato") {
-    base = `Onda ${h}m un po' mossa, ${wind}.`;
+    base = t("summary.glassy", { height });
   } else {
-    base = `Onda ${h}m disordinata, ${wind}.`;
-  }
-
-  // Onda vera + onshore forte: si dice che la rovina (sul mare piatto non c'è niente da rovinare).
-  if (strongOnshore && input.waveHeightM >= FLAT_SEA_MAX_M && input.seaCondition !== "vetroso") {
-    base = `${base.replace(/\.$/, "")}, che ne penalizza la qualità.`;
+    const key =
+      input.seaCondition === "organizzato"
+        ? "summary.organizzato"
+        : input.seaCondition === "parzialmente_organizzato"
+          ? "summary.parzialmente_organizzato"
+          : "summary.disordinato";
+    base = t(key, { height, wind: windFragment(input, true) });
   }
 
   if (input.trend) {
-    base = `${base} In ${input.trend} nelle prossime ore.`;
+    base = `${base} ${t(`summary.trend.${input.trend}`)}`;
   }
 
   if (input.cloudCoverPct != null || input.precipitationMm != null) {
     const sky = buildSkyClause(input.cloudCoverPct ?? null, input.precipitationMm ?? null);
-    if (sky) base = `${base} ${sky}.`;
+    if (sky) base = `${base} ${sky}`;
   }
 
   return base;

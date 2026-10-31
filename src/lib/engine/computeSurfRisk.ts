@@ -11,6 +11,19 @@ import { combineWaveHeights, windSeaAtSpot } from "./windSea";
 import type { RiskAggregation, ThresholdBand, VariableColor, VariableWeight } from "@/types/engine";
 import type { SeaCondition } from "@/lib/supabase/enums";
 
+/**
+ * Motivo del rosso "non c'è niente da surfare" (senza veto), scritto in
+ * `forecast_risk.veto_reason`: uguale per Beginner e Surfer, non è un pericolo.
+ */
+export const NOTHING_TO_SURF = { mare_piatto: "mare_piatto", periodo_corto: "periodo_corto" } as const;
+export type NothingToSurfReason = (typeof NOTHING_TO_SURF)[keyof typeof NOTHING_TO_SURF];
+
+export function nothingToSurfReason(vetoReason: string | null | undefined): NothingToSurfReason | null {
+  return vetoReason === NOTHING_TO_SURF.mare_piatto || vetoReason === NOTHING_TO_SURF.periodo_corto
+    ? vetoReason
+    : null;
+}
+
 export type SurfSpotConfig = {
   bearingDeg: number;
   swellWindowMinDeg: number;
@@ -145,10 +158,13 @@ export function computeSurfHour(
   // danno sempre rosso. Nella sola media pesata un 3s con onda e vento buoni
   // usciva verde, e un mare piatto con poco vento giallo. Nessun veto: non è
   // "onda pericolosa", semplicemente non c'è niente da surfare.
+  // Il motivo va in `vetoReason` (senza veto): la scheda distingue questo rosso
+  // da quello pericoloso (decisione dell'autore, 31/10/2026).
   const flatSea = ondaEval.color === "rosso" && !ondaEval.isVeto;
   const unsurfablePeriod = periodoEval.color === "rosso";
   if (!risk.vetoTriggered && (flatSea || unsurfablePeriod)) {
     risk.color = "rosso";
+    risk.vetoReason = flatSea ? NOTHING_TO_SURF.mare_piatto : NOTHING_TO_SURF.periodo_corto;
   }
 
   return {

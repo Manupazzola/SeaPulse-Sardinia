@@ -2,15 +2,16 @@
 
 import type { RainAlert } from "@/lib/engine/heavyRain";
 import { formatTimeLabel } from "@/lib/home/hourOffset";
+import { t } from "@/lib/i18n/t";
 
 /** Testo dell'avviso, orari in ora italiana; `hourOffset` = ora scelta sullo slider. */
 export function rainAlertText(alert: RainAlert, hourOffset: number): string {
-  const what = alert.level === "very-heavy" ? "Pioggia intensa" : alert.level === "heavy" ? "Pioggia forte" : "Pioggia";
+  const what = t(alert.level === "very-heavy" ? "rain.whatVeryHeavy" : alert.level === "heavy" ? "rain.whatHeavy" : "rain.what");
   const from = formatTimeLabel(hourOffset + alert.fromOffset);
   const until = formatTimeLabel(hourOffset + alert.toOffset + 1);
   const single = alert.fromOffset === alert.toOffset;
-  if (alert.kind === "now") return single ? `${what} prevista a quest'ora` : `${what} prevista fino alle ${until}`;
-  return single ? `${what} in arrivo alle ${from}` : `${what} in arrivo: ${from}–${until}`;
+  if (alert.kind === "now") return t(single ? "rain.nowSingle" : "rain.nowUntil", { what, until });
+  return t(single ? "rain.soonSingle" : "rain.soonRange", { what, from, until });
 }
 
 /**

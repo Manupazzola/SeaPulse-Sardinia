@@ -4,6 +4,7 @@ import type { BestWindowState } from "@/lib/home/useBestWindow";
 import { formatClock, formatHourLabel } from "@/lib/home/hourOffset";
 import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
 import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
+import { t } from "@/lib/i18n/t";
 import { useInfoTip } from "./InfoTip";
 
 function formatDuration(minutes: number): string {
@@ -28,7 +29,7 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   if (SURF_LEVELS.every((level) => state.windows[level].length === 0)) {
     return (
       <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
-        Nessuna finestra ideale nei prossimi 7 giorni.
+        {t("windows.none")}
       </div>
     );
   }
@@ -53,7 +54,7 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
               {SURF_LEVEL_LABEL[level]}
             </span>
             {state.windows[level].length === 0 ? (
-              <p className="py-1 text-[12px] text-ink-3">Nessuna finestra ideale nei prossimi 7 giorni.</p>
+              <p className="py-1 text-[12px] text-ink-3">{t("windows.none")}</p>
             ) : (
               <ul className="divide-y divide-accent/20">
                 {state.windows[level].map((w) => (

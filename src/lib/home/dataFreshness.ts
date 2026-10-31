@@ -1,5 +1,6 @@
 import { APP_TIME_ZONE } from "./hourOffset";
 import type { ModelStatus } from "./modelFallback";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Oltre quest'età dall'ultimo giro della pipeline i dati sono "non aggiornati".
@@ -22,7 +23,7 @@ const timeInZone = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "
 
 /** "21/10 alle 15:43", in ora italiana. */
 function formatMoment(date: Date): string {
-  return `${dayInZone.format(date)} alle ${timeInZone.format(date)}`;
+  return t("freshness.moment", { day: dayInZone.format(date), time: timeInZone.format(date) });
 }
 
 /** Corsa del modello "YYYYMMDDHH" (UTC) → Date, null se il formato non torna. */
@@ -42,7 +43,7 @@ export function bulletinLabel(status: Pick<ModelStatus, "runs">): string | null 
   for (const source of SOURCE_ORDER) {
     const run = status.runs?.[source];
     const date = run ? parseRun(run) : null;
-    if (date) return `${SOURCE_NAMES[source]} del ${formatMoment(date)}`;
+    if (date) return t("freshness.bulletin", { model: SOURCE_NAMES[source], moment: formatMoment(date) });
   }
   return null;
 }
@@ -62,20 +63,24 @@ export function dataFreshness(status: ModelStatus, nowMs: number): DataFreshness
   const generated = status.generatedAt ? new Date(status.generatedAt) : null;
   const generatedMs = generated && !Number.isNaN(generated.getTime()) ? generated.getTime() : null;
   const bulletin = bulletinLabel(status);
-  const processed = generatedMs !== null ? `Dati elaborati il ${formatMoment(new Date(generatedMs))}` : null;
+  const processed = generatedMs !== null ? t("freshness.processed", { moment: formatMoment(new Date(generatedMs)) }) : null;
 
   let staleNotice: string | null = null;
   let updatedAgo: string | null = null;
   if (generatedMs !== null) {
     const ageMs = nowMs - generatedMs;
     const ageHours = Math.floor(Math.max(0, ageMs) / 3_600_000);
-    updatedAgo = `Ultimo aggiornamento ${
-      ageHours === 0 ? "meno di un'ora fa" : `${ageHours} ${ageHours === 1 ? "ora" : "ore"} fa`
-    }`;
+    updatedAgo =
+      ageHours === 0
+        ? t("freshness.agoUnderHour")
+        : ageHours === 1
+          ? t("freshness.agoOne")
+          : t("freshness.agoMany", { hours: ageHours });
     if (ageMs > STALE_AFTER_MS) {
       const hours = Math.floor(ageMs / 3_600_000);
-      staleNotice = `Dati non aggiornati da ${hours} ${hours === 1 ? "ora" : "ore"}: l'ultimo aggiornamento è del ${formatMoment(new Date(generatedMs))}. Le previsioni possono essere superate.`;
+      const moment = formatMoment(new Date(generatedMs));
+      staleNotice = hours === 1 ? t("freshness.staleOne", { moment }) : t("freshness.staleMany", { hours, moment });
     }
   }
-  return { bulletin: bulletin ? `Bollettino ${bulletin}` : null, processed, staleNotice, updatedAgo };
+  return { bulletin, processed, staleNotice, updatedAgo };
 }

@@ -4,7 +4,7 @@ import { capReason, capRiskColor } from "./spotLevelCap";
 describe("capReason", () => {
   it("dice perché solo quando il tetto scatta", () => {
     const maestrale = { speedKt: 17.3, directionDeg: 301 };
-    expect(capReason("platamona-torretta", "principiante", maestrale)).toBe("corrente estremamente forte");
+    expect(capReason("platamona-torretta", "principiante", maestrale)).toBe("risk.cap.correnteForte");
     expect(capReason("platamona-torretta", "principiante", { speedKt: 14.9, directionDeg: 301 })).toBeNull();
     expect(capReason("platamona-torretta", "principiante", { speedKt: 20, directionDeg: 20 })).toBeNull();
     expect(capReason("platamona-torretta", "praticante", maestrale)).toBeNull();

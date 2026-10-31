@@ -1,5 +1,6 @@
 import type { RiskColor } from "@/lib/supabase/enums";
 import { isWithinSwellWindow } from "./exposureWindow";
+import type { MessageKey } from "@/lib/i18n/t";
 
 type WindCap = {
   color: RiskColor;
@@ -8,8 +9,8 @@ type WindCap = {
   windFromMaxDeg: number;
   /** Vento minimo (nodi, incluso) da cui il tetto scatta. */
   minWindKt: number;
-  /** Perché, mostrato nella scheda accanto al semaforo (testo dell'autore). */
-  reason: string;
+  /** Perché, mostrato nella scheda accanto al semaforo: chiave del testo dell'autore. */
+  reason: MessageKey;
 };
 
 /**
@@ -31,10 +32,15 @@ const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
       windFromMinDeg: 292.5,
       windFromMaxDeg: 337.5,
       minWindKt: 15,
-      reason: "corrente estremamente forte", // testo dell'autore, 29/10/2026
+      reason: "risk.cap.correnteForte",
     },
   },
 };
+
+/** Lo spot ha almeno un tetto nel codice (serve alle schede dei nuovi spot con pericoli particolari). */
+export function hasSpotLevelCap(slug: string): boolean {
+  return WIND_CAPS[slug] !== undefined;
+}
 
 const ORDER: Record<RiskColor, number> = { verde: 0, giallo: 1, rosso: 2 };
 
@@ -59,6 +65,6 @@ export function capRiskColor(slug: string, levelCode: string, color: RiskColor, 
 }
 
 /** Motivo del tetto se scatta con questo vento (null = nessun tetto). */
-export function capReason(slug: string, levelCode: string, wind: Wind): string | null {
+export function capReason(slug: string, levelCode: string, wind: Wind): MessageKey | null {
   return activeCap(slug, levelCode, wind)?.reason ?? null;
 }
