@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { hourOffsetToTimestamp } from "./hourOffset";
+import { INPUT_LIMITS } from "@/lib/engine/inputValidity";
 import type { TemperatureMeasure } from "@/lib/supabase/enums";
 
 export type TemperaturePoint = {
@@ -105,7 +106,11 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
       const next = new Map<number, number | null>();
       for (const p of pointsBase) {
         const value = p.measure === "acqua" ? waterByCell.get(p.gridCellId) : airByCell.get(p.gridCellId);
-        next.set(p.id, value ?? null);
+        // Acqua fuori 5–35 °C = dato sbagliato del modello ⇒ "—", mai un numero falso.
+        const [min, max] = INPUT_LIMITS.seaTemperatureC;
+        const implausibleWater =
+          p.measure === "acqua" && value != null && (!Number.isFinite(value) || value < min || value > max);
+        next.set(p.id, implausibleWater ? null : (value ?? null));
       }
       setTempByPointId(next);
     })();

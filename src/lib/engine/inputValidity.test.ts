@@ -106,5 +106,6 @@ describe("INPUT_LIMITS", () => {
     expect(INPUT_LIMITS.windKt).toEqual(HEALTH_LIMITS.windKt);
     expect(INPUT_LIMITS.waveHeightM).toEqual(HEALTH_LIMITS.waveHeightM);
     expect(INPUT_LIMITS.periodS).toEqual(HEALTH_LIMITS.swellPeriodS);
+    expect(INPUT_LIMITS.seaTemperatureC).toEqual(HEALTH_LIMITS.seaTemperatureC);
   });
 });

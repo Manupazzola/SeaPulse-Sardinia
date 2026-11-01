@@ -7,7 +7,7 @@ import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
 import { forecastReliability, type ForecastReliability } from "@/lib/engine/reliability";
 import { waveAgreement, windAgreement, type WaveAgreement, type WindAgreement } from "@/lib/engine/modelAgreement";
-import { wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
+import { displayedWaterTemp, wetsuitRecommendation, type WetsuitRecommendation } from "@/lib/engine/wetsuit";
 import { buildSummaryPhrase } from "@/lib/engine/summaryPhrase";
 import { RAIN_LOOKAHEAD_HOURS, lightRainNotice, rainAlert, type RainAlert } from "@/lib/engine/heavyRain";
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
@@ -172,7 +172,9 @@ export function useSpotDetail(
       const periodS = marineRes.data?.swell_wave_period_s ?? null;
       const energyKj = derivedRes.data?.energy_kj ?? null;
       const seaCondition = (derivedRes.data?.sea_condition as SeaCondition | null) ?? null;
-      const waterTempC = marineRes.data?.sea_water_temperature_c ?? null;
+      // Gradi interi come li mostra la scheda; fuori 5–35 °C ⇒ null ("—"), e la muta segue lo stesso valore.
+      const rawWaterTempC = marineRes.data?.sea_water_temperature_c ?? null;
+      const waterTempC = displayedWaterTemp(rawWaterTempC);
       // Codici meteo dall'ora scelta alle 6 dopo, allineati per offset (un buco = null).
       // L'errore di questa query non blocca la scheda: l'avviso è un extra.
       const codeByTime = new Map(
@@ -262,7 +264,7 @@ export function useSpotDetail(
             ]),
             wave: waveAgreement(marineRes.data?.wave_height_cmems_m ?? null, marineRes.data?.wave_height_wam_m ?? null),
           },
-          wetsuit: waterTempC !== null ? wetsuitRecommendation(waterTempC) : null,
+          wetsuit: wetsuitRecommendation(rawWaterTempC),
           verdicts,
           isMissing,
           summaryPhrase,

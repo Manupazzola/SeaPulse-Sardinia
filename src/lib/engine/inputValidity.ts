@@ -7,10 +7,10 @@ import type { KayakHourlyInput } from "./computeKayakRisk";
  * Infinity) rende l'ora mancante ("—"), mai un colore (decisione dell'autore
  * 29/10/2026: "mai un dato falso spacciato per vero").
  *
- * Vento, altezza e periodo sono gli stessi di HEALTH_LIMITS (controllo di fine
- * giro in src/lib/pipeline/healthCheck.ts, un test li tiene allineati); le
- * altezze di swell e mare di vento usano quello dell'onda totale. La corrente
- * non ha un tetto: solo finita e non negativa.
+ * Vento, altezza, periodo e temperatura del mare sono gli stessi di
+ * HEALTH_LIMITS (controllo di fine giro in src/lib/pipeline/healthCheck.ts, un
+ * test li tiene allineati); le altezze di swell e mare di vento usano quello
+ * dell'onda totale. La corrente non ha un tetto: solo finita e non negativa.
  */
 export const INPUT_LIMITS = {
   windKt: [0, 100],
@@ -18,6 +18,8 @@ export const INPUT_LIMITS = {
   periodS: [0, 25],
   directionDeg: [0, 360],
   currentKmh: [0, Infinity],
+  /** Temperatura del mare: non entra nel semaforo, solo nel consiglio muta (wetsuit.ts). */
+  seaTemperatureC: [5, 35],
 } as const;
 
 /**

@@ -77,9 +77,10 @@ const RELIABILITY_DOTS: Record<ForecastReliability, number> = { alta: 3, media: 
 
 const WETSUIT_LABEL: Record<string, string> = {
   lycra: "Lycra",
-  shorty_1_5mm: "Shorty 1,5mm",
+  shorty_1_5mm: "Muta 1,5mm",
   wetsuit_3_2mm: "Muta 3/2mm",
   wetsuit_4_3mm: "Muta 4/3mm",
+  wetsuit_5_4mm_booties: "Muta 5/4mm + calzari",
 };
 
 type Props = {
@@ -383,7 +384,7 @@ export function SpotSheet({
             <Metric
               label="Acqua"
               info="acqua"
-              value={data.waterTempC !== null ? data.waterTempC.toFixed(0) : "—"}
+              value={data.waterTempC !== null ? String(data.waterTempC) : "—"}
               unit="°C"
               context={data.wetsuit ? (WETSUIT_LABEL[data.wetsuit] ?? data.wetsuit) : undefined}
             />

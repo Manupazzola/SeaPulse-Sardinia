@@ -12,7 +12,7 @@ export const GLOSSARY = {
   vento:
     "Onshore: soffia dal mare verso riva e rovina l'onda. Offshore: da terra verso il mare, tiene l'onda pulita ma, se forte, spinge al largo e rende difficile rientrare. Cross-shore: parallelo alla costa.",
   acqua:
-    "Temperatura del mare e muta consigliata: da 26 °C lycra, da 23 °C shorty 1,5 mm, da 20 °C muta 3/2, sotto i 20 °C muta 4/3.",
+    "Temperatura del mare e muta consigliata: da 26 °C lycra, da 23 °C muta 1,5 mm, da 20 °C muta 3/2, da 15 °C muta 4/3, a 14 °C e sotto muta 5/4 con calzari. È solo l'acqua: con vento forte o aria fredda si sente più freddo.",
   condizioneMare:
     "Quanto è ordinata l'onda, confrontando il vento con la velocità dell'onda: Glassy (quasi senza vento, superficie liscia), Organizzato, Parz. organizzato, Mosso, Disordinato. Descrive la qualità, non la sicurezza.",
   finestre:
