@@ -14,10 +14,12 @@ import {
   WAVE_STEPS_M,
   WIND_BANDS,
   WIND_RELATIVE,
+  bandForPeriod,
   compareColors,
   formatWave,
   missingFields,
   nearestSpot,
+  periodFromCrests,
   toInsert,
   toLocalInputValue,
   type CalibrationDraft,
@@ -28,7 +30,7 @@ import { useCalibrationLog, type CalibrationEntry } from "@/lib/calibration/useC
 /**
  * Diario di calibrazione (solo admin): sul posto, in 60 secondi, spot + ora + onda e
  * vento percepiti + il colore che darebbe l'istruttore. Il DB fotografa il modello alla
- * stessa ora (trigger in 0021_calibration_log.sql). La posizione GPS serve solo a
+ * stessa ora (trigger in 0021_calibration_log.sql, altezze per modello da 0022). La posizione GPS serve solo a
  * proporre lo spot più vicino: non si salva.
  */
 
@@ -48,6 +50,7 @@ function emptyDraft(spotId: number | null): CalibrationDraft {
     observedAt: new Date(),
     wave: null,
     period: null,
+    periodS: null,
     wind: null,
     windRelative: null,
     seaQuality: null,
@@ -103,6 +106,19 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<CalibrationEntry | null>(null);
   const [triedSave, setTriedSave] = useState(false);
+  // Tocchi "Cresta" (ms): il periodo è la media degli intervalli
+  const [crests, setCrests] = useState<number[]>([]);
+
+  const onCrest = () => {
+    const next = [...crests, performance.now()];
+    setCrests(next);
+    const s = periodFromCrests(next);
+    setDraft((d) => ({ ...d, periodS: s, period: s !== null ? bandForPeriod(s) : d.period }));
+  };
+  const resetCrests = () => {
+    setCrests([]);
+    setDraft((d) => ({ ...d, periodS: null, period: null }));
+  };
 
   const set = <K extends keyof CalibrationDraft>(k: K, v: CalibrationDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
@@ -156,6 +172,7 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
       setTriedSave(false);
       // Stesso spot: spesso si registra di nuovo poco dopo
       setDraft(emptyDraft(draft.spotId));
+      setCrests([]);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
@@ -230,9 +247,47 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
       </Section>
 
       <Section title="Periodo">
+        <div className="mb-2 flex items-center gap-2 rounded-lg border border-line bg-card p-2">
+          <p className="min-w-0 flex-1 text-sm text-ink-2" aria-live="polite">
+            {crests.length === 0 && "Tocca Cresta a ogni cresta che passa un punto fisso (boa, scoglio)."}
+            {crests.length === 1 && "Prima cresta segnata, continua…"}
+            {crests.length >= 2 &&
+              (draft.periodS !== null ? (
+                <>
+                  <span className="text-xl font-semibold text-ink tabular-nums">
+                    {draft.periodS.toLocaleString("it-IT", { minimumFractionDigits: 1 })} s
+                  </span>{" "}
+                  · {crests.length} creste
+                </>
+              ) : (
+                <span className="text-risk-amber">Tempi strani (doppio tocco o cresta persa): azzera e riprova.</span>
+              ))}
+          </p>
+          {crests.length > 0 && (
+            <button type="button" onClick={resetCrests} className="min-h-11 px-2 text-sm text-ink-3">
+              Azzera
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onCrest}
+            className="min-h-14 min-w-24 rounded-lg bg-accent px-4 text-base font-semibold text-on-accent active:scale-95"
+          >
+            Cresta
+          </button>
+        </div>
+        <p className="mb-2 text-xs text-ink-3">Bastano 11 creste: il tempo si divide per 10 da solo. Oppure scegli la fascia.</p>
         <div className="grid grid-cols-2 gap-2">
           {PERIOD_BANDS.map((p) => (
-            <Chip key={p.code} active={draft.period === p.code} onClick={() => set("period", toggle(draft.period, p.code))}>
+            <Chip
+              key={p.code}
+              active={draft.period === p.code}
+              onClick={() => {
+                // A mano vale la fascia: la misura del cronometro si scarta
+                setCrests([]);
+                setDraft((d) => ({ ...d, periodS: null, period: toggle(d.period, p.code) }));
+              }}
+            >
               {p.label}
             </Chip>
           ))}
@@ -406,6 +461,10 @@ const COMPARISON_TEXT = {
   manca_modello: "modello senza dato",
 } as const;
 
+function periodBandText(band: string | null): string {
+  return PERIOD_BANDS.find((p) => p.code === band)?.label.toLowerCase() ?? "—";
+}
+
 function fmtNum(v: number | null, unit: string, digits = 1): string {
   if (v === null) return "—";
   return `${v.toLocaleString("it-IT", { maximumFractionDigits: digits })} ${unit}`;
@@ -429,7 +488,13 @@ function Comparison({ entry }: { entry: CalibrationEntry }) {
       ))}
       <p className="text-ink-3">
         Onda tu {formatWave(entry.wave_m, entry.wave_over_max)} · modello {fmtNum(entry.model_wave_m, "m")}
-        {entry.model_period_s !== null && ` (${fmtNum(entry.model_period_s, "s", 0)})`}
+      </p>
+      <p className="text-ink-3">
+        Al largo: Copernicus {fmtNum(entry.model_wave_cmems_m, "m", 2)} · WAM {fmtNum(entry.model_wave_wam_m, "m", 2)}
+      </p>
+      <p className="text-ink-3">
+        Periodo tu {entry.period_s !== null ? fmtNum(entry.period_s, "s") : periodBandText(entry.period_band)} · modello{" "}
+        {fmtNum(entry.model_period_s, "s")}
       </p>
       <p className="text-ink-3">
         Vento tu {entry.wind_band ?? "—"} kt · modello {fmtNum(entry.model_wind_kt, "kt", 0)}

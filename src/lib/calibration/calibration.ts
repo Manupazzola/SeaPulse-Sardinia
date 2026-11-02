@@ -1,7 +1,7 @@
 /**
  * Diario di calibrazione (solo admin): scale del percepito e piccole utilità pure.
  * Scale decise dall'autore (istruttore) il 02/11/2026; tenerle allineate ai CHECK
- * di supabase/migrations/0021_calibration_log.sql.
+ * di supabase/migrations/0021_calibration_log.sql e 0022_calibration_period_models.sql.
  */
 import type { RiskColor } from "@/lib/supabase/enums";
 
@@ -17,6 +17,29 @@ export const PERIOD_BANDS: readonly { code: PeriodBand; label: string }[] = [
   { code: "lungo", label: "Lungo >10 s" },
   { code: "non_so", label: "Non so" },
 ];
+
+/** Periodo misurato col cronometro: limiti del CHECK di 0022 (solo contro tocchi sbagliati). */
+export const PERIOD_MIN_S = 2;
+export const PERIOD_MAX_S = 25;
+
+/**
+ * Periodo medio dai tocchi "Cresta" (ms, in ordine): tempo tra la prima e l'ultima cresta
+ * diviso il numero di intervalli, a un decimale. Null con meno di due creste o fuori 2–25 s.
+ */
+export function periodFromCrests(crestsMs: readonly number[]): number | null {
+  if (crestsMs.length < 2) return null;
+  const s = (crestsMs[crestsMs.length - 1] - crestsMs[0]) / 1000 / (crestsMs.length - 1);
+  const rounded = Math.round(s * 10) / 10;
+  if (!Number.isFinite(rounded) || rounded < PERIOD_MIN_S || rounded > PERIOD_MAX_S) return null;
+  return rounded;
+}
+
+/** Fascia della scala dell'autore: corto < 7 s, medio 7–10 s, lungo > 10 s. */
+export function bandForPeriod(s: number): Exclude<PeriodBand, "non_so"> {
+  if (s < 7) return "corto";
+  if (s <= 10) return "medio";
+  return "lungo";
+}
 
 export type WindBand = "0-5" | "5-10" | "10-15" | "15-20" | "20-25" | "25+";
 export const WIND_BANDS: readonly WindBand[] = ["0-5", "5-10", "10-15", "15-20", "20-25", "25+"];
@@ -49,6 +72,8 @@ export type CalibrationDraft = {
   observedAt: Date;
   wave: WaveChoice | null;
   period: PeriodBand | null;
+  /** Periodo misurato col cronometro (s); se c'è, `period` è la sua fascia. */
+  periodS: number | null;
   wind: WindBand | null;
   windRelative: WindRelative | null;
   seaQuality: SeaQuality | null;
@@ -64,6 +89,7 @@ export type CalibrationInsert = {
   wave_m: number | null;
   wave_over_max: boolean;
   period_band: PeriodBand | null;
+  period_s: number | null;
   wind_band: WindBand | null;
   wind_relative: WindRelative | null;
   sea_quality: SeaQuality | null;
@@ -99,7 +125,8 @@ export function toInsert(d: CalibrationDraft, now: Date = new Date()): Calibrati
     observed_at: d.observedAt.toISOString(),
     wave_m: d.wave === WAVE_OVER_MAX ? 3 : d.wave,
     wave_over_max: d.wave === WAVE_OVER_MAX,
-    period_band: d.period,
+    period_band: d.periodS !== null ? bandForPeriod(d.periodS) : d.period,
+    period_s: d.periodS,
     wind_band: d.wind,
     wind_relative: d.windRelative,
     sea_quality: d.seaQuality,

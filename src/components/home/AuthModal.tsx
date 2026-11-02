@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -7,6 +8,7 @@ import { useSessionHistory } from "@/lib/home/useSessionHistory";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
 import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
 import { trackEvent } from "@/lib/analytics/analytics";
+import { useIsCalibrationAdmin } from "@/lib/calibration/useIsCalibrationAdmin";
 import { Avatar } from "./Avatar";
 import { DISPLAY_NAME_MAX, type ProfileState } from "@/lib/home/useProfile";
 
@@ -63,6 +65,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
   const [checkEmail, setCheckEmail] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const isCalibrationAdmin = useIsCalibrationAdmin(user);
   const avatarInput = useRef<HTMLInputElement>(null);
   const { entries: sessionHistory, loading: sessionHistoryLoading } = useSessionHistory(
     user?.id ?? null,
@@ -322,6 +325,16 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
         <div className="px-5 pb-5">
           {user ? (
             <div className="flex flex-col gap-3">
+              {/* Solo admin: un tocco dalla spiaggia al diario, senza scrivere il link */}
+              {isCalibrationAdmin && (
+                <Link
+                  href="/admin/diario"
+                  onClick={onClose}
+                  className="flex min-h-12 items-center justify-center rounded-xl bg-accent px-3 text-[14px] font-semibold text-on-accent"
+                >
+                  Diario di calibrazione
+                </Link>
+              )}
               {profile.profile && <PublicProfileCard state={profile} />}
 
               <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">

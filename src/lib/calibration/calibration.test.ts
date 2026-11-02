@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   WAVE_OVER_MAX,
   WAVE_STEPS_M,
+  bandForPeriod,
   compareColors,
   formatWave,
   missingFields,
   nearestSpot,
+  periodFromCrests,
   toInsert,
   type CalibrationDraft,
 } from "./calibration";
@@ -17,6 +19,7 @@ const full: CalibrationDraft = {
   observedAt: new Date("2026-11-02T09:40:00Z"),
   wave: 1.25,
   period: "medio",
+  periodS: null,
   wind: "10-15",
   windRelative: "cross_on",
   seaQuality: "mosso",
@@ -67,6 +70,7 @@ describe("toInsert", () => {
       wave_m: 1.25,
       wave_over_max: false,
       period_band: "medio",
+      period_s: null,
       wind_band: "10-15",
       wind_relative: "cross_on",
       sea_quality: "mosso",
@@ -83,6 +87,33 @@ describe("toInsert", () => {
   it("nota vuota ⇒ null; bozza incompleta ⇒ null", () => {
     expect(toInsert({ ...full, note: "   " }, NOW)!.note).toBeNull();
     expect(toInsert({ ...full, colorSurfer: null }, NOW)).toBeNull();
+  });
+});
+
+describe("cronometro delle creste", () => {
+  it("11 creste in 80 s ⇒ 8 s (divide per gli intervalli, non per le creste)", () => {
+    const crests = Array.from({ length: 11 }, (_, i) => 1000 + i * 8000);
+    expect(periodFromCrests(crests)).toBe(8);
+  });
+  it("media su intervalli irregolari, un decimale", () => {
+    expect(periodFromCrests([0, 6000, 13500, 19900])).toBe(6.6);
+  });
+  it("meno di due creste o valori assurdi ⇒ null", () => {
+    expect(periodFromCrests([])).toBeNull();
+    expect(periodFromCrests([500])).toBeNull();
+    expect(periodFromCrests([0, 800])).toBeNull(); // doppio tocco
+    expect(periodFromCrests([0, 40_000])).toBeNull(); // cresta persa
+  });
+  it("fasce: corto < 7, medio 7–10, lungo > 10", () => {
+    expect(bandForPeriod(6.9)).toBe("corto");
+    expect(bandForPeriod(7)).toBe("medio");
+    expect(bandForPeriod(10)).toBe("medio");
+    expect(bandForPeriod(10.1)).toBe("lungo");
+  });
+  it("periodo misurato: la fascia la decide il cronometro", () => {
+    const row = toInsert({ ...full, period: "corto", periodS: 11.2 }, NOW)!;
+    expect(row.period_s).toBe(11.2);
+    expect(row.period_band).toBe("lungo");
   });
 });
 

@@ -47,6 +47,7 @@ export type Database = {
           wave_m: number | null
           wave_over_max: boolean
           period_band: string | null
+          period_s: number | null
           wind_band: string | null
           wind_relative: string | null
           sea_quality: string | null
@@ -61,6 +62,8 @@ export type Database = {
           model_risk_missing: boolean | null
           model_wave_m: number | null
           model_period_s: number | null
+          model_wave_cmems_m: number | null
+          model_wave_wam_m: number | null
           model_swell_dir_deg: number | null
           model_sea_condition: string | null
           model_wind_kt: number | null
@@ -78,6 +81,7 @@ export type Database = {
           wave_m?: number | null
           wave_over_max?: boolean
           period_band?: string | null
+          period_s?: number | null
           wind_band?: string | null
           wind_relative?: string | null
           sea_quality?: string | null
@@ -90,6 +94,8 @@ export type Database = {
           model_risk_missing?: boolean | null
           model_wave_m?: number | null
           model_period_s?: number | null
+          model_wave_cmems_m?: number | null
+          model_wave_wam_m?: number | null
           model_swell_dir_deg?: number | null
           model_sea_condition?: string | null
           model_wind_kt?: number | null
@@ -105,6 +111,7 @@ export type Database = {
           wave_m?: number | null
           wave_over_max?: boolean
           period_band?: string | null
+          period_s?: number | null
           wind_band?: string | null
           wind_relative?: string | null
           sea_quality?: string | null
@@ -119,6 +126,8 @@ export type Database = {
           model_risk_missing?: boolean | null
           model_wave_m?: number | null
           model_period_s?: number | null
+          model_wave_cmems_m?: number | null
+          model_wave_wam_m?: number | null
           model_swell_dir_deg?: number | null
           model_sea_condition?: string | null
           model_wind_kt?: number | null
