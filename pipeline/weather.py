@@ -66,21 +66,28 @@ ICONEU_VARS = {"u": "u_10m", "v": "v_10m", "cloud": "clct", "precip_acc": "tot_p
 ECMWF_VARS = {"u": "10u", "v": "10v", "cloud_frac": "tcc", "precip_acc_m": "tp", "temp_k": "2t"}
 
 
-def get(url, headers=None, timeout=300, attempts=6):
+def get(url, headers=None, timeout=300, attempts=6, deadline=None):
     """GET con nuovi tentativi su errori temporanei (429 troppe richieste, 5xx, rete):
-    i runner di GitHub Actions condividono gli IP e i server dati limitano spesso."""
+    i runner di GitHub Actions condividono gli IP e i server dati limitano spesso.
+    Con `deadline` (time.monotonic()) non si va oltre: TimeoutError e la fonte cade."""
+    def remaining():
+        left = deadline - time.monotonic() if deadline is not None else math.inf
+        if left <= 0:
+            raise TimeoutError(f"tempo massimo della fonte superato ({url})")
+        return left
+
     for attempt in range(attempts):
         try:
             req = urllib.request.Request(url, headers={**UA, **(headers or {})})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(req, timeout=min(timeout, remaining())) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
                 raise
         except (urllib.error.URLError, TimeoutError, ConnectionError):
-            if attempt == attempts - 1:
+            if attempt == attempts - 1 or (deadline is not None and time.monotonic() >= deadline):
                 raise
-        time.sleep(min(60, 2 ** attempt * 2))
+        time.sleep(min(60, 2 ** attempt * 2, remaining()))
 
 
 def exists(url):
@@ -91,8 +98,8 @@ def exists(url):
         return False
 
 
-def links(url):
-    return re.findall(r'href="([^"]+)"', get(url).decode("utf-8", "replace"))
+def links(url, deadline=None):
+    return re.findall(r'href="([^"]+)"', get(url, deadline=deadline).decode("utf-8", "replace"))
 
 
 # ---------------------------------------------------------------- griglie GRIB
@@ -173,13 +180,21 @@ def icon2i(points):
 
 WIND_VARS = ("u", "v")
 
+# Tempo massimo per ICON-EU (server DWD): a fine ottobre/inizio novembre 2026 è
+# rallentato da ~4 a oltre 29 minuti e faceva scadere il job (30 min) prima di onde
+# e semafori. Oltre questo limite ICON-EU cade come qualunque fonte guasta: la
+# segnala attempt(), ECMWF copre le sue ore. Decisione dell'autore (02/11/2026).
+ICONEU_BUDGET_S = 10 * 60
+
 
 def iconeu(points, after, wind_after):
     """ICON-EU dall'ultima corsa disponibile: passi validi DOPO `after`, e per il solo
-    vento (confronto tra modelli) anche quelli DOPO `wind_after`."""
+    vento (confronto tra modelli) anche quelli DOPO `wind_after`.
+    Tutto entro ICONEU_BUDGET_S, altrimenti TimeoutError."""
+    deadline = time.monotonic() + ICONEU_BUDGET_S
     best = None
     for hh in ("21", "18", "15", "12", "09", "06", "03", "00"):
-        names = [l for l in links(f"{ICONEU_BASE}{hh}/ww/") if l.endswith("_120_WW.grib2.bz2")]
+        names = [l for l in links(f"{ICONEU_BASE}{hh}/ww/", deadline) if l.endswith("_120_WW.grib2.bz2")]
         if names:
             run = re.search(r"_(\d{10})_120_", names[0]).group(1)
             if best is None or run > best:
@@ -198,7 +213,7 @@ def iconeu(points, after, wind_after):
     for var, name in ICONEU_VARS.items():
         for s in wind_steps if var in WIND_VARS else all_steps:
             url = f"{ICONEU_BASE}{best[8:]}/{name}/icon-eu_europe_regular-lat-lon_single-level_{best}_{s:03d}_{name.upper()}.grib2.bz2"
-            for h, valid in iter_messages(bz2.decompress(get(url))):
+            for h, valid in iter_messages(bz2.decompress(get(url, deadline=deadline))):
                 sampler = sampler or Sampler(h, points)
                 out[var][valid] = sampler.sample(eccodes.codes_get_values(h), nearest=(var == "ww"))
     return best, out

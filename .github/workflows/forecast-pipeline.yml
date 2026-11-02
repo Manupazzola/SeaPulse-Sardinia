@@ -74,9 +74,9 @@ jobs:
       - name: Punti
         run: npx tsx scripts/forecast/points.mts points.json
       - name: Meteo da dati aperti
-        run: python pipeline/weather.py points.json weather.json
+        run: python -u pipeline/weather.py points.json weather.json
       - name: Mare da Copernicus Marine
-        run: python pipeline/marine.py points.json marine.json < /dev/null
+        run: python -u pipeline/marine.py points.json marine.json < /dev/null
         env:
           COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
           COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
