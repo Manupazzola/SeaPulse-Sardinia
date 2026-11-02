@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionHistory } from "@/lib/home/useSessionHistory";
@@ -68,6 +68,17 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
     user?.id ?? null,
     open && !!user,
   );
+
+  // Tornando indietro da Google (tasto "Indietro" o errore del provider) il browser
+  // può riprendere la pagina dalla cache così com'era, col pulsante fermo su
+  // "Un attimo…": al ritorno lo si sblocca.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setLoading(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   if (!open) return null;
 

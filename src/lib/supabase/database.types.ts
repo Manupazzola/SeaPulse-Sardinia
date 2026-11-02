@@ -22,6 +22,111 @@ export type Database = {
   }
   public: {
     Tables: {
+      calibration_admins: {
+        Row: {
+          user_id: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      calibration_log: {
+        Row: {
+          id: number
+          user_id: string
+          spot_id: number
+          observed_at: string
+          created_at: string
+          wave_m: number | null
+          wave_over_max: boolean
+          period_band: string | null
+          wind_band: string | null
+          wind_relative: string | null
+          sea_quality: string | null
+          my_color_beginner: Database["public"]["Enums"]["risk_color"]
+          my_color_surfer: Database["public"]["Enums"]["risk_color"]
+          note: string | null
+          model_forecast_time: string | null
+          model_color_beginner: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer: Database["public"]["Enums"]["risk_color"] | null
+          model_veto_beginner: string | null
+          model_veto_surfer: string | null
+          model_risk_missing: boolean | null
+          model_wave_m: number | null
+          model_period_s: number | null
+          model_swell_dir_deg: number | null
+          model_sea_condition: string | null
+          model_wind_kt: number | null
+          model_wind_dir_deg: number | null
+          model_fetched_at: string | null
+        }
+        Insert: {
+          id?: never
+          user_id?: string
+          spot_id: number
+          observed_at: string
+          my_color_beginner: Database["public"]["Enums"]["risk_color"]
+          my_color_surfer: Database["public"]["Enums"]["risk_color"]
+          created_at?: string
+          wave_m?: number | null
+          wave_over_max?: boolean
+          period_band?: string | null
+          wind_band?: string | null
+          wind_relative?: string | null
+          sea_quality?: string | null
+          note?: string | null
+          model_forecast_time?: string | null
+          model_color_beginner?: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer?: Database["public"]["Enums"]["risk_color"] | null
+          model_veto_beginner?: string | null
+          model_veto_surfer?: string | null
+          model_risk_missing?: boolean | null
+          model_wave_m?: number | null
+          model_period_s?: number | null
+          model_swell_dir_deg?: number | null
+          model_sea_condition?: string | null
+          model_wind_kt?: number | null
+          model_wind_dir_deg?: number | null
+          model_fetched_at?: string | null
+        }
+        Update: {
+          id?: never
+          user_id?: string
+          spot_id?: number
+          observed_at?: string
+          created_at?: string
+          wave_m?: number | null
+          wave_over_max?: boolean
+          period_band?: string | null
+          wind_band?: string | null
+          wind_relative?: string | null
+          sea_quality?: string | null
+          my_color_beginner?: Database["public"]["Enums"]["risk_color"]
+          my_color_surfer?: Database["public"]["Enums"]["risk_color"]
+          note?: string | null
+          model_forecast_time?: string | null
+          model_color_beginner?: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer?: Database["public"]["Enums"]["risk_color"] | null
+          model_veto_beginner?: string | null
+          model_veto_surfer?: string | null
+          model_risk_missing?: boolean | null
+          model_wave_m?: number | null
+          model_period_s?: number | null
+          model_swell_dir_deg?: number | null
+          model_sea_condition?: string | null
+          model_wind_kt?: number | null
+          model_wind_dir_deg?: number | null
+          model_fetched_at?: string | null
+        }
+        Relationships: []
+      }
       forecast_cache_marine: {
         Row: {
           fetched_at: string
@@ -776,6 +881,10 @@ export type Database = {
       my_hidden_review_ids: {
         Args: Record<string, never>
         Returns: number[]
+      }
+      is_calibration_admin: {
+        Args: Record<string, never>
+        Returns: boolean
       }
     }
     Enums: {
