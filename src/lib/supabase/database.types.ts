@@ -66,6 +66,9 @@ export type Database = {
           model_wave_wam_m: number | null
           model_swell_dir_deg: number | null
           model_sea_condition: string | null
+          model_wind_ecmwf_kt: number | null
+          model_wind_icon2i_kt: number | null
+          model_wind_iconeu_kt: number | null
           model_wind_kt: number | null
           model_wind_dir_deg: number | null
           model_fetched_at: string | null
@@ -98,6 +101,9 @@ export type Database = {
           model_wave_wam_m?: number | null
           model_swell_dir_deg?: number | null
           model_sea_condition?: string | null
+          model_wind_ecmwf_kt?: number | null
+          model_wind_icon2i_kt?: number | null
+          model_wind_iconeu_kt?: number | null
           model_wind_kt?: number | null
           model_wind_dir_deg?: number | null
           model_fetched_at?: string | null
@@ -130,6 +136,9 @@ export type Database = {
           model_wave_wam_m?: number | null
           model_swell_dir_deg?: number | null
           model_sea_condition?: string | null
+          model_wind_ecmwf_kt?: number | null
+          model_wind_icon2i_kt?: number | null
+          model_wind_iconeu_kt?: number | null
           model_wind_kt?: number | null
           model_wind_dir_deg?: number | null
           model_fetched_at?: string | null

@@ -9,13 +9,12 @@ import type { CalibrationInsert } from "./calibration";
 export type CalibrationSpot = { id: number; name: string; lat: number; lng: number };
 export type CalibrationEntry = Database["public"]["Tables"]["calibration_log"]["Row"];
 
-/** Quante registrazioni recenti mostra la pagina. */
-const RECENT_LIMIT = 20;
 
 export type CalibrationState = {
   /** null = ancora da sapere (o utente non loggato). */
   isAdmin: boolean | null;
   spots: CalibrationSpot[];
+  /** Tutte le registrazioni dell'admin, dalla più recente (servono al confronto S2). */
   entries: CalibrationEntry[];
   error: string | null;
   save: (row: CalibrationInsert) => Promise<CalibrationEntry | null>;
@@ -53,8 +52,9 @@ export function useCalibrationLog(user: User | null): CalibrationState {
         supabase
           .from("calibration_log")
           .select("*")
-          .order("observed_at", { ascending: false })
-          .limit(RECENT_LIMIT),
+          // Tutte: il confronto previsto/reale lavora sull'intero diario (poche centinaia
+          // di righe l'anno; il tetto di Supabase per richiesta è 1000)
+          .order("observed_at", { ascending: false }),
       ]);
       if (cancelled) return;
       setError(spotsRes.error?.message ?? logRes.error?.message ?? null);
@@ -75,11 +75,7 @@ export function useCalibrationLog(user: User | null): CalibrationState {
       return null;
     }
     setError(null);
-    setEntries((prev) =>
-      [res.data, ...prev]
-        .sort((a, b) => b.observed_at.localeCompare(a.observed_at))
-        .slice(0, RECENT_LIMIT),
-    );
+    setEntries((prev) => [res.data, ...prev].sort((a, b) => b.observed_at.localeCompare(a.observed_at)));
     return res.data;
   }, []);
 

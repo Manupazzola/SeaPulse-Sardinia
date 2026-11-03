@@ -26,11 +26,13 @@ import {
   type WaveChoice,
 } from "@/lib/calibration/calibration";
 import { useCalibrationLog, type CalibrationEntry } from "@/lib/calibration/useCalibrationLog";
+import { ComparePanel } from "./ComparePanel";
 
 /**
  * Diario di calibrazione (solo admin): sul posto, in 60 secondi, spot + ora + onda e
  * vento percepiti + il colore che darebbe l'istruttore. Il DB fotografa il modello alla
- * stessa ora (trigger in 0021_calibration_log.sql, altezze per modello da 0022). La posizione GPS serve solo a
+ * stessa ora (trigger in 0021_calibration_log.sql, altezze per modello da 0022, vento per
+ * modello da 0023); la scheda "Confronto" (S2) riassume tutte le righe per spot e modello. La posizione GPS serve solo a
  * proporre lo spot più vicino: non si salva.
  */
 
@@ -40,6 +42,9 @@ const RISK_VAR: Record<RiskColor, string> = {
   rosso: "var(--color-risk-red)",
 };
 const RISK_LABEL: Record<RiskColor, string> = { verde: "Verde", giallo: "Giallo", rosso: "Rosso" };
+
+/** Registrazioni mostrate nella lista sotto il modulo (il confronto le usa tutte). */
+const RECENT_SHOWN = 20;
 
 /** Oltre questa distanza lo spot proposto dal GPS è segnalato come lontano. */
 const FAR_SPOT_KM = 2;
@@ -92,10 +97,32 @@ export default function DiarioCalibrazionePage() {
         ) : !log.isAdmin ? (
           <Notice>Questo account non è abilitato al diario di calibrazione.</Notice>
         ) : (
-          <AdminForm log={log} />
+          <AdminArea log={log} />
         )}
       </div>
     </main>
+  );
+}
+
+/** Due schede: "Registra" (S1) e "Confronto" (S2). Il modulo resta montato per non perdere la bozza. */
+function AdminArea({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
+  const [tab, setTab] = useState<"registra" | "confronto">("registra");
+  const spotName = useMemo(() => new Map(log.spots.map((s) => [s.id, s.name])), [log.spots]);
+  return (
+    <>
+      <div className="mb-5 grid grid-cols-2 gap-2" role="tablist">
+        <Chip active={tab === "registra"} onClick={() => setTab("registra")}>
+          Registra
+        </Chip>
+        <Chip active={tab === "confronto"} onClick={() => setTab("confronto")}>
+          Confronto
+        </Chip>
+      </div>
+      <div hidden={tab !== "registra"}>
+        <AdminForm log={log} />
+      </div>
+      {tab === "confronto" && <ComparePanel entries={log.entries} spotName={spotName} />}
+    </>
   );
 }
 
@@ -360,7 +387,7 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
       </button>
 
       <RecentEntries
-        entries={log.entries}
+        entries={log.entries.slice(0, RECENT_SHOWN)}
         spotName={spotName}
         onRemove={async (id) => {
           const ok = await log.remove(id);
@@ -499,6 +526,12 @@ function Comparison({ entry }: { entry: CalibrationEntry }) {
       <p className="text-ink-3">
         Vento tu {entry.wind_band ?? "—"} kt · modello {fmtNum(entry.model_wind_kt, "kt", 0)}
       </p>
+      {(entry.model_wind_icon2i_kt !== null || entry.model_wind_iconeu_kt !== null || entry.model_wind_ecmwf_kt !== null) && (
+        <p className="text-ink-3">
+          ICON-2I {fmtNum(entry.model_wind_icon2i_kt, "kt", 0)} · ICON-EU {fmtNum(entry.model_wind_iconeu_kt, "kt", 0)} ·
+          ECMWF {fmtNum(entry.model_wind_ecmwf_kt, "kt", 0)}
+        </p>
+      )}
     </div>
   );
 }
