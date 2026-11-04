@@ -48,7 +48,7 @@ function AuthorAvatar({ url, name, size = 32 }: { url: string | null; name: stri
 }
 
 const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: "falsa", label: "Falsa" },
+  { value: "falsa", label: "Falsa o dati inventati" },
   { value: "offensiva", label: "Offensiva" },
   { value: "spam", label: "Spam" },
   { value: "altro", label: "Altro" },
@@ -95,6 +95,26 @@ function ReportControl({ review, onReport }: { review: SpotReview; onReport: Spo
   );
 }
 
+/** Le scelte rapide della recensione (0024), come piccole etichette; niente se non date. */
+function ReviewFacts({ review }: { review: SpotReview }) {
+  const facts = [
+    review.waveLabel && `Onda ${review.waveLabel}`,
+    review.windLabel && `Vento ${review.windLabel}`,
+    review.seaLabel && `Mare ${review.seaLabel.toLowerCase()}`,
+    review.feelingLabel && `Com'era: ${review.feelingLabel.toLowerCase()}`,
+  ].filter((f): f is string => Boolean(f));
+  if (facts.length === 0) return null;
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1" aria-label="Condizioni viste">
+      {facts.map((f) => (
+        <li key={f} className="rounded-full bg-card-2 px-2 py-0.5 text-[11px] text-ink-2">
+          {f}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Una recensione: foto, nome visibile · contatori, data, affollamento, testo.
  * ✓ se la sessione è verificata (GPS vicino allo spot), avviso se l'autore ha
@@ -126,6 +146,7 @@ export function ReviewItem({ review, onReport }: { review: SpotReview; onReport?
             </span>
           )}
         </p>
+        <ReviewFacts review={review} />
         {review.text && <p className="mt-1 text-[13px] leading-snug text-ink-2">{review.text}</p>}
         {onReport && !review.isMine && (
           <div className="mt-1">

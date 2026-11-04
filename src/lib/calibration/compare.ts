@@ -108,15 +108,19 @@ export function windBandRange(band: WindBand): { lo: number; hi: number } {
   return { lo, hi };
 }
 
-/** Distanza del vento del modello dalla fascia vista: 0 dentro, + sopra, − sotto. */
-export function windOffset(modelKt: number, band: WindBand): number {
-  const { lo, hi } = windBandRange(band);
-  if (modelKt > hi) return modelKt - hi;
-  if (modelKt < lo) return modelKt - lo;
+/** Distanza di un valore del modello da una fascia (estremi inclusi): 0 dentro, + sopra, − sotto. */
+export function rangeOffset(model: number, range: { lo: number; hi: number }): number {
+  if (model > range.hi) return model - range.hi;
+  if (model < range.lo) return model - range.lo;
   return 0;
 }
 
-function mean(xs: readonly number[]): number | null {
+/** Distanza del vento del modello dalla fascia vista: 0 dentro, + sopra, − sotto. */
+export function windOffset(modelKt: number, band: WindBand): number {
+  return rangeOffset(modelKt, windBandRange(band));
+}
+
+export function mean(xs: readonly number[]): number | null {
   return xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length;
 }
 

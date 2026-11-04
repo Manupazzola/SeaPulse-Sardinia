@@ -4,6 +4,15 @@ import { useEffect, useState } from "react";
 import { MIN_SESSION_MINUTES, type ActiveSession, type SessionReview } from "@/lib/home/useSession";
 import type { CrowdLevel } from "@/lib/supabase/enums";
 import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
+import type { SeaQuality, WindBand } from "@/lib/calibration/calibration";
+import {
+  REVIEW_FEELINGS,
+  REVIEW_SEA_QUALITY,
+  REVIEW_WAVE_BANDS,
+  REVIEW_WIND_BANDS,
+  type ReviewFeeling,
+  type ReviewWaveBand,
+} from "@/lib/home/reviewScales";
 
 function elapsedMinutes(startedAt: string): number {
   return Math.max(0, (Date.now() - new Date(startedAt).getTime()) / 60_000);
@@ -39,6 +48,10 @@ export function SessionPill({ session, onEnd }: Props) {
   const [minutes, setMinutes] = useState(() => elapsedMinutes(session.startedAt));
   const [conditions, setConditions] = useState("");
   const [crowd, setCrowd] = useState<CrowdLevel | null>(null);
+  const [waveBand, setWaveBand] = useState<ReviewWaveBand | null>(null);
+  const [windBand, setWindBand] = useState<WindBand | null>(null);
+  const [seaQuality, setSeaQuality] = useState<SeaQuality | null>(null);
+  const [feeling, setFeeling] = useState<ReviewFeeling | null>(null);
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
@@ -53,7 +66,14 @@ export function SessionPill({ session, onEnd }: Props) {
     setClosing(true);
     await onEnd(
       canReview
-        ? { perceivedConditions: conditions || undefined, crowdLevel: crowd ?? undefined }
+        ? {
+            perceivedConditions: conditions || undefined,
+            crowdLevel: crowd ?? undefined,
+            waveBand: waveBand ?? undefined,
+            windBand: windBand ?? undefined,
+            seaQuality: seaQuality ?? undefined,
+            feeling: feeling ?? undefined,
+          }
         : undefined,
     );
     setClosing(false);
@@ -93,7 +113,15 @@ export function SessionPill({ session, onEnd }: Props) {
       </div>
 
       {canReview ? (
-        <div className="mt-3 flex flex-col gap-2.5">
+        <div className="mt-3 flex max-h-[min(60vh,460px)] flex-col gap-2.5 overflow-y-auto pr-0.5">
+          <p className="text-[11px] leading-snug text-ink-3">
+            Tutto facoltativo: un tocco per riga. Le tue risposte aiutano a capire se la previsione ci prende.
+          </p>
+          <ChipGroup label="Onda" options={REVIEW_WAVE_BANDS} value={waveBand} onChange={setWaveBand} />
+          <ChipGroup label="Vento" options={REVIEW_WIND_BANDS} value={windBand} onChange={setWindBand} />
+          <ChipGroup label="Mare" options={REVIEW_SEA_QUALITY} value={seaQuality} onChange={setSeaQuality} />
+          <ChipGroup label="Per te com'era?" options={REVIEW_FEELINGS} value={feeling} onChange={setFeeling} />
+
           <label className="flex flex-col gap-1">
             <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
               Condizioni percepite (facoltativo)
@@ -143,6 +171,42 @@ export function SessionPill({ session, onEnd }: Props) {
       >
         {closing ? "Un attimo…" : canReview ? "Chiudi sessione" : "Annulla sessione"}
       </button>
+    </div>
+  );
+}
+
+/** Una riga di scelte rapide: un tocco sceglie, un secondo tocco sulla stessa toglie. */
+function ChipGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { code: T; label: string }[];
+  value: T | null;
+  onChange: (v: T | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">{label}</span>
+      <div className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <button
+            key={o.code}
+            type="button"
+            onClick={() => onChange(value === o.code ? null : o.code)}
+            aria-pressed={value === o.code}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              value === o.code
+                ? "border-accent bg-line text-ink"
+                : "border-line text-ink-2 hover:text-ink"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

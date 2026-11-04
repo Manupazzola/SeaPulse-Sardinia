@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { CrowdLevel } from "@/lib/supabase/enums";
+import { feelingLabel, seaQualityLabel, waveBandLabel, windBandLabel } from "@/lib/home/reviewScales";
 
 export type SpotReview = {
   id: number;
   startedAt: string;
   crowdLevel: CrowdLevel | null;
   text: string | null;
+  /** Scelte rapide (0024), già tradotte in etichetta; null se non date. */
+  waveLabel: string | null;
+  windLabel: string | null;
+  seaLabel: string | null;
+  feelingLabel: string | null;
   /** "Surfista" se l'autore ha scelto le recensioni anonime (vedi migrazione 0013). */
   authorName: string;
   authorAvatarUrl: string | null;
@@ -42,6 +48,10 @@ type Row = {
   started_at: string;
   crowd_level: string | null;
   perceived_conditions: string | null;
+  review_wave_band: string | null;
+  review_wind_band: string | null;
+  review_sea_quality: string | null;
+  review_feeling: string | null;
   author_name: string;
   author_avatar_url: string | null;
   author_sessions: number;
@@ -58,6 +68,10 @@ const toReview = (r: Row): SpotReview => ({
   startedAt: r.started_at,
   crowdLevel: r.crowd_level as CrowdLevel | null,
   text: r.perceived_conditions?.trim() || null,
+  waveLabel: waveBandLabel(r.review_wave_band),
+  windLabel: windBandLabel(r.review_wind_band),
+  seaLabel: seaQualityLabel(r.review_sea_quality),
+  feelingLabel: feelingLabel(r.review_feeling),
   authorName: r.author_name,
   authorAvatarUrl: r.author_avatar_url,
   authorSessions: r.author_sessions,

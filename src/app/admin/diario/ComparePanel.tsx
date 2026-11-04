@@ -23,14 +23,14 @@ const WAVE_LABEL: Record<WaveSource, string> = {
   cmems: "Copernicus, largo",
   wam: "ECMWF WAM, largo",
 };
-const WIND_LABEL: Record<WindModel, string> = {
+export const WIND_LABEL: Record<WindModel, string> = {
   combinato: "Usato dall'app",
   icon2i: "ICON-2I",
   iconeu: "ICON-EU",
   ecmwf: "ECMWF",
 };
 
-function fmt(v: number | null, digits: number, signed = false): string {
+export function fmt(v: number | null, digits: number, signed = false): string {
   if (v === null) return "—";
   const s = v.toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return signed && v > 0 ? `+${s}` : s;
@@ -147,7 +147,7 @@ function SpotCard({ s, title }: { s: SpotComparison; title: string }) {
   );
 }
 
-function Block({ title, note, best, children }: { title: string; note?: string; best?: string; children: ReactNode }) {
+export function Block({ title, note, best, children }: { title: string; note?: string; best?: string; children: ReactNode }) {
   return (
     <div className="mb-3 last:mb-0">
       <h4 className="mb-1 flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-ink-2">
@@ -173,7 +173,7 @@ function ColorLine({ label, c }: { label: string; c: ColorCounts }) {
   );
 }
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <table className="w-full table-fixed text-xs tabular-nums">
       <colgroup>

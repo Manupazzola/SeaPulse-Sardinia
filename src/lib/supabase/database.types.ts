@@ -525,6 +525,23 @@ export type Database = {
           verified: boolean
           start_lat: number | null
           start_lng: number | null
+          review_wave_band: string | null
+          review_wind_band: string | null
+          review_sea_quality: string | null
+          review_feeling: string | null
+          model_forecast_time: string | null
+          model_color_beginner: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer: Database["public"]["Enums"]["risk_color"] | null
+          model_risk_missing: boolean | null
+          model_wave_m: number | null
+          model_wave_cmems_m: number | null
+          model_wave_wam_m: number | null
+          model_sea_condition: string | null
+          model_wind_kt: number | null
+          model_wind_icon2i_kt: number | null
+          model_wind_iconeu_kt: number | null
+          model_wind_ecmwf_kt: number | null
+          model_fetched_at: string | null
           user_id: string
         }
         Insert: {
@@ -541,6 +558,23 @@ export type Database = {
           verified?: boolean
           start_lat?: number | null
           start_lng?: number | null
+          review_wave_band?: string | null
+          review_wind_band?: string | null
+          review_sea_quality?: string | null
+          review_feeling?: string | null
+          model_forecast_time?: string | null
+          model_color_beginner?: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer?: Database["public"]["Enums"]["risk_color"] | null
+          model_risk_missing?: boolean | null
+          model_wave_m?: number | null
+          model_wave_cmems_m?: number | null
+          model_wave_wam_m?: number | null
+          model_sea_condition?: string | null
+          model_wind_kt?: number | null
+          model_wind_icon2i_kt?: number | null
+          model_wind_iconeu_kt?: number | null
+          model_wind_ecmwf_kt?: number | null
+          model_fetched_at?: string | null
           user_id: string
         }
         Update: {
@@ -557,6 +591,23 @@ export type Database = {
           verified?: boolean
           start_lat?: number | null
           start_lng?: number | null
+          review_wave_band?: string | null
+          review_wind_band?: string | null
+          review_sea_quality?: string | null
+          review_feeling?: string | null
+          model_forecast_time?: string | null
+          model_color_beginner?: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer?: Database["public"]["Enums"]["risk_color"] | null
+          model_risk_missing?: boolean | null
+          model_wave_m?: number | null
+          model_wave_cmems_m?: number | null
+          model_wave_wam_m?: number | null
+          model_sea_condition?: string | null
+          model_wind_kt?: number | null
+          model_wind_icon2i_kt?: number | null
+          model_wind_iconeu_kt?: number | null
+          model_wind_ecmwf_kt?: number | null
+          model_fetched_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -885,6 +936,10 @@ export type Database = {
           started_at: string
           crowd_level: string | null
           perceived_conditions: string | null
+          review_wave_band: string | null
+          review_wind_band: string | null
+          review_sea_quality: string | null
+          review_feeling: string | null
           author_name: string
           author_avatar_url: string | null
           author_sessions: number
@@ -903,6 +958,30 @@ export type Database = {
       is_calibration_admin: {
         Args: Record<string, never>
         Returns: boolean
+      }
+      calibration_reviews: {
+        Args: Record<string, never>
+        Returns: {
+          id: number
+          spot_id: number
+          started_at: string
+          review_wave_band: string | null
+          review_wind_band: string | null
+          review_sea_quality: string | null
+          review_feeling: string | null
+          model_forecast_time: string | null
+          model_color_beginner: Database["public"]["Enums"]["risk_color"] | null
+          model_color_surfer: Database["public"]["Enums"]["risk_color"] | null
+          model_risk_missing: boolean | null
+          model_wave_m: number | null
+          model_wave_cmems_m: number | null
+          model_wave_wam_m: number | null
+          model_sea_condition: string | null
+          model_wind_kt: number | null
+          model_wind_icon2i_kt: number | null
+          model_wind_iconeu_kt: number | null
+          model_wind_ecmwf_kt: number | null
+        }[]
       }
     }
     Enums: {
