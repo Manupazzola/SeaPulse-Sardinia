@@ -175,6 +175,60 @@ export function compareColors(mine: RiskColor, model: RiskColor | null): ColorCo
   return SEVERITY[model] > SEVERITY[mine] ? "modello_piu_prudente" : "modello_meno_prudente";
 }
 
+/**
+ * Ingresso segnato sul posto (spot + ora) da completare dopo: vive solo nel browser del
+ * telefono, non nel DB. Scade come il modulo, dopo MAX_HOURS_BACK ore.
+ */
+export type PendingEntry = { spotId: number; observedAt: Date };
+export const PENDING_ENTRY_KEY = "seapulse.calibration.pending";
+
+export function serializePending(p: PendingEntry): string {
+  return JSON.stringify({ spotId: p.spotId, observedAt: p.observedAt.toISOString() });
+}
+
+/** Legge l'ingresso salvato; null se assente o rovinato (la scadenza la dice `pendingHoursLeft`). */
+export function parsePending(raw: string | null): PendingEntry | null {
+  if (!raw) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v !== "object" || v === null) return null;
+    const { spotId, observedAt } = v as { spotId?: unknown; observedAt?: unknown };
+    if (typeof spotId !== "number" || !Number.isInteger(spotId) || typeof observedAt !== "string") return null;
+    const d = new Date(observedAt);
+    return Number.isNaN(d.getTime()) ? null : { spotId, observedAt: d };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * "Sono entrato alle HH:MM" (ora del telefono): oggi, oppure ieri se oggi sarebbe nel
+ * futuro (sessione all'alba segnata dopo mezzanotte non esiste, ma una serale sì).
+ * null se l'orario non si legge.
+ */
+export function entryTimeFromClock(hhmm: string, now: Date = new Date()): Date | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  const d = new Date(now);
+  d.setHours(h, min, 0, 0);
+  if (d.getTime() - now.getTime() > 5 * 60_000) d.setDate(d.getDate() - 1);
+  return d;
+}
+
+/** Valore per <input type="time"> nell'ora del telefono. */
+export function toClockValue(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** Ore intere rimaste per completarlo (0 = scaduto). */
+export function pendingHoursLeft(p: PendingEntry, now: Date = new Date()): number {
+  const leftMs = p.observedAt.getTime() + MAX_HOURS_BACK * 3_600_000 - now.getTime();
+  return leftMs <= 0 ? 0 : Math.ceil(leftMs / 3_600_000);
+}
+
 /** Valore per <input type="datetime-local"> nell'ora del telefono. */
 export function toLocalInputValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");

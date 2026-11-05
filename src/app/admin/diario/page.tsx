@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/home/useAuth";
 import { APP_TIME_ZONE } from "@/lib/home/hourOffset";
 import type { RiskColor } from "@/lib/supabase/enums";
 import {
+  MAX_HOURS_BACK,
   NOTE_MAX_CHARS,
   PERIOD_BANDS,
   RISK_COLORS,
@@ -18,11 +19,18 @@ import {
   compareColors,
   formatWave,
   missingFields,
+  PENDING_ENTRY_KEY,
+  entryTimeFromClock,
   nearestSpot,
+  parsePending,
+  pendingHoursLeft,
   periodFromCrests,
+  serializePending,
   toInsert,
+  toClockValue,
   toLocalInputValue,
   type CalibrationDraft,
+  type PendingEntry,
   type WaveChoice,
 } from "@/lib/calibration/calibration";
 import { useCalibrationLog, type CalibrationEntry } from "@/lib/calibration/useCalibrationLog";
@@ -65,6 +73,23 @@ function emptyDraft(spotId: number | null): CalibrationDraft {
     colorSurfer: null,
     note: "",
   };
+}
+
+/** Memoria locale: può mancare (navigazione privata, dati cancellati), mai bloccare il modulo. */
+function readPending(): PendingEntry | null {
+  try {
+    return parsePending(window.localStorage.getItem(PENDING_ENTRY_KEY));
+  } catch {
+    return null;
+  }
+}
+function writePending(p: PendingEntry | null) {
+  try {
+    if (p) window.localStorage.setItem(PENDING_ENTRY_KEY, serializePending(p));
+    else window.localStorage.removeItem(PENDING_ENTRY_KEY);
+  } catch {
+    // senza memoria locale l'ingresso resta solo nel modulo aperto
+  }
 }
 
 const timeFmt = new Intl.DateTimeFormat("it-IT", {
@@ -141,7 +166,18 @@ function AdminArea({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
 }
 
 function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
-  const [draft, setDraft] = useState<CalibrationDraft>(() => emptyDraft(null));
+  // Il modulo si monta solo nel browser (dopo il controllo dell'accesso): la memoria
+  // locale si può leggere già qui, senza differenze col render del server.
+  const [initial] = useState(() => {
+    const p = readPending();
+    const expired = p !== null && pendingHoursLeft(p) === 0;
+    return { pending: expired ? null : p, expired };
+  });
+  const [draft, setDraft] = useState<CalibrationDraft>(() =>
+    initial.pending
+      ? { ...emptyDraft(initial.pending.spotId), observedAt: initial.pending.observedAt }
+      : emptyDraft(null),
+  );
   const [geo, setGeo] = useState<"idle" | "cerco" | "ok" | "no">("idle");
   const [nearestKm, setNearestKm] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -149,6 +185,9 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
   const [triedSave, setTriedSave] = useState(false);
   // Tocchi "Cresta" (ms): il periodo è la media degli intervalli
   const [crests, setCrests] = useState<number[]>([]);
+  // Ingresso segnato sul posto, da completare dopo (solo su questo telefono)
+  const [pending, setPending] = useState<PendingEntry | null>(initial.pending);
+  const [pendingExpired, setPendingExpired] = useState(initial.expired);
 
   const onCrest = () => {
     const next = [...crests, performance.now()];
@@ -189,7 +228,25 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
   };
 
   // Appena arrivano gli spot si prova col GPS: sul posto è il caso normale.
-  const autoLocated = useRef(false);
+  // Con un ingresso segnato spot e ora sono già scelti: il GPS non si chiede (a casa
+  // proporrebbe lo spot sbagliato).
+  const autoLocated = useRef(initial.pending !== null);
+  useEffect(() => {
+    if (initial.expired) writePending(null);
+  }, [initial.expired]);
+
+  const markEntry = (at: Date) => {
+    if (draft.spotId === null) return;
+    const p = { spotId: draft.spotId, observedAt: at };
+    writePending(p);
+    setPending(p);
+    setPendingExpired(false);
+    set("observedAt", p.observedAt);
+  };
+  const cancelPending = () => {
+    writePending(null);
+    setPending(null);
+  };
   const spotsReady = log.spots.length > 0;
   useEffect(() => {
     if (!spotsReady || autoLocated.current) return;
@@ -209,6 +266,7 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
     const saved = await log.save(row);
     setSaving(false);
     if (saved) {
+      if (pending) cancelPending();
       setLastSaved(saved);
       setTriedSave(false);
       // Stesso spot: spesso si registra di nuovo poco dopo
@@ -226,6 +284,15 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
           <Comparison entry={lastSaved} />
         </div>
       )}
+
+      <PendingBanner
+        pending={pending}
+        expired={pendingExpired}
+        spotName={spotName}
+        canMark={draft.spotId !== null}
+        onMark={markEntry}
+        onCancel={cancelPending}
+      />
 
       <Section title="Spot">
         <select
@@ -409,6 +476,80 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
           return ok;
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * "Sono entrato alle…": sul posto (prima o dopo la sessione) si segnano spot e ora di
+ * ingresso, già proposta adesso e modificabile; il resto si completa dopo entro
+ * MAX_HOURS_BACK ore, da questo stesso telefono.
+ */
+function PendingBanner({
+  pending,
+  expired,
+  spotName,
+  canMark,
+  onMark,
+  onCancel,
+}: {
+  pending: PendingEntry | null;
+  expired: boolean;
+  spotName: Map<number, string>;
+  canMark: boolean;
+  onMark: (at: Date) => void;
+  onCancel: () => void;
+}) {
+  const [clock, setClock] = useState(() => toClockValue(new Date()));
+  if (pending) {
+    const left = pendingHoursLeft(pending);
+    return (
+      <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm">
+        <p className="font-medium">
+          Ingresso segnato · {spotName.get(pending.spotId) ?? "spot"} · {timeFmt.format(pending.observedAt)}
+        </p>
+        <p className="mt-1 text-ink-2">
+          Completa onda, vento e colori e salva: hai ancora {left} {left === 1 ? "ora" : "ore"}.
+          Per il periodo scegli la fascia solo se te la ricordi bene.
+        </p>
+        <button type="button" onClick={onCancel} className="mt-2 min-h-11 text-ink-3">
+          Annulla l&apos;ingresso
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-line bg-card p-3 text-sm">
+      {expired && (
+        <p className="mb-2 text-risk-amber">
+          L&apos;ultimo ingresso segnato aveva più di {MAX_HOURS_BACK} h: la previsione di quell&apos;ora non c&apos;è più.
+        </p>
+      )}
+      <label className="mb-2 flex items-center gap-2 text-base">
+        <span className="flex-1">Sono entrato alle</span>
+        <input
+          type="time"
+          className="rounded-lg border border-line bg-surface px-3 py-2 text-base"
+          value={clock}
+          onChange={(e) => setClock(e.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          const at = entryTimeFromClock(clock);
+          if (at) onMark(at);
+        }}
+        disabled={!canMark || entryTimeFromClock(clock) === null}
+        className={`w-full rounded-lg py-3 text-base font-semibold text-on-accent ${canMark ? "bg-accent" : "bg-accent/50"}`}
+      >
+        Segna l&apos;ingresso
+      </button>
+      <p className="mt-2 text-xs text-ink-3">
+        {canMark
+          ? `Segna spot e ora d'ingresso, prima o dopo la sessione; il resto lo completi dopo, entro ${MAX_HOURS_BACK} h, da questo telefono.`
+          : "Scegli prima lo spot."}
+      </p>
     </div>
   );
 }

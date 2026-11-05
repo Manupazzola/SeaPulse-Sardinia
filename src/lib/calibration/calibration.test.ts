@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_HOURS_BACK,
   WAVE_OVER_MAX,
   WAVE_STEPS_M,
   bandForPeriod,
@@ -7,7 +8,12 @@ import {
   formatWave,
   missingFields,
   nearestSpot,
+  entryTimeFromClock,
+  parsePending,
+  pendingHoursLeft,
   periodFromCrests,
+  serializePending,
+  toClockValue,
   toInsert,
   type CalibrationDraft,
 } from "./calibration";
@@ -148,5 +154,50 @@ describe("compareColors", () => {
     expect(compareColors("verde", "rosso")).toBe("modello_piu_prudente");
     expect(compareColors("rosso", "giallo")).toBe("modello_meno_prudente");
     expect(compareColors("verde", null)).toBe("manca_modello");
+  });
+});
+
+describe("ingresso segnato (da completare dopo)", () => {
+  const p = { spotId: 7, observedAt: new Date("2026-11-02T09:30:00Z") };
+
+  it("fa andata e ritorno dalla memoria locale", () => {
+    expect(parsePending(serializePending(p))).toEqual(p);
+  });
+
+  it("scarta valori assenti o rovinati", () => {
+    expect(parsePending(null)).toBeNull();
+    expect(parsePending("")).toBeNull();
+    expect(parsePending("{non json")).toBeNull();
+    expect(parsePending("null")).toBeNull();
+    expect(parsePending(JSON.stringify({ spotId: "7", observedAt: "2026-11-02T09:30:00Z" }))).toBeNull();
+    expect(parsePending(JSON.stringify({ spotId: 7.5, observedAt: "2026-11-02T09:30:00Z" }))).toBeNull();
+    expect(parsePending(JSON.stringify({ spotId: 7, observedAt: "ieri" }))).toBeNull();
+  });
+
+  it("conta le ore rimaste fino al limite del modulo", () => {
+    expect(pendingHoursLeft(p, new Date("2026-11-02T10:00:00Z"))).toBe(MAX_HOURS_BACK);
+    expect(pendingHoursLeft(p, new Date("2026-11-04T08:45:00Z"))).toBe(1);
+    expect(pendingHoursLeft(p, new Date("2026-11-04T09:30:00Z"))).toBe(0);
+    expect(pendingHoursLeft(p, new Date("2026-11-05T09:30:00Z"))).toBe(0);
+  });
+});
+
+describe("Sono entrato alle…", () => {
+  const now = new Date(2026, 10, 5, 16, 0); // ora locale del telefono
+
+  it("legge l'ora di oggi", () => {
+    expect(entryTimeFromClock("08:30", now)).toEqual(new Date(2026, 10, 5, 8, 30));
+    expect(toClockValue(new Date(2026, 10, 5, 8, 5))).toBe("08:05");
+  });
+
+  it("un orario futuro è di ieri (tolleranza 5 minuti)", () => {
+    expect(entryTimeFromClock("16:04", now)).toEqual(new Date(2026, 10, 5, 16, 4));
+    expect(entryTimeFromClock("18:00", now)).toEqual(new Date(2026, 10, 4, 18, 0));
+  });
+
+  it("scarta orari illeggibili", () => {
+    expect(entryTimeFromClock("", now)).toBeNull();
+    expect(entryTimeFromClock("8:30", now)).toBeNull();
+    expect(entryTimeFromClock("25:00", now)).toBeNull();
   });
 });
