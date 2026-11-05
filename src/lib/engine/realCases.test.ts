@@ -36,7 +36,7 @@ const band = (
 });
 
 const common = {
-  ventoOnshore: [band("verde", null, 10), band("giallo", 10, 22), band("rosso", 22, null)],
+  ventoOnshore: [band("verde", null, 10), band("giallo", 10, 15), band("rosso", 15, null)],
   ventoCrossshore: [band("giallo", null, 7), band("verde", 7, 18), band("rosso", 18, null)],
   ventoOffshore: [band("verde", null, 5), band("giallo", 5, 10), band("rosso", 10, null)],
   qualitaOnda: [band("verde", null, 0.4), band("giallo", 0.4, 0.8), band("rosso", 0.8, null)],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { SpotDetailState } from "@/lib/home/useSpotDetail";
 import { useHourlySpotDetail } from "@/lib/home/useHourlySpotDetail";
 import { useWindNow } from "@/lib/home/useWindNow";
@@ -502,6 +503,9 @@ export function SpotSheet({
               ))}
               . {DATA_LICENSE_TEXT} {MODEL_HORIZONS_TEXT}
             </p>
+            <Link href="/come-calcoliamo" className="mt-2 inline-block text-[12px] font-medium text-accent hover:underline">
+              Come calcoliamo il semaforo →
+            </Link>
           </div>
         </div>
       )}

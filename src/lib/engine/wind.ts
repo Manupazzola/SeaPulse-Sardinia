@@ -11,16 +11,20 @@ export function angularDifference(deg1: number, deg2: number): number {
  * direzione verso il mare aperto. Vento che spira DA quella direzione (angolo
  * ~0° rispetto al bearing) arriva dal mare verso riva → onshore.
  */
+/** Angolo vento–bearing (gradi, escluso) sotto cui il vento è onshore; da qui a CROSS è cross-shore, oltre offshore. */
+export const ONSHORE_MAX_ANGLE_DEG = 40;
+export const CROSS_SHORE_MAX_ANGLE_DEG = 140;
+
 export function classifyWind(
   windDirectionDeg: number,
   bearingDeg: number,
 ): { angleDiff: number; classification: WindClassification } {
   const angleDiff = angularDifference(windDirectionDeg, bearingDeg);
 
-  if (angleDiff < 40) {
+  if (angleDiff < ONSHORE_MAX_ANGLE_DEG) {
     return { angleDiff, classification: "onshore" };
   }
-  if (angleDiff < 140) {
+  if (angleDiff < CROSS_SHORE_MAX_ANGLE_DEG) {
     return { angleDiff, classification: "cross-shore" };
   }
   return { angleDiff, classification: "offshore" };

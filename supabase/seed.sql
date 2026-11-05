@@ -3,12 +3,9 @@
 --
 -- ATTENZIONE — assunzioni da validare con l'utente prima di fidarsi ciecamente
 -- dei colori prodotti dal motore (vedi assumption_note sulle singole righe):
---   1. Vento cross-shore surf, banda 0-7 nodi: il brief dice solo "buono da 7 nodi
---      (pericoloso oltre 18)", senza specificare il colore sotto i 7 nodi. Assunto
---      giallo (non ideale ma non pericoloso).
---   2. Vento onshore surf, banda 18-22 nodi: il brief dà "giallo<18" e "rosso>22"
---      lasciando un buco 18-22. Assunto giallo esteso fino a 22 per avere una
---      copertura continua dei colori.
+--   1. ~~Vento cross-shore sotto 7 nodi = giallo~~ confermato dall'istruttore il 05/11/2026.
+--   2. ~~Vento onshore giallo esteso fino a 22 nodi~~ deciso dall'istruttore il 05/11/2026:
+--      giallo 10-15, rosso da 15.
 --   3. Veto vento offshore forte per kayak/SUP: il brief menziona il veto ma non dà
 --      un numero esplicito diverso dalla soglia rossa generica già definita in
 --      questa tabella. Nel motore, il veto andrà applicato quando il vento è
@@ -229,13 +226,14 @@ delete from thresholds where sport_id in ('surf', 'kayak', 'sup');
 -- ============================================================================
 
 insert into thresholds (sport_id, level_code, variable_code, color, min_value, min_inclusive, max_value, max_inclusive, is_veto, assumption_note) values
-  -- onshore: verde<10 · giallo<18(esteso a 22, vedi nota) · rosso>22
+  -- onshore: verde<10 · giallo 10-15 · rosso>=15 (istruttore, 05/11/2026: tetto del giallo a 15 nodi;
+  -- prima giallo esteso fino a 22 per chiudere il buco 18-22 del brief)
   ('surf', null, 'vento_onshore', 'verde', null, true, 10, false, false, null),
-  ('surf', null, 'vento_onshore', 'giallo', 10, true, 22, false, false, 'Brief dà "giallo<18" e "rosso>22": buco 18-22 chiuso estendendo il giallo fino a 22.'),
-  ('surf', null, 'vento_onshore', 'rosso', 22, true, null, true, false, null),
+  ('surf', null, 'vento_onshore', 'giallo', 10, true, 15, false, false, null),
+  ('surf', null, 'vento_onshore', 'rosso', 15, true, null, true, false, null),
 
   -- cross-shore: buono da 7 nodi, pericoloso oltre 18
-  ('surf', null, 'vento_crossshore', 'giallo', null, true, 7, false, false, 'Brief non specifica il colore sotto i 7 nodi ("buono da 7"): assunto giallo, non pericoloso ma sotto la soglia "buona".'),
+  ('surf', null, 'vento_crossshore', 'giallo', null, true, 7, false, false, null), -- sotto 7 nodi giallo: confermato dall'istruttore 05/11/2026
   ('surf', null, 'vento_crossshore', 'verde', 7, true, 18, false, false, null),
   ('surf', null, 'vento_crossshore', 'rosso', 18, true, null, true, false, null),
 

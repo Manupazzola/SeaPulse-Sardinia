@@ -37,6 +37,13 @@ const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
   },
 };
 
+/** Tutti i tetti, per spiegarli (pagina "Come calcoliamo"). */
+export function listSpotLevelCaps(): { slug: string; levelCode: string; cap: Readonly<WindCap> }[] {
+  return Object.entries(WIND_CAPS).flatMap(([slug, byLevel]) =>
+    Object.entries(byLevel ?? {}).flatMap(([levelCode, cap]) => (cap ? [{ slug, levelCode, cap }] : [])),
+  );
+}
+
 /** Lo spot ha almeno un tetto nel codice (serve alle schede dei nuovi spot con pericoli particolari). */
 export function hasSpotLevelCap(slug: string): boolean {
   return WIND_CAPS[slug] !== undefined;

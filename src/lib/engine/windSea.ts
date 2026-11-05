@@ -10,7 +10,7 @@ import { classifyWind } from "./wind";
  * largo ⇒ sqrt(0,072² + (f × 2,02)²) = 0,5 ⇒ f ≈ 0,25. Da riconfermare con altri
  * casi dell'autore prima di fidarsene (costante legata alla sicurezza).
  */
-const WIND_SEA_EXPOSURE_BY_SLUG: Record<string, number> = {
+export const WIND_SEA_EXPOSURE_BY_SLUG: Readonly<Record<string, number>> = {
   "platamona-torretta": 0.25,
 };
 

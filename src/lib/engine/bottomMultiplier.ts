@@ -1,7 +1,7 @@
 // Moltiplicatori confermati con l'istruttore (il brief indicava solo "sabbia vs
 // roccia" senza numeri): sabbia 1.0, roccia 1.4, varianti miste interpolate
 // linearmente in base a quanto sono vicine a sabbia/roccia pura.
-const BOTTOM_MULTIPLIERS: Record<string, number> = {
+export const BOTTOM_MULTIPLIERS: Readonly<Record<string, number>> = {
   sabbia: 1.0,
   "misto (sabbia prevalente)": 1.1,
   "sabbia/roccia": 1.2,

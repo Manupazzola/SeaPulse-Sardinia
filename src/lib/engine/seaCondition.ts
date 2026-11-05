@@ -1,7 +1,10 @@
 import type { SeaCondition } from "@/lib/supabase/enums";
 
 const WAVE_SPEED_CONSTANT = 3.03;
-const GLASSY_WIND_THRESHOLD_KT = 3;
+export const GLASSY_WIND_THRESHOLD_KT = 3;
+
+/** Rapporto vento / velocità dell'onda: sotto (organizzato, parz.) o fino a (mosso) questi valori. */
+export const SEA_CONDITION_RATIOS = { organizzato: 0.4, parzialmente_organizzato: 0.7, mosso: 1.0 } as const;
 
 /** Velocità di gruppo dell'onda (nodi), approssimata da periodo e costante 3,03. */
 export function waveSpeedKt(periodS: number): number {
@@ -19,8 +22,8 @@ export function seaCondition(windSpeedKt: number, periodS: number): SeaCondition
 
   const ratio = windSpeedKt / waveSpeedKt(periodS);
 
-  if (ratio < 0.4) return "organizzato";
-  if (ratio < 0.7) return "parzialmente_organizzato";
-  if (ratio <= 1.0) return "mosso";
+  if (ratio < SEA_CONDITION_RATIOS.organizzato) return "organizzato";
+  if (ratio < SEA_CONDITION_RATIOS.parzialmente_organizzato) return "parzialmente_organizzato";
+  if (ratio <= SEA_CONDITION_RATIOS.mosso) return "mosso";
   return "disordinato";
 }
