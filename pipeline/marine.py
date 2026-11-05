@@ -189,9 +189,10 @@ def main(points_path, out_path):
     def r(x, d):
         return None if not np.isfinite(x) else round(float(x), d)
 
-    # ECMWF WAM solo per le celle del cron (indice di accordo); passi di 3-6 h
+    # ECMWF WAM solo per le celle del cron (indice di accordo) e i punti di osservazione
+    # (errori di previsione, scripts/forecast/verify.mts); passi di 3-6 h
     # interpolati linearmente sulle ore, fuori dalla corsa = null
-    cells = [p for p in points if p["key"].startswith("cell:")]
+    cells = [p for p in points if p["key"].startswith(("cell:", "obs:"))]
     started = datetime.now(timezone.utc)
     try:
         wam_run, wam_samples = wam(cells, t0, end)

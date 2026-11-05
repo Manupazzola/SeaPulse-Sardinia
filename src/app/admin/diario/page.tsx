@@ -28,6 +28,7 @@ import {
 import { useCalibrationLog, type CalibrationEntry } from "@/lib/calibration/useCalibrationLog";
 import { ComparePanel } from "./ComparePanel";
 import { ReviewsPanel } from "./ReviewsPanel";
+import { StationsPanel } from "./StationsPanel";
 
 /**
  * Diario di calibrazione (solo admin): sul posto, in 60 secondi, spot + ora + onda e
@@ -106,15 +107,16 @@ export default function DiarioCalibrazionePage() {
 }
 
 /**
- * Tre schede: "Registra" (S1), "Confronto" (S2) e "Recensioni" (S3, recensioni ✓ sul posto
- * degli utenti, tenute separate dal diario). Il modulo resta montato per non perdere la bozza.
+ * Quattro schede: "Registra" (S1), "Confronto" (S2), "Recensioni" (S3, recensioni ✓ sul posto
+ * degli utenti, tenute separate dal diario) e "Stazioni" (S5, errori della previsione contro
+ * METAR e boe, dalla pipeline). Il modulo resta montato per non perdere la bozza.
  */
 function AdminArea({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
-  const [tab, setTab] = useState<"registra" | "confronto" | "recensioni">("registra");
+  const [tab, setTab] = useState<"registra" | "confronto" | "recensioni" | "stazioni">("registra");
   const spotName = useMemo(() => new Map(log.spots.map((s) => [s.id, s.name])), [log.spots]);
   return (
     <>
-      <div className="mb-5 grid grid-cols-3 gap-2" role="tablist">
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist">
         <Chip active={tab === "registra"} onClick={() => setTab("registra")}>
           Registra
         </Chip>
@@ -124,12 +126,16 @@ function AdminArea({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
         <Chip active={tab === "recensioni"} onClick={() => setTab("recensioni")}>
           Recensioni
         </Chip>
+        <Chip active={tab === "stazioni"} onClick={() => setTab("stazioni")}>
+          Stazioni
+        </Chip>
       </div>
       <div hidden={tab !== "registra"}>
         <AdminForm log={log} />
       </div>
       {tab === "confronto" && <ComparePanel entries={log.entries} spotName={spotName} />}
       {tab === "recensioni" && <ReviewsPanel spotName={spotName} />}
+      {tab === "stazioni" && <StationsPanel />}
     </>
   );
 }

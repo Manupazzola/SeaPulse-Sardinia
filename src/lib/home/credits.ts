@@ -10,6 +10,9 @@
  *  - ECMWF: open data CC BY 4.0; ECMWF non prescrive una formula precisa sulle pagine lette.
  *  - Mare: Copernicus Marine, "E.U. Copernicus Marine Service Information"
  *    (pipeline/marine.py).
+ * Osservazioni per gli errori di previsione (S5, 05/11/2026; solo nel diario admin, non nel
+ * sito): METAR da aviationweather.gov (NOAA, pubblico dominio) e boa Copernicus Marine In Situ
+ * di Bonifacio (stessa citazione Copernicus). Se un giorno si mostrano al pubblico, citarle qui.
  */
 export const DATA_CREDITS: { label: string; url: string }[] = [
   {

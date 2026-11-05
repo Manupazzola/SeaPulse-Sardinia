@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OBSERVATION_STATIONS } from "@/lib/verification/stations";
 import { SKY_LATS, SKY_LNGS } from "@/lib/home/weatherGrid";
 import {
   cellKey,
@@ -30,11 +31,12 @@ const result: PipelineWeather = {
 };
 
 describe("pipeline meteo", () => {
-  it("punti: prima le celle, poi la griglia nell'ordine di weatherGrid", () => {
+  it("punti: prima le celle, poi la griglia nell'ordine di weatherGrid, poi le stazioni", () => {
     const pts = pipelinePoints([{ id: 7, lat: 40.8, lng: 8.5 }]);
     expect(pts[0]).toEqual({ key: "cell:7", lat: 40.8, lng: 8.5 });
     expect(pts[1]).toEqual({ key: "grid:0", lat: SKY_LATS[0], lng: SKY_LNGS[0] });
-    expect(pts).toHaveLength(1 + N);
+    expect(pts).toHaveLength(1 + N + OBSERVATION_STATIONS.length);
+    expect(pts.at(-1)!.key).toBe(`obs:${OBSERVATION_STATIONS.at(-1)!.code}`);
   });
 
   it("ore nel formato del cron, anche a cavallo del mese", () => {

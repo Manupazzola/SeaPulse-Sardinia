@@ -278,6 +278,72 @@ export type Database = {
           },
         ]
       }
+      forecast_errors: {
+        Row: {
+          created_at: string
+          err_dir_deg: number | null
+          err_dir_ecmwf_deg: number | null
+          err_dir_icon2i_deg: number | null
+          err_dir_iconeu_deg: number | null
+          err_wave_cmems_m: number | null
+          err_wave_wam_m: number | null
+          err_wind_ecmwf_kt: number | null
+          err_wind_icon2i_kt: number | null
+          err_wind_iconeu_kt: number | null
+          err_wind_kt: number | null
+          id: number
+          issued_at: string
+          lead_h: number
+          obs_wave_m: number | null
+          obs_wind_dir_deg: number | null
+          obs_wind_kt: number | null
+          station_code: string
+          valid_time: string
+        }
+        Insert: {
+          created_at?: string
+          err_dir_deg?: number | null
+          err_dir_ecmwf_deg?: number | null
+          err_dir_icon2i_deg?: number | null
+          err_dir_iconeu_deg?: number | null
+          err_wave_cmems_m?: number | null
+          err_wave_wam_m?: number | null
+          err_wind_ecmwf_kt?: number | null
+          err_wind_icon2i_kt?: number | null
+          err_wind_iconeu_kt?: number | null
+          err_wind_kt?: number | null
+          id?: never
+          issued_at: string
+          lead_h: number
+          obs_wave_m?: number | null
+          obs_wind_dir_deg?: number | null
+          obs_wind_kt?: number | null
+          station_code: string
+          valid_time: string
+        }
+        Update: {
+          created_at?: string
+          err_dir_deg?: number | null
+          err_dir_ecmwf_deg?: number | null
+          err_dir_icon2i_deg?: number | null
+          err_dir_iconeu_deg?: number | null
+          err_wave_cmems_m?: number | null
+          err_wave_wam_m?: number | null
+          err_wind_ecmwf_kt?: number | null
+          err_wind_icon2i_kt?: number | null
+          err_wind_iconeu_kt?: number | null
+          err_wind_kt?: number | null
+          id?: never
+          issued_at?: string
+          lead_h?: number
+          obs_wave_m?: number | null
+          obs_wind_dir_deg?: number | null
+          obs_wind_kt?: number | null
+          station_code?: string
+          valid_time?: string
+        }
+        Relationships: []
+      }
       forecast_risk: {
         Row: {
           color: Database["public"]["Enums"]["risk_color"]
@@ -958,6 +1024,18 @@ export type Database = {
       is_calibration_admin: {
         Args: Record<string, never>
         Returns: boolean
+      }
+      forecast_error_summary: {
+        Args: { p_days?: number | null; p_min_dir_kt?: number }
+        Returns: {
+          station_code: string
+          lead_bin: number
+          quantity: string
+          model: string
+          n: number
+          bias: number
+          mae: number
+        }[]
       }
       calibration_reviews: {
         Args: Record<string, never>

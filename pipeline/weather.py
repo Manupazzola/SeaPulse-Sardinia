@@ -329,7 +329,8 @@ def main(points_path, out_path):
 
     series = {k: [interp(v, t) for t in hours] for k, v in cont.items()}
     # vento per modello, ora per ora (passi di 3-6 h interpolati come sopra; fuori dalla
-    # fascia del modello NaN = null). Solo per le celle del cron: la mappa non lo usa.
+    # fascia del modello NaN = null). Solo per le celle del cron e i punti di osservazione
+    # (errori di previsione, scripts/forecast/verify.mts): la mappa non lo usa.
     model_series = {
         m: {k: [interp(d[k], t) for t in hours] for k in WIND_VARS} for m, d in wind_by_model.items()
     }
@@ -388,7 +389,7 @@ def main(points_path, out_path):
             "tempC": [r(s[k] - 273.15, 1) for s in series["temp_k"]],
             "weatherCode": [r(x[k], 0) for x in ww],
         }
-        if p["key"].startswith("cell:"):
+        if p["key"].startswith(("cell:", "obs:")):
             by_model = {}
             for m, ms in model_series.items():
                 sp, di = wind(ms["u"], ms["v"], k)

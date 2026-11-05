@@ -27,7 +27,7 @@ export type PipelineMarineSeries = {
   currentKmh: (number | null)[];
   currentDirectionDeg: (number | null)[];
   seaTemperatureC: (number | null)[];
-  /** ECMWF WAM (solo celle del cron, per l'indice di accordo); assente nei file vecchi. */
+  /** ECMWF WAM (celle del cron per l'indice di accordo, punti di osservazione); assente nei file vecchi. */
   waveHeightWamM?: (number | null)[];
 };
 

@@ -7,6 +7,7 @@ name: Forecast pipeline (dati aperti)
 #     e ricava le serie ora per ora
 #  3. il motore di sempre aggiorna cache, derivati e semafori; le griglie della
 #     mappa vanno nello storage Supabase ("grids/weather.json", "grids/waves.json")
+#  4. (extra) errori di previsione contro METAR e boe: tabella forecast_errors
 #
 # Orari UTC scelti per avere le corse già pubblicate: la corsa delle 00 di
 # ICON-2I ed ECMWF è pronta entro le 08, quella delle 12 entro le 20.
@@ -72,7 +73,7 @@ jobs:
       - run: npm ci
 
       - name: Punti
-        run: npx tsx scripts/forecast/points.mts points.json
+        run: npx tsx scripts/forecast/points.mts points.json stations.json
       - name: Meteo da dati aperti
         run: python -u pipeline/weather.py points.json weather.json
       - name: Mare da Copernicus Marine
@@ -100,6 +101,20 @@ jobs:
       - name: Riepilogo giornaliero e pulizia
         id: prune
         run: npx tsx scripts/forecast/prune.mts
+
+      # Errori di previsione contro osservazioni vere (METAR di Alghero, Olbia, Cagliari; boa
+      # Copernicus di Bonifacio): scripts/forecast/verify.mts. È un extra, solo informativo:
+      # se fallisce resta un avviso giallo, il giro non diventa rosso e il ping non cambia.
+      # Gira anche se la pulizia è fallita: i file del giro ci sono comunque.
+      - name: Osservazioni (METAR e boe)
+        id: observations
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python -u pipeline/observations.py stations.json observations.json
+      - name: Errori di previsione
+        if: ${{ !cancelled() && steps.observations.outcome == 'success' }}
+        continue-on-error: true
+        run: npx tsx scripts/forecast/verify.mts weather.json marine.json observations.json
 
       # Giro fallito prima del controllo: avviso subito invece di aspettare la scadenza.
       - name: Segnala il fallimento a healthchecks.io

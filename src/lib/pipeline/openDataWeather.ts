@@ -1,5 +1,6 @@
 import type { WindHourlyRecord } from "@/lib/forecast/types";
 import { SKY_LATS, SKY_LNGS, type WeatherGrid } from "@/lib/home/weatherGrid";
+import { OBSERVATION_STATIONS, obsKey } from "@/lib/verification/stations";
 
 export type WeatherSource = "icon2i" | "iconeu" | "ecmwf";
 
@@ -26,7 +27,7 @@ export type PipelinePointSeries = {
   precipMm: (number | null)[];
   tempC: (number | null)[];
   weatherCode: (number | null)[];
-  /** Vento di ogni modello (solo celle del cron, per l'indice di accordo); assente nei file vecchi. */
+  /** Vento di ogni modello (celle del cron per l'indice di accordo, punti di osservazione); assente nei file vecchi. */
   windByModel?: Record<WeatherSource, { windKt: (number | null)[]; windDirDeg: (number | null)[] }>;
 };
 
@@ -35,11 +36,15 @@ export type PipelinePoint = { key: string; lat: number; lng: number };
 export const cellKey = (id: number) => `cell:${id}`;
 export const gridKey = (index: number) => `grid:${index}`;
 
-/** Punti da chiedere alla pipeline: le celle del cron + la griglia della mappa (stesso ordine di weatherGrid). */
+/**
+ * Punti da chiedere alla pipeline: le celle del cron + la griglia della mappa (stesso ordine di
+ * weatherGrid) + i punti di osservazione per gli errori di previsione (src/lib/verification).
+ */
 export function pipelinePoints(cells: { id: number; lat: number; lng: number }[]): PipelinePoint[] {
   const grid: PipelinePoint[] = [];
   for (const lat of SKY_LATS) for (const lng of SKY_LNGS) grid.push({ key: gridKey(grid.length), lat, lng });
-  return [...cells.map((c) => ({ key: cellKey(c.id), lat: c.lat, lng: c.lng })), ...grid];
+  const stations = OBSERVATION_STATIONS.map((s) => ({ key: obsKey(s.code), lat: s.lat, lng: s.lng }));
+  return [...cells.map((c) => ({ key: cellKey(c.id), lat: c.lat, lng: c.lng })), ...grid, ...stations];
 }
 
 /** Ore della serie nel formato Open-Meteo ("YYYY-MM-DDTHH:MM", UTC senza Z), come le usa il cron. */
