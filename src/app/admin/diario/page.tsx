@@ -20,7 +20,9 @@ import {
   formatWave,
   missingFields,
   PENDING_ENTRY_KEY,
-  entryTimeFromClock,
+  entryDayOptions,
+  entryTime,
+  type EntryDay,
   nearestSpot,
   parsePending,
   pendingHoursLeft,
@@ -481,8 +483,9 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
 }
 
 /**
- * "Sono entrato alle…": sul posto (prima o dopo la sessione) si segnano spot e ora di
- * ingresso, già proposta adesso e modificabile; il resto si completa dopo entro
+ * "Sono entrato alle…": sul posto (prima o dopo la sessione) si segnano spot, giorno
+ * (oggi/ieri/l'altro ieri) e ora di ingresso, già proposta adesso e modificabile; il
+ * resto si completa dopo entro
  * MAX_HOURS_BACK ore, da questo stesso telefono.
  */
 function PendingBanner({
@@ -501,6 +504,8 @@ function PendingBanner({
   onCancel: () => void;
 }) {
   const [clock, setClock] = useState(() => toClockValue(new Date()));
+  const [day, setDay] = useState<EntryDay>(0);
+  const result = entryTime(day, clock);
   if (pending) {
     const left = pendingHoursLeft(pending);
     return (
@@ -525,6 +530,21 @@ function PendingBanner({
           L&apos;ultimo ingresso segnato aveva più di {MAX_HOURS_BACK} h: la previsione di quell&apos;ora non c&apos;è più.
         </p>
       )}
+      <div role="group" aria-label="Giorno dell'ingresso" className="mb-2 flex gap-1.5">
+        {entryDayOptions().map((o) => (
+          <button
+            key={o.day}
+            type="button"
+            aria-pressed={day === o.day}
+            onClick={() => setDay(o.day)}
+            className={`min-h-11 flex-1 rounded-lg border text-sm font-medium ${
+              day === o.day ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-ink"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
       <label className="mb-2 flex items-center gap-2 text-base">
         <span className="flex-1">Sono entrato alle</span>
         <input
@@ -534,14 +554,20 @@ function PendingBanner({
           onChange={(e) => setClock(e.target.value)}
         />
       </label>
+      {!result.ok && result.reason !== "illeggibile" && (
+        <p className="mb-2 text-sm text-ink-2">
+          {result.reason === "futuro"
+            ? "Quest'ora non è ancora arrivata: se eri in acqua ieri, scegli «Ieri»."
+            : `Più di ${MAX_HOURS_BACK} h fa: la previsione di quell'ora non c'è più.`}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => {
-          const at = entryTimeFromClock(clock);
-          if (at) onMark(at);
+          if (result.ok) onMark(result.at);
         }}
-        disabled={!canMark || entryTimeFromClock(clock) === null}
-        className={`w-full rounded-lg py-3 text-base font-semibold text-on-accent ${canMark ? "bg-accent" : "bg-accent/50"}`}
+        disabled={!canMark || !result.ok}
+        className={`w-full rounded-lg py-3 text-base font-semibold text-on-accent ${canMark && result.ok ? "bg-accent" : "bg-accent/50"}`}
       >
         Segna l&apos;ingresso
       </button>
@@ -614,7 +640,7 @@ function ColorRow({
             style={{
               borderColor: RISK_VAR[c],
               background: active ? RISK_VAR[c] : "transparent",
-              color: active ? "#05121c" : RISK_VAR[c],
+              color: active ? "var(--color-on-risk)" : RISK_VAR[c],
             }}
           >
             {RISK_LABEL[c]}

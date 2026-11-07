@@ -8,7 +8,8 @@ import {
   formatWave,
   missingFields,
   nearestSpot,
-  entryTimeFromClock,
+  entryDayOptions,
+  entryTime,
   parsePending,
   pendingHoursLeft,
   periodFromCrests,
@@ -183,21 +184,34 @@ describe("ingresso segnato (da completare dopo)", () => {
 });
 
 describe("Sono entrato alle…", () => {
-  const now = new Date(2026, 10, 5, 16, 0); // ora locale del telefono
+  const now = new Date(2026, 10, 5, 16, 0); // ora locale del telefono, 5/11 alle 16:00
 
-  it("legge l'ora di oggi", () => {
-    expect(entryTimeFromClock("08:30", now)).toEqual(new Date(2026, 10, 5, 8, 30));
+  it("legge l'ora del giorno scelto", () => {
+    expect(entryTime(0, "08:30", now)).toEqual({ ok: true, at: new Date(2026, 10, 5, 8, 30) });
+    expect(entryTime(1, "08:00", now)).toEqual({ ok: true, at: new Date(2026, 10, 4, 8, 0) });
+    expect(entryTime(2, "18:00", now)).toEqual({ ok: true, at: new Date(2026, 10, 3, 18, 0) });
     expect(toClockValue(new Date(2026, 10, 5, 8, 5))).toBe("08:05");
   });
 
-  it("un orario futuro è di ieri (tolleranza 5 minuti)", () => {
-    expect(entryTimeFromClock("16:04", now)).toEqual(new Date(2026, 10, 5, 16, 4));
-    expect(entryTimeFromClock("18:00", now)).toEqual(new Date(2026, 10, 4, 18, 0));
+  it("oggi più tardi di adesso è nel futuro (tolleranza 5 minuti), niente spostamento a ieri", () => {
+    expect(entryTime(0, "16:04", now)).toEqual({ ok: true, at: new Date(2026, 10, 5, 16, 4) });
+    expect(entryTime(0, "18:00", now)).toEqual({ ok: false, reason: "futuro" });
+  });
+
+  it("oltre 48 ore è troppo vecchio", () => {
+    expect(entryTime(2, "16:00", now)).toEqual({ ok: true, at: new Date(2026, 10, 3, 16, 0) });
+    expect(entryTime(2, "15:59", now)).toEqual({ ok: false, reason: "troppo_vecchio" });
   });
 
   it("scarta orari illeggibili", () => {
-    expect(entryTimeFromClock("", now)).toBeNull();
-    expect(entryTimeFromClock("8:30", now)).toBeNull();
-    expect(entryTimeFromClock("25:00", now)).toBeNull();
+    expect(entryTime(0, "", now)).toEqual({ ok: false, reason: "illeggibile" });
+    expect(entryTime(0, "8:30", now)).toEqual({ ok: false, reason: "illeggibile" });
+    expect(entryTime(0, "25:00", now)).toEqual({ ok: false, reason: "illeggibile" });
+  });
+
+  it("propone solo i giorni ancora dentro le 48 ore", () => {
+    expect(entryDayOptions(now).map((o) => o.label)).toEqual(["Oggi", "Ieri", "L'altro ieri"]);
+    // alle 23:59:30 dell'altro ieri resta solo mezzo minuto, già oltre le 48 h
+    expect(entryDayOptions(new Date(2026, 10, 5, 23, 59, 30)).map((o) => o.day)).toEqual([0, 1]);
   });
 });

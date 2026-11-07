@@ -1,19 +1,20 @@
 /**
  * Scala GENERICA di intensità onda per la mappa HOME — non è un giudizio di
  * sicurezza/surfabilità (quello vive nelle soglie per sport+livello in DB),
- * solo un colpo d'occhio orientativo su quanto è mossa una zona. In stile
- * Windy (6 fasce: due verdi per distinguere quasi piatto da onda piccola), soglie confermate — colori DIVERSI dal
- * semaforo verde/giallo/rosso usato per il rischio vero, apposta per non far
- * pensare che sia lo stesso giudizio (vedi anche windIntensity.ts, stessa
- * logica ma 3 fasce/semaforo perché quella scala vento è già confermata).
+ * solo un colpo d'occhio orientativo su quanto è mossa una zona. 6 fasce,
+ * soglie confermate.
+ *
+ * Le fasce hanno nomi NEUTRI, non colori: il colore lo decide la mappa
+ * (`WAVE_INTENSITY_COLOR` in MapView.tsx, `WAVE_BANDS` in waveLayer.ts) e
+ * non è mai verde/giallo/rosso, che sono riservati al semaforo del rischio.
  */
-export type WaveIntensityColor = "verde-chiaro" | "verde" | "blu" | "viola-chiaro" | "viola-scuro" | "rosso";
+export type WaveIntensityBand = "piatto" | "piccola" | "media" | "formata" | "grande" | "molto-grande";
 
-export function waveIntensityColor(waveHeightM: number): WaveIntensityColor {
-  if (waveHeightM < 0.2) return "verde-chiaro";
-  if (waveHeightM < 0.7) return "verde";
-  if (waveHeightM < 1.5) return "blu";
-  if (waveHeightM < 2.5) return "viola-chiaro";
-  if (waveHeightM < 3.5) return "viola-scuro";
-  return "rosso";
+export function waveIntensityBand(waveHeightM: number): WaveIntensityBand {
+  if (waveHeightM < 0.2) return "piatto";
+  if (waveHeightM < 0.7) return "piccola";
+  if (waveHeightM < 1.5) return "media";
+  if (waveHeightM < 2.5) return "formata";
+  if (waveHeightM < 3.5) return "grande";
+  return "molto-grande";
 }

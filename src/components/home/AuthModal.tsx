@@ -250,7 +250,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 className="relative shrink-0 rounded-full disabled:opacity-60"
               >
                 <Avatar user={user} size={56} className="border border-accent/30 bg-card-2" />
-                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-panel bg-data text-on-accent">
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-panel bg-accent text-on-accent">
                   <CameraIcon />
                 </span>
               </button>
@@ -304,7 +304,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 type="button"
                 onClick={() => setMode("login")}
                 className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
-                  mode === "login" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
+                  mode === "login" ? "bg-accent text-on-accent" : "text-ink-2 hover:text-ink"
                 }`}
               >
                 Accedi
@@ -313,7 +313,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 type="button"
                 onClick={() => setMode("signup")}
                 className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
-                  mode === "signup" ? "bg-data text-on-accent" : "text-ink-2 hover:text-ink"
+                  mode === "signup" ? "bg-accent text-on-accent" : "text-ink-2 hover:text-ink"
                 }`}
               >
                 Registrati
@@ -408,7 +408,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="self-start rounded-lg bg-data px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft"
+                className="self-start rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
               >
                 Ho capito
               </button>
@@ -480,7 +480,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="mt-1 rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+                  className="mt-1 rounded-xl bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
                 >
                   {loading ? "Un attimo…" : mode === "login" ? "Accedi" : "Crea account"}
                 </button>

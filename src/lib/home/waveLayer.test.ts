@@ -59,13 +59,13 @@ describe("makeWaveGrid", () => {
 });
 
 describe("wavePixel", () => {
-  it("usa le 6 fasce decise: verde chiaro < 0.2, verde scuro < 0.7, blu < 1.5, viola chiaro < 2.5, viola scuro < 3.5, rosso", () => {
-    expect(wavePixel(0.1).slice(0, 3)).toEqual([134, 239, 172]);
-    expect(wavePixel(0.5).slice(0, 3)).toEqual([22, 163, 74]);
-    expect(wavePixel(1).slice(0, 3)).toEqual([59, 130, 246]);
-    expect(wavePixel(2).slice(0, 3)).toEqual([167, 139, 250]);
-    expect(wavePixel(3).slice(0, 3)).toEqual([124, 58, 237]);
-    expect(wavePixel(4).slice(0, 3)).toEqual([244, 88, 106]);
+  it("usa le 6 fasce in metri: < 0.2, < 0.7, < 1.5, < 2.5, < 3.5, oltre", () => {
+    expect(wavePixel(0.1).slice(0, 3)).toEqual([210, 242, 245]);
+    expect(wavePixel(0.5).slice(0, 3)).toEqual([125, 214, 226]);
+    expect(wavePixel(1).slice(0, 3)).toEqual([58, 143, 214]);
+    expect(wavePixel(2).slice(0, 3)).toEqual([58, 85, 196]);
+    expect(wavePixel(3).slice(0, 3)).toEqual([78, 42, 158]);
+    expect(wavePixel(4).slice(0, 3)).toEqual([240, 139, 216]);
   });
 });
 

@@ -1,64 +1,73 @@
 @import "tailwindcss";
 
 /*
- * Design system SeaPulse — "instrument panel" marino, in chiaro e in scuro.
+ * Design system SeaPulse — palette "Maestrale" (design S1, 06/11/2026,
+ * scelta dall'autore tra tre proposte), costruita sul logo: blu notte
+ * #10262F per il testo e i pannelli scuri, ciano solo per le azioni.
  *
  * I token sono SEMANTICI (surface/panel/card/ink/accent…) e cambiano valore
- * col tema: i componenti scrivono `bg-panel`, non `bg-ocean-900`, così il tema
- * si ribalta in un posto solo.
- *
- * Palette calcolata con lo script dataviz (scripts/validate_palette.js), non a
- * occhio. Lo scuro NON è un ribaltamento automatico del chiaro: sono due set
+ * col tema: i componenti scrivono `bg-panel`, non un hex, così il tema si
+ * ribalta in un posto solo. Lo scuro NON è il chiaro invertito: due set
  * scelti e verificati ciascuno contro la propria superficie.
- *  - data #1795B3: mark ≥3:1 su entrambe le superfici (3.2 chiaro, 4.0 scuro).
- *  - Testi: chiaro 4.7-15.7:1, scuro 5.2-17.5:1 → tutti AA.
- *  - Semaforo: status palette FISSA (stessi hex nei due temi, come da
- *    riferimento). Su fondo chiaro verde e giallo restano sotto 3:1 by design:
- *    la mitigazione prevista è simbolo + etichetta, che ci sono già (✓ ! ✕ +
- *    "Verde/Giallo/Rosso", richiesti dal brief per i daltonici). Verde↔giallo
- *    resta nella banda CVD 6-8, legale solo con quella codifica secondaria.
+ *  - Testi: chiaro ≥ 4,5:1 su surface/panel/card/card-2, scuro idem → AA.
+ *  - Accento come testo ≥ 4,5:1 sul pannello; `on-accent` (testo sui
+ *    bottoni pieni) cambia col tema: bianco sul ciano scuro del chiaro,
+ *    blu notte sul ciano acceso dello scuro.
+ *  - data #1795B3: segni di grafico ≥ 3:1 su entrambi i pannelli.
+ *
+ * COLORI RISERVATI. Verde, giallo e rosso sono SOLO il semaforo del rischio:
+ * palette fissa, stessi hex nei due temi, sempre con simbolo ed etichetta
+ * (✓ ! ✕ + "Verde/Giallo/Rosso": per un deuteranope verde e rosso quasi si
+ * confondono). Le scale della mappa (vento, onde, pioggia) sono intensità e
+ * hanno famiglie proprie, mai verde/giallo/rosso (vedi weatherGrid.ts e
+ * waveLayer.ts). L'arancio del logo (#FF5A1F) resta solo nel logo: è troppo
+ * vicino al rosso e al giallo del semaforo per comparire nell'interfaccia.
  */
 
 /* --- Tema chiaro (default) ------------------------------------------------ */
 :root {
-  --sp-surface: #f2f7fa;
+  --sp-surface: #f2f6f8;
   --sp-panel: #ffffff;
-  --sp-card: #eef4f8;
-  --sp-card-2: #e7eff5;
-  --sp-line: #d6e3ec;
-  --sp-line-strong: #bcd0de;
+  --sp-card: #edf3f6;
+  --sp-card-2: #e6eef2;
+  --sp-line: #d5e1e7;
+  --sp-line-strong: #a9bfca;
 
-  --sp-ink: #07253a;
-  --sp-ink-2: #3d5d74;
-  --sp-ink-3: #51708a;
+  --sp-ink: #10262f;
+  --sp-ink-2: #3b5866;
+  --sp-ink-3: #4f6c79;
 
-  --sp-accent: #0c7189;
-  --sp-accent-soft: #128aa6;
+  --sp-accent: #08728a;
+  --sp-accent-soft: #0a7388;
+  --sp-accent-hover: #065f73;
+  --sp-on-accent: #ffffff;
   --sp-data: #1795b3;
-  --sp-data-track: #d8e6ee;
+  --sp-data-track: #d9e6ec;
 
-  --sp-shadow: 0 -12px 40px rgb(7 37 58 / 0.14);
-  --sp-shadow-float: 0 4px 16px rgb(7 37 58 / 0.14);
+  --sp-shadow: 0 -12px 40px rgb(16 38 47 / 0.14);
+  --sp-shadow-float: 0 4px 16px rgb(16 38 47 / 0.14);
 }
 
 /* --- Tema scuro: stesse tinte, step scelti per la superficie scura --------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --sp-surface: #05121c;
-    --sp-panel: #0a1e2e;
-    --sp-card: #0e2536;
-    --sp-card-2: #122e44;
-    --sp-line: #1a3d57;
-    --sp-line-strong: #24536f;
+    --sp-surface: #08161c;
+    --sp-panel: #10262f;
+    --sp-card: #163340;
+    --sp-card-2: #1b3b49;
+    --sp-line: #1f4250;
+    --sp-line-strong: #2e5a6b;
 
-    --sp-ink: #f1f7fa;
-    --sp-ink-2: #a8c0d0;
-    --sp-ink-3: #83a2b8;
+    --sp-ink: #f4f7f8;
+    --sp-ink-2: #a9c2cc;
+    --sp-ink-3: #8eabb6;
 
-    --sp-accent: #2fbedc;
-    --sp-accent-soft: #7de4f5;
+    --sp-accent: #3ccbe3;
+    --sp-accent-soft: #8fe3f1;
+    --sp-accent-hover: #7adcec;
+    --sp-on-accent: #08161c;
     --sp-data: #1795b3;
-    --sp-data-track: #14314a;
+    --sp-data-track: #1a3a47;
 
     --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
     --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
@@ -66,21 +75,23 @@
 }
 
 :root[data-theme="dark"] {
-  --sp-surface: #05121c;
-  --sp-panel: #0a1e2e;
-  --sp-card: #0e2536;
-  --sp-card-2: #122e44;
-  --sp-line: #1a3d57;
-  --sp-line-strong: #24536f;
+  --sp-surface: #08161c;
+  --sp-panel: #10262f;
+  --sp-card: #163340;
+  --sp-card-2: #1b3b49;
+  --sp-line: #1f4250;
+  --sp-line-strong: #2e5a6b;
 
-  --sp-ink: #f1f7fa;
-  --sp-ink-2: #a8c0d0;
-  --sp-ink-3: #83a2b8;
+  --sp-ink: #f4f7f8;
+  --sp-ink-2: #a9c2cc;
+  --sp-ink-3: #8eabb6;
 
-  --sp-accent: #2fbedc;
-  --sp-accent-soft: #7de4f5;
+  --sp-accent: #3ccbe3;
+  --sp-accent-soft: #8fe3f1;
+  --sp-accent-hover: #7adcec;
+  --sp-on-accent: #08161c;
   --sp-data: #1795b3;
-  --sp-data-track: #14314a;
+  --sp-data-track: #1a3a47;
 
   --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
   --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
@@ -100,6 +111,8 @@
 
   --color-accent: var(--sp-accent);
   --color-accent-soft: var(--sp-accent-soft);
+  --color-accent-hover: var(--sp-accent-hover);
+  --color-on-accent: var(--sp-on-accent);
   --color-data: var(--sp-data);
   --color-data-track: var(--sp-data-track);
 
@@ -108,10 +121,10 @@
   --color-risk-amber: #fbbf24;
   --color-risk-red: #f4586a;
 
-  /* Inchiostro scuro fisso per testo sopra accent/data/semaforo: quei fondi
-     sono saturi e identici nei due temi, quindi il testo sopra resta fisso
-     anche lui invece di ribaltarsi col tema (diventerebbe illeggibile). */
-  --color-on-accent: #05121c;
+  /* Inchiostro fisso per simboli e testo SOPRA i colori del semaforo: quei
+     fondi sono identici nei due temi, quindi il testo sopra resta fisso
+     anche lui (blu notte del logo) invece di ribaltarsi col tema. */
+  --color-on-risk: #10262f;
 
   --font-sans: var(--font-geist-sans);
 }
@@ -184,7 +197,7 @@ body {
    con i dati, quindi minuta e desaturata. Sta sopra al satellite, perciò tiene
    un fondo scuro fisso in entrambi i temi. */
 .maplibregl-ctrl-attrib {
-  background: rgb(5 18 28 / 0.62) !important;
+  background: rgb(16 38 47 / 0.66) !important;
   border-radius: 8px 0 0 0 !important;
   color: rgb(255 255 255 / 0.72) !important;
   font-size: 9px !important;

@@ -238,7 +238,7 @@ export function SpotSheet({
                               <>
                                 <span
                                   aria-hidden
-                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-accent"
+                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-risk"
                                   style={{ backgroundColor: SEMAFORO[verdict.color].color }}
                                 >
                                   {SEMAFORO[verdict.color].symbol}
@@ -309,7 +309,7 @@ export function SpotSheet({
                   className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full vt-wind-photo"
                 >
                   {/* miniatura dalle tessere dell'ortofoto della costa: 96 px ≈ 440 m */}
-                  <div aria-hidden className="absolute inset-0 bg-[#0e2a3d]">
+                  <div aria-hidden className="absolute inset-0 bg-[#10262f]">
                     {thumbTiles(
                       windNow.data.lat,
                       windNow.data.lng,
@@ -548,7 +548,7 @@ function StartSessionButton({
         setStarting(false);
       }}
       disabled={starting || session.loading}
-      className="flex items-center justify-center gap-2 rounded-xl bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+      className="flex items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
     >
       {starting ? "Un attimo…" : "Sto entrando in acqua"}
     </button>

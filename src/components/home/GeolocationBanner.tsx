@@ -28,7 +28,7 @@ export function GeolocationBanner({ onAllow, onDismiss }: Props) {
           <button
             type="button"
             onClick={onAllow}
-            className="rounded-lg bg-data px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft"
+            className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
           >
             Consenti
           </button>

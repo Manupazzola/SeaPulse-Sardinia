@@ -157,18 +157,23 @@ export const RAIN_STOPS: [mm: number, rgb: [number, number, number]][] = [
 /** Sotto questa soglia non si disegna pioggia (rumore del modello). */
 export const RAIN_MIN_MM = 0.1;
 
-function rainRgb(mm: number): [number, number, number] {
-  if (mm <= RAIN_STOPS[0][0]) return RAIN_STOPS[0][1];
-  for (let i = 1; i < RAIN_STOPS.length; i++) {
-    const [m1, c1] = RAIN_STOPS[i];
-    const [m0, c0] = RAIN_STOPS[i - 1];
-    if (mm <= m1) {
-      const t = (mm - m0) / (m1 - m0);
-      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * t)) as [number, number, number];
+type Rgb = [number, number, number];
+
+/** Colore interpolato linearmente tra i gradini di una scala continua. */
+function interpolateStops(stops: [number, Rgb][], v: number): Rgb {
+  if (v <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    const [v1, c1] = stops[i];
+    const [v0, c0] = stops[i - 1];
+    if (v <= v1) {
+      const t = (v - v0) / (v1 - v0);
+      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * t)) as Rgb;
     }
   }
-  return RAIN_STOPS[RAIN_STOPS.length - 1][1];
+  return stops[stops.length - 1][1];
 }
+
+const rainRgb = (mm: number): Rgb => interpolateStops(RAIN_STOPS, mm);
 
 /**
  * Colore di un punto: nuvole come velo bianco (più coperto = più opaco),
@@ -252,23 +257,37 @@ export function renderSkyPixels(grid: WeatherGrid, t: number, width: number) {
 }
 
 /**
- * Vento: STESSA scala del semaforo già confermata per la mappa (verde < 12
- * kt, giallo 12-20, rosso ≥ 20, vedi windIntensity.ts) — stessi hex di
- * RISK_COLOR, nessuna scala nuova inventata. Dentro ogni fascia l'opacità
- * sale con la velocità: calma quasi trasparente, vento forte pieno.
+ * Vento: intensità, NON rischio (palette Maestrale, design S1 06/11). Scala
+ * CONTINUA (scelta dell'autore, 06/11: il vento cambia molto da un punto
+ * all'altro e le 4 fasce di prima lo nascondevano): il colore si sfuma nodo
+ * per nodo tra i gradini qui sotto, famiglia lilla, mai verde/giallo/rosso
+ * (quelli sono il semaforo). Oltre 30 kt resta il viola più scuro. Gli
+ * stessi colori vanno sui cerchi zona (`windColorCss`, MapView.tsx).
  */
-export const WIND_BANDS: [maxKt: number, rgb: [number, number, number]][] = [
-  // due verdi come per le onde: chiaro = quasi calma, scuro = brezza
-  [6, [134, 239, 172]],
-  [12, [22, 163, 74]],
-  [20, [251, 191, 36]],
-  [Infinity, [244, 88, 106]],
+export const WIND_STOPS: [kt: number, rgb: Rgb][] = [
+  [0, [238, 236, 250]], // #eeecfa
+  [5, [211, 202, 244]], // #d3caf4
+  [10, [179, 162, 237]], // #b3a2ed
+  [15, [146, 120, 228]], // #9278e4
+  [20, [117, 82, 216]], // #7552d8
+  [25, [91, 52, 201]], // #5b34c9
+  [30, [69, 32, 158]], // #45209e
 ];
 
+export const windRgb = (kt: number): Rgb => interpolateStops(WIND_STOPS, Math.max(kt, 0));
+
+/** Colore CSS del vento a una velocità, per marker e legende. */
+export const windColorCss = (kt: number): string => {
+  const [r, g, b] = windRgb(kt);
+  return `rgb(${r} ${g} ${b})`;
+};
+
+/** Dentro la scala l'opacità sale con la velocità: calma quasi trasparente,
+ *  vento forte pieno. */
 export function windPixel(kt: number): Rgba {
-  const [, rgb] = WIND_BANDS.find(([max]) => kt < max)!;
+  const [r, g, b] = windRgb(kt);
   const a = 0.18 + Math.min(Math.max(kt, 0) / 30, 1) * 0.4;
-  return [rgb[0], rgb[1], rgb[2], Math.round(a * 255)];
+  return [r, g, b, Math.round(a * 255)];
 }
 
 export function renderWindPixels(grid: WeatherGrid, t: number, width: number) {

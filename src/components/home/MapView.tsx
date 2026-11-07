@@ -13,15 +13,14 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
-import type { RiskColor } from "@/lib/supabase/enums";
-import { waveIntensityColor, type WaveIntensityColor } from "@/lib/engine/waveIntensity";
-import type { WindIntensityColor } from "@/lib/engine/windIntensity";
+import { waveIntensityBand, type WaveIntensityBand } from "@/lib/engine/waveIntensity";
 import {
   imagePixel,
   renderSkyPixels,
   renderWindPixels,
   SKY_IMAGE_COORDINATES,
   windArrowFeatures,
+  windColorCss,
   type WeatherGrid,
 } from "@/lib/home/weatherGrid";
 import {
@@ -30,6 +29,7 @@ import {
   landTester,
   renderWavePixels,
   WAVE_ARROW_LEVELS,
+  WAVE_BANDS,
   waveArrowFeatures,
   type Coastline,
   type WaveGrid,
@@ -59,59 +59,28 @@ const ZONE_MIN_ZOOM = 6.1;
 const TEMPERATURE_MIN_ZOOM = 8.5;
 
 
-/** Semaforo intensità vento — allineato ai token in globals.css. */
-const RISK_COLOR: Record<RiskColor, string> = {
-  verde: "#22c55e",
-  giallo: "#fbbf24",
-  rosso: "#f4586a",
-};
-/** Cerchi vento: semaforo, col verde diviso in due come le onde (calma/brezza). */
-const WIND_INTENSITY_COLOR: Record<WindIntensityColor, string> = {
-  "verde-chiaro": "#86efac",
-  verde: "#16a34a",
-  giallo: RISK_COLOR.giallo,
-  rosso: RISK_COLOR.rosso,
-};
+const rgbCss = ([r, g, b]: [number, number, number]) => `rgb(${r} ${g} ${b})`;
 
-const SURFACE = "#0a1e2e";
-const NO_DATA = "#24536f";
-/** Scala onda in stile Windy (vedi waveIntensity.ts) — colori DEDICATI, mai
- *  il semaforo verde/giallo/rosso: quella scala non è il giudizio di rischio
- *  completo per sport, solo un colpo d'occhio d'intensità, e i colori devono
- *  restare visivamente distinti apposta per non essere scambiati per l'uno o
- *  l'altro. Il rosso riusa comunque l'hex del semaforo all'estremità alta
- *  (coerenza visiva, stessa richiesta fatta per i badge temperatura). */
-const WAVE_INTENSITY_COLOR: Record<WaveIntensityColor, string> = {
-  "verde-chiaro": "#86efac",
-  verde: "#16a34a",
-  blu: "#3b82f6",
-  "viola-chiaro": "#a78bfa",
-  "viola-scuro": "#7c3aed",
-  rosso: "#f4586a",
+/** Fondo fisso dei marker sopra la foto satellitare (blu notte del logo). */
+const SURFACE = "#10262f";
+/** Dato mancante: grigio ardesia, fuori da ogni scala e dal semaforo. */
+const NO_DATA = "#6b7f88";
+/** Cerchi e iconcine delle onde: gli STESSI colori di `WAVE_BANDS`
+ *  (waveLayer.ts, azzurro → indaco → magenta), una fonte sola. Intensità, non
+ *  rischio: mai verde/giallo/rosso. */
+const WAVE_INTENSITY_COLOR: Record<WaveIntensityBand, string> = {
+  piatto: rgbCss(WAVE_BANDS[0][1]),
+  piccola: rgbCss(WAVE_BANDS[1][1]),
+  media: rgbCss(WAVE_BANDS[2][1]),
+  formata: rgbCss(WAVE_BANDS[3][1]),
+  grande: rgbCss(WAVE_BANDS[4][1]),
+  "molto-grande": rgbCss(WAVE_BANDS[5][1]),
 };
-/** Blu ghiaccio, solo per i badge temperatura — sotto i 10°C, fascia che il
- *  semaforo rischio (verde/giallo/rosso) non copre. */
-const ICE_BLUE = "#7dd3fc";
-/** Giallo dedicato alla fascia 20-30° dei badge temperatura — volutamente
- *  diverso dal giallo del semaforo rischio (RISK_COLOR.giallo): quello è un
- *  avviso, questo è solo un dato descrittivo, non devono sembrare la stessa
- *  cosa (richiesta esplicita dell'utente). Più dorato/caldo, non ambra. */
-const TEMPERATURE_YELLOW = "#eab308";
-
-/**
- * Scala colore per i badge temperatura (acqua o aria, stesse fasce per
- * entrambi) — fasce scelte dall'utente (≤10° / 10-20° / 20-30° / >30°), non
- * un giudizio di sicurezza: verde e rosso riusano gli hex del semaforo
- * rischio, ma il giallo ha una tonalità propria (vedi TEMPERATURE_YELLOW)
- * per non confondersi con un avviso.
- */
-function temperatureColor(tempC: number | null): string {
-  if (tempC === null) return NO_DATA;
-  if (tempC <= 10) return ICE_BLUE;
-  if (tempC <= 20) return RISK_COLOR.verde;
-  if (tempC <= 30) return TEMPERATURE_YELLOW;
-  return RISK_COLOR.rosso;
-}
+/** Badge temperatura (acqua e aria) NEUTRI (design S1, 06/11, decisione
+ *  dell'autore): conta il numero, nessun colore di fascia. Prima le fasce
+ *  riusavano il verde e il rosso del semaforo, e un'acqua a 31 °C sembrava
+ *  un giudizio di rischio. Bordo e icona bianchi attenuati, come il testo. */
+const TEMPERATURE_INK = "rgb(255 255 255 / 0.78)";
 
 /** "sky" = livello a macchie nuvole/pioggia al posto dei marker zona. */
 export type ZoneMode = "wind" | "wave" | "sky";
@@ -613,11 +582,11 @@ export function MapView({
       const points = ZONE_FIELD_POINTS[zone.slug];
       if (!hasData || !points) return [];
 
-      // Vento: semaforo di rischio. Onda: scala Windy a 5 colori (mai il
-      // semaforo, vedi waveIntensity.ts).
+      // Intensità, non rischio: lilla sfumato per il vento (windColorCss),
+      // azzurro → magenta per le onde (WAVE_INTENSITY_COLOR).
       const color = isWind
-        ? WIND_INTENSITY_COLOR[zone.windColor!]
-        : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
+        ? windColorCss(zone.windSpeedKt!)
+        : WAVE_INTENSITY_COLOR[waveIntensityBand(zone.waveHeightM!)];
       const directionDeg = isWind ? zone.windDirectionDeg : zone.waveDirectionDeg;
       // Mare piatto: nessuna direzione da mostrare, l'icona resta dritta.
       const rotation =
@@ -669,15 +638,13 @@ export function MapView({
 
     const buildCircleMarker = (zone: HomeZone, isWind: boolean) => {
       const hasData = isWind ? zone.windSpeedKt !== null : zone.waveHeightM !== null;
-      // Vento: semaforo di rischio (scala confermata, vedi windIntensity.ts).
-      // Onda: scala Windy a 5 colori dedicata (vedi waveIntensity.ts), MAI il
-      // semaforo — sono colori diversi apposta per non implicare un giudizio
-      // di sicurezza che il brief non fornisce ancora per l'onda da sola.
+      // Intensità, non rischio: stesse fasce e colori dei livelli a macchie
+      // (windColorCss / WAVE_INTENSITY_COLOR), mai il semaforo.
       const color = !hasData
         ? NO_DATA
         : isWind
-          ? WIND_INTENSITY_COLOR[zone.windColor!]
-          : WAVE_INTENSITY_COLOR[waveIntensityColor(zone.waveHeightM!)];
+          ? windColorCss(zone.windSpeedKt!)
+          : WAVE_INTENSITY_COLOR[waveIntensityBand(zone.waveHeightM!)];
 
       const el = document.createElement("div");
       el.title = zone.name;
@@ -740,7 +707,7 @@ export function MapView({
           ? String(Math.round(zone.windSpeedKt!))
           : zone.waveHeightM!.toFixed(1);
       value.style.cssText =
-        "font-size:13px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
+        "font-size:13px; font-weight:600; line-height:1; color:#f4f7f8; font-variant-numeric:tabular-nums;";
 
       const unit = document.createElement("span");
       unit.textContent = isWind ? "kt" : "m";
@@ -755,7 +722,7 @@ export function MapView({
       if (zone.thunder) {
         el.insertAdjacentHTML(
           "beforeend",
-          `<span title="Temporale" aria-label="Temporale" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:#fbbf24; color:#0f1b24; border:2px solid ${SURFACE}; box-shadow:0 1px 6px rgb(0 0 0 / .4);">
+          `<span title="Temporale" aria-label="Temporale" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:var(--color-risk-amber); color:var(--color-on-risk); border:2px solid ${SURFACE}; box-shadow:0 1px 6px rgb(0 0 0 / .4);">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3 9h4.1L6.3 15 13 6.6H8.8L9.2 1Z"/></svg>
           </span>`,
         );
@@ -1139,7 +1106,7 @@ export function MapView({
 
     temperatureMarkersRef.current.forEach((marker) => marker.remove());
     temperatureMarkersRef.current = temperaturePoints.map((point) => {
-      const color = temperatureColor(point.temperatureC);
+      const color = point.temperatureC === null ? NO_DATA : TEMPERATURE_INK;
       const el = document.createElement("div");
       el.title = point.name;
       el.style.cssText = `
@@ -1147,7 +1114,7 @@ export function MapView({
         padding: 3px 9px 3px 6px; border-radius: 999px;
         cursor: default;
         background: color-mix(in srgb, ${SURFACE} 90%, transparent);
-        border: 1.5px solid ${color};
+        border: 1px solid rgb(255 255 255 / 0.22);
         box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
         backdrop-filter: blur(6px);
       `;
@@ -1177,7 +1144,7 @@ export function MapView({
       const value = document.createElement("span");
       value.textContent = point.temperatureC !== null ? `${point.temperatureC.toFixed(1)}°` : "–";
       value.style.cssText =
-        "font-size:11px; font-weight:600; line-height:1; color:#f1f7fa; font-variant-numeric:tabular-nums;";
+        "font-size:11px; font-weight:600; line-height:1; color:#f4f7f8; font-variant-numeric:tabular-nums;";
 
       el.append(icon, value);
       if (map.getZoom() < TEMPERATURE_MIN_ZOOM) el.style.display = "none";

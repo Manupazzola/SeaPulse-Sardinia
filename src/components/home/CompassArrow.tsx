@@ -30,7 +30,7 @@ export function CompassArrow({ directionDeg, overPhoto = false, compact = false 
   // Un contorno scuro attorno all'ago (non solo il riempimento ciano) legge
   // bene sopra QUALSIASI punto della foto — sabbia chiara, acqua, tetti —
   // dove il solo ciano poteva perdersi per contrasto insufficiente.
-  const needle = overPhoto ? "#7de4f5" : "var(--color-accent-soft)";
+  const needle = overPhoto ? "#8fe3f1" : "var(--color-accent-soft)";
   const needleOutline = overPhoto ? "rgba(5,18,28,0.85)" : "var(--color-surface)";
   const pivot = overPhoto ? "#ffffff" : "var(--color-ink)";
 

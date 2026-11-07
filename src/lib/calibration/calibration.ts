@@ -201,21 +201,49 @@ export function parsePending(raw: string | null): PendingEntry | null {
   }
 }
 
+/** Giorno d'ingresso: 0 = oggi, 1 = ieri, 2 = l'altro ieri (giorni del telefono). */
+export type EntryDay = 0 | 1 | 2;
+const ENTRY_DAY_LABELS: Record<EntryDay, string> = { 0: "Oggi", 1: "Ieri", 2: "L'altro ieri" };
+
 /**
- * "Sono entrato alle HH:MM" (ora del telefono): oggi, oppure ieri se oggi sarebbe nel
- * futuro (sessione all'alba segnata dopo mezzanotte non esiste, ma una serale sì).
- * null se l'orario non si legge.
+ * Giorni proponibili per "Sono entrato…": quelli che hanno ancora almeno un minuto dentro
+ * le MAX_HOURS_BACK ore (oltre, la previsione di quell'ora è già stata cancellata).
+ * Con 48 h: oggi e ieri sempre; l'altro ieri vale solo dall'ora di adesso in poi
+ * (`entryTime` rifiuta le ore prima).
  */
-export function entryTimeFromClock(hhmm: string, now: Date = new Date()): Date | null {
+export function entryDayOptions(now: Date = new Date()): { day: EntryDay; label: string }[] {
+  const oldest = now.getTime() - MAX_HOURS_BACK * 3_600_000;
+  return ([0, 1, 2] as EntryDay[])
+    .filter((day) => {
+      const endOfDay = new Date(now);
+      endOfDay.setDate(endOfDay.getDate() - day);
+      endOfDay.setHours(23, 59, 0, 0);
+      return endOfDay.getTime() >= oldest;
+    })
+    .map((day) => ({ day, label: ENTRY_DAY_LABELS[day] }));
+}
+
+export type EntryTime =
+  | { ok: true; at: Date }
+  | { ok: false; reason: "illeggibile" | "futuro" | "troppo_vecchio" };
+
+/**
+ * "Sono entrato [oggi/ieri/l'altro ieri] alle HH:MM" (ora del telefono). Il giorno lo
+ * sceglie chi scrive: nessuno spostamento automatico. Rifiuta un'ora non ancora arrivata
+ * (tolleranza 5 minuti) e una più vecchia di MAX_HOURS_BACK ore.
+ */
+export function entryTime(day: EntryDay, hhmm: string, now: Date = new Date()): EntryTime {
   const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!m) return null;
+  if (!m) return { ok: false, reason: "illeggibile" };
   const h = Number(m[1]);
   const min = Number(m[2]);
-  if (h > 23 || min > 59) return null;
+  if (h > 23 || min > 59) return { ok: false, reason: "illeggibile" };
   const d = new Date(now);
+  d.setDate(d.getDate() - day);
   d.setHours(h, min, 0, 0);
-  if (d.getTime() - now.getTime() > 5 * 60_000) d.setDate(d.getDate() - 1);
-  return d;
+  if (d.getTime() - now.getTime() > 5 * 60_000) return { ok: false, reason: "futuro" };
+  if (now.getTime() - d.getTime() > MAX_HOURS_BACK * 3_600_000) return { ok: false, reason: "troppo_vecchio" };
+  return { ok: true, at: d };
 }
 
 /** Valore per <input type="time"> nell'ora del telefono. */

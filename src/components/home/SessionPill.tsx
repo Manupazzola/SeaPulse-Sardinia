@@ -87,8 +87,8 @@ export function SessionPill({ session, onEnd }: Props) {
         className="flex items-center gap-2 rounded-full border border-line bg-panel/92 px-3.5 py-2.5 text-[12px] font-medium text-ink shadow-[var(--sp-shadow-float)] backdrop-blur"
       >
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-risk-green opacity-60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-risk-green" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
         </span>
         In acqua da {elapsed}
       </button>
@@ -167,7 +167,7 @@ export function SessionPill({ session, onEnd }: Props) {
         type="button"
         onClick={handleClose}
         disabled={closing}
-        className="mt-3.5 w-full rounded-lg bg-data py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+        className="mt-3.5 w-full rounded-lg bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
       >
         {closing ? "Un attimo…" : canReview ? "Chiudi sessione" : "Annulla sessione"}
       </button>

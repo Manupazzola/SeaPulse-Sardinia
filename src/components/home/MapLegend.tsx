@@ -1,6 +1,6 @@
 "use client";
 
-import { RAIN_STOPS, WIND_BANDS } from "@/lib/home/weatherGrid";
+import { RAIN_STOPS, WIND_STOPS } from "@/lib/home/weatherGrid";
 import { WAVE_BANDS } from "@/lib/home/waveLayer";
 
 type Props = { loading: boolean; error: string | null };
@@ -38,7 +38,7 @@ export function SkyLegend({ loading, error }: Props) {
   );
 }
 
-/** Legenda vento: le tre fasce del semaforo già confermate (nodi). */
+/** Legenda vento: scala continua lilla, tacche ogni 5 kt (30+ = viola pieno). */
 export function WindLegend({ loading, error }: Props) {
   if (loading || error) {
     return (
@@ -47,16 +47,14 @@ export function WindLegend({ loading, error }: Props) {
       </div>
     );
   }
-  const labels = ["< 6", "6–12", "12–20", "≥ 20"];
+  const gradient = `linear-gradient(to right, ${WIND_STOPS.map(([, [r, g, b]]) => `rgb(${r} ${g} ${b})`).join(", ")})`;
   return (
     <div className={BOX}>
-      <div className="mb-1">Vento kt</div>
-      <div className="flex gap-1">
-        {WIND_BANDS.map(([max, [r, g, b]], i) => (
-          <div key={max} className="flex flex-1 flex-col items-center gap-0.5">
-            <span className="h-2 w-full rounded-sm" style={{ background: `rgb(${r} ${g} ${b})` }} />
-            <span className="tabular text-ink-3">{labels[i]}</span>
-          </div>
+      <div className="mb-0.5">Vento kt</div>
+      <div className="h-2 rounded-sm" style={{ background: gradient }} />
+      <div className="tabular mt-0.5 flex justify-between text-ink-3">
+        {WIND_STOPS.map(([kt], i) => (
+          <span key={kt}>{i === WIND_STOPS.length - 1 ? `${kt}+` : kt}</span>
         ))}
       </div>
     </div>

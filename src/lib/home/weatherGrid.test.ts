@@ -86,11 +86,16 @@ describe("edgeFade", () => {
 });
 
 describe("windPixel", () => {
-  it("usa le fasce: verde chiaro < 6, verde scuro 6-12, giallo 12-20, rosso ≥ 20", () => {
-    expect(windPixel(5.9).slice(0, 3)).toEqual([134, 239, 172]);
-    expect(windPixel(11.9).slice(0, 3)).toEqual([22, 163, 74]);
-    expect(windPixel(12).slice(0, 3)).toEqual([251, 191, 36]);
-    expect(windPixel(20).slice(0, 3)).toEqual([244, 88, 106]);
+  it("sfuma nodo per nodo tra i gradini ogni 5 kt, oltre 30 kt resta pieno", () => {
+    expect(windPixel(0).slice(0, 3)).toEqual([238, 236, 250]);
+    expect(windPixel(15).slice(0, 3)).toEqual([146, 120, 228]);
+    // a metà tra 10 e 15 kt: a metà tra i due colori
+    expect(windPixel(12.5).slice(0, 3)).toEqual([163, 141, 233]);
+    expect(windPixel(30).slice(0, 3)).toEqual([69, 32, 158]);
+    expect(windPixel(45).slice(0, 3)).toEqual([69, 32, 158]);
+  });
+  it("12 e 18 kt hanno colori diversi (prima stavano nella stessa fascia)", () => {
+    expect(windPixel(12).slice(0, 3)).not.toEqual(windPixel(18).slice(0, 3));
   });
   it("calma più trasparente del vento forte", () => {
     expect(windPixel(2)[3]).toBeLessThan(windPixel(25)[3]);
@@ -102,7 +107,7 @@ describe("renderWindPixels", () => {
     const g = makeGrid(() => 0, () => 0, () => 15);
     const { data, height } = renderWindPixels(g, 0, 40);
     const centre = (Math.floor(height / 2) * 40 + 20) * 4;
-    expect([data[centre], data[centre + 1], data[centre + 2]]).toEqual([251, 191, 36]);
+    expect([data[centre], data[centre + 1], data[centre + 2]]).toEqual([146, 120, 228]);
     expect(data[3]).toBe(0);
   });
 });

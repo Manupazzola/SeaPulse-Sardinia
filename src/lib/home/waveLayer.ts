@@ -110,18 +110,19 @@ export function fillGaps(height: Float32Array, dir: Float32Array, rows: number, 
 }
 
 /**
- * Stessa scala a 5 fasce già decisa per le onde (waveIntensity.ts: verde <
- * 0.7 m, blu < 1.5, viola chiaro < 2.5, viola scuro < 3.5, rosso oltre),
- * stessi hex della mappa. Più onda = più pieno.
+ * Onde: intensità, NON rischio (palette Maestrale, design S1 06/11). Fasce in
+ * metri invariate (vedi waveIntensity.ts), colori azzurro → indaco →
+ * magenta, mai verde/giallo/rosso: quelli sono il semaforo. Gli stessi hex
+ * colorano i cerchi zona (WAVE_INTENSITY_COLOR in MapView.tsx). Più onda =
+ * più pieno.
  */
 export const WAVE_BANDS: [maxM: number, rgb: [number, number, number]][] = [
-  // due verdi (scelti con l'utente): chiaro = quasi piatto, scuro = onda piccola
-  [0.2, [134, 239, 172]],
-  [0.7, [22, 163, 74]],
-  [1.5, [59, 130, 246]],
-  [2.5, [167, 139, 250]],
-  [3.5, [124, 58, 237]],
-  [Infinity, [244, 88, 106]],
+  [0.2, [210, 242, 245]], // #d2f2f5 piatto
+  [0.7, [125, 214, 226]], // #7dd6e2 piccola
+  [1.5, [58, 143, 214]], // #3a8fd6 media
+  [2.5, [58, 85, 196]], // #3a55c4 formata
+  [3.5, [78, 42, 158]], // #4e2a9e grande
+  [Infinity, [240, 139, 216]], // #f08bd8 molto grande
 ];
 
 export function wavePixel(heightM: number): [number, number, number, number] {
