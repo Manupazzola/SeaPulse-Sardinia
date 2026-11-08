@@ -8,8 +8,7 @@ import { useWindNow } from "@/lib/home/useWindNow";
 import { THUMB_FALLBACK_ZOOM, thumbTiles } from "@/lib/home/photoTiles";
 import { useBestWindow } from "@/lib/home/useBestWindow";
 import type { SessionState } from "@/lib/home/useSession";
-import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
-import { isFeatureUnlocked } from "@/lib/home/featureGates";
+import { surfLevelLabel, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { ForecastReliability } from "@/lib/engine/reliability";
@@ -19,7 +18,12 @@ import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
 import { daySunLabels } from "@/lib/home/daylightLabel";
-import { SheetShell, SheetNavRow, Metric } from "./SheetUi";
+import { SheetShell, SheetNavRow } from "./SheetUi";
+import { Metric } from "@/components/ui/Metric";
+import { SoftLock } from "@/components/ui/SoftLock";
+import { Card } from "@/components/ui/Card";
+import { Tag } from "@/components/ui/Chip";
+import { buttonClass } from "@/components/ui/Button";
 import { HourStepper } from "./HourStepper";
 import { RainAlertCard } from "./RainAlertCard";
 import { ThunderAlertCard } from "./ThunderAlertCard";
@@ -28,7 +32,7 @@ import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT } from "@/lib/home
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import { useModelStatus } from "@/lib/home/useModelStatus";
-import { t, type MessageKey } from "@/lib/i18n/t";
+import { formatFixed, t, tParts, type MessageKey } from "@/lib/i18n/t";
 
 export type SheetView = "main" | "hourly" | "satellite" | "reviews";
 
@@ -66,23 +70,25 @@ const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: Messag
   rosso: { color: "var(--color-risk-red)", symbol: "✕", label: "risk.rosso", meaning: "risk.rosso.meaning" },
 };
 
-const SEA_CONDITION_LABEL: Record<SeaCondition, string> = {
-  vetroso: "Glassy",
-  organizzato: "Organizzato",
-  parzialmente_organizzato: "Parz. organizzato",
-  mosso: "Mosso",
-  disordinato: "Disordinato",
-};
-
 const RELIABILITY_DOTS: Record<ForecastReliability, number> = { alta: 3, media: 2, bassa: 1 };
 
-const WETSUIT_LABEL: Record<string, string> = {
-  lycra: "Lycra",
-  shorty_1_5mm: "Muta 1,5mm",
-  wetsuit_3_2mm: "Muta 3/2mm",
-  wetsuit_4_3mm: "Muta 4/3mm",
-  wetsuit_5_4mm_booties: "Muta 5/4mm + calzari",
+/** Codici della muta (motore) → testo del catalogo; un codice sconosciuto si mostra com'è. */
+const WETSUIT_KEY: Record<string, MessageKey> = {
+  lycra: "wetsuit.lycra",
+  shorty_1_5mm: "wetsuit.shorty_1_5mm",
+  wetsuit_3_2mm: "wetsuit.wetsuit_3_2mm",
+  wetsuit_4_3mm: "wetsuit.wetsuit_4_3mm",
+  wetsuit_5_4mm_booties: "wetsuit.wetsuit_5_4mm_booties",
 };
+
+function wetsuitLabel(code: string): string {
+  const key = WETSUIT_KEY[code];
+  return key ? t(key) : code;
+}
+
+function seaConditionLabel(condition: SeaCondition): string {
+  return t(`sea.${condition}`);
+}
 
 type Props = {
   spotId: number;
@@ -90,9 +96,11 @@ type Props = {
   detail: SpotDetailState;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
-  /** Determina il gate freemium (vedi featureGates.ts) — nuvole/pioggia oggi
-   *  sono gratis per tutti, ma il controllo c'è già pronto per quando non lo sarà più. */
+  /** Determina il gate freemium (vedi featureGates.ts): nuvole/pioggia solo
+   *  per i registrati; l'ospite vede al loro posto il lucchetto morbido. */
   loggedIn: boolean;
+  /** Apre il login (lucchetto morbido di nuvole e pioggia). */
+  onLoginRequest: () => void;
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
   variant?: "sheet" | "panel";
@@ -111,6 +119,7 @@ export function SpotSheet({
   detail,
   hourOffset,
   loggedIn,
+  onLoginRequest,
   onClose,
   variant = "sheet",
   session,
@@ -177,13 +186,13 @@ export function SpotSheet({
     <SheetShell variant={variant}>
       <header className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{spotName}</h2>
-          <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-ink-3">Spot surf</p>
+          <h2 className="truncate text-heading font-semibold text-ink">{spotName}</h2>
+          <p className="mt-0.5 type-eyebrow text-ink-3">{t("sheet.kind.surf")}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Chiudi scheda spot"
+          aria-label={t("sheet.close")}
           className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -203,12 +212,12 @@ export function SpotSheet({
       )}
 
       {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
-      {loading && !data && <p className="px-4 py-6 text-sm text-ink-3">Carico i dati…</p>}
-      {error && <p className="px-4 py-6 text-sm text-risk-red">Dati non disponibili: {error}</p>}
+      {loading && !data && <p className="px-4 py-6 text-body text-ink-3">{t("common.loadingData")}</p>}
+      {error && <p className="px-4 py-6 text-body text-risk-red">{t("common.dataUnavailable", { error })}</p>}
 
       {!error && data?.isMissing && (
-        <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-ink-2">
-          Dato non disponibile per quest&apos;ora.
+        <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-body text-ink-2">
+          {t("sheet.missingHour")}
         </p>
       )}
 
@@ -219,7 +228,7 @@ export function SpotSheet({
               frase, destra la bussola con la foto satellitare, più grande
               di prima (96px, non più 56) ora che ha una foto vera dietro. */}
           <div className="grid grid-cols-[1fr_auto] items-stretch gap-3">
-            <section className="relative min-w-0 rounded-xl border border-line bg-card/70 p-2.5">
+            <Card as="section" padded={false} className="relative min-w-0 p-2.5">
               <WithInfo term="livelli">
                 {(infoButton) => (
                   <>
@@ -231,40 +240,28 @@ export function SpotSheet({
                         const verdict = data.verdicts[level];
                         return (
                           <li key={level} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="w-[62px] shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
-                              {SURF_LEVEL_LABEL[level]}
+                            <span className="w-[62px] shrink-0 type-eyebrow font-semibold text-ink-3">
+                              {surfLevelLabel(level)}
                             </span>
                             {verdict ? (
                               <>
                                 <span
                                   aria-hidden
-                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-risk"
+                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-label font-bold text-on-risk"
                                   style={{ backgroundColor: SEMAFORO[verdict.color].color }}
                                 >
                                   {SEMAFORO[verdict.color].symbol}
                                 </span>
-                                <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
+                                <span className="text-small font-semibold uppercase tracking-[0.08em] text-ink">
                                   {t(SEMAFORO[verdict.color].label)}
                                 </span>
-                                <span className="text-[12px] text-ink-2">{t(SEMAFORO[verdict.color].meaning)}</span>
-                                {verdict.vetoTriggered && (
-                                  <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                                    {t("risk.veto")}
-                                  </span>
-                                )}
-                                {verdict.nothingToSurf && (
-                                  <span className="rounded-md bg-card-2 px-1.5 py-0.5 text-[11px] font-medium text-ink-2">
-                                    {t(`risk.nothing.${verdict.nothingToSurf}`)}
-                                  </span>
-                                )}
-                                {verdict.capReason && (
-                                  <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
-                                    {t(verdict.capReason)}
-                                  </span>
-                                )}
+                                <span className="text-caption text-ink-2">{t(SEMAFORO[verdict.color].meaning)}</span>
+                                {verdict.vetoTriggered && <Tag tone="danger">{t("risk.veto")}</Tag>}
+                                {verdict.nothingToSurf && <Tag>{t(`risk.nothing.${verdict.nothingToSurf}`)}</Tag>}
+                                {verdict.capReason && <Tag tone="danger">{t(verdict.capReason)}</Tag>}
                               </>
                             ) : (
-                              <span className="text-[12px] text-ink-3">—</span>
+                              <span className="text-caption text-ink-3">—</span>
                             )}
                           </li>
                         );
@@ -278,22 +275,22 @@ export function SpotSheet({
                       const v = data.verdicts[level];
                       return v?.color === "rosso" && (v.nothingToSurf === null || v.capReason !== null);
                     }) && (
-                      <p className="mt-2 text-[12px] font-medium leading-snug text-risk-red">
+                      <p className="mt-2 text-caption font-medium leading-snug text-risk-red">
                         {t("risk.rosso.caution")}
                       </p>
                     )}
                     {data.summaryPhrase && (
-                      <p className="mt-2 border-t border-line pt-2 text-[13px] leading-snug text-ink-2">
+                      <p className="mt-2 border-t border-line pt-2 text-small leading-snug text-ink-2">
                         {data.summaryPhrase}
                       </p>
                     )}
                   </>
                 )}
               </WithInfo>
-            </section>
+            </Card>
 
             {windNow.data && !windNow.data.isMissing && windNow.data.windDirectionDeg !== null && (
-              <section className="flex items-center justify-center rounded-xl border border-line bg-card/70 p-2.5">
+              <Card as="section" padded={false} className="flex items-center justify-center p-2.5">
                 {/* Cliccabile: apre la vista satellitare a schermo intero —
                     non più dietro un bottone/nav-row separato, è la mini
                     mappa stessa il punto d'ingresso (richiesta esplicita
@@ -304,8 +301,8 @@ export function SpotSheet({
                 <button
                   type="button"
                   onClick={() => withViewTransition(() => setView("satellite"))}
-                  aria-label="Apri la vista satellitare del vento"
-                  title="Vento — apri la vista satellitare"
+                  aria-label={t("sheet.windPhoto.aria")}
+                  title={t("sheet.windPhoto.title")}
                   className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full vt-wind-photo"
                 >
                   {/* miniatura dalle tessere dell'ortofoto della costa: 96 px ≈ 440 m */}
@@ -337,7 +334,7 @@ export function SpotSheet({
                     <CompassArrow directionDeg={windNow.data.windDirectionDeg} compact overPhoto />
                   </div>
                 </button>
-              </section>
+              </Card>
             )}
           </div>
 
@@ -349,80 +346,79 @@ export function SpotSheet({
           )}
 
           {daySun && (
-            <p className="tabular flex items-center justify-center gap-3 text-[12px] text-ink-2">
-              <span>Alba {daySun.sunrise}</span>
+            <p className="tabular flex items-center justify-center gap-3 text-caption text-ink-2">
+              <span>{t("common.sunrise", { time: daySun.sunrise })}</span>
               <span className="text-ink-3" aria-hidden>
                 ·
               </span>
-              <span>Tramonto {daySun.sunset}</span>
+              <span>{t("common.sunset", { time: daySun.sunset })}</span>
             </p>
           )}
 
           {/* Dati principali: label → valore → unità → contesto */}
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
             <Metric
-              label="Onda"
+              label={t("metric.wave")}
               info="onda"
-              value={data.waveHeightM !== null ? data.waveHeightM.toFixed(1) : "—"}
+              value={data.waveHeightM !== null ? formatFixed(data.waveHeightM) : "—"}
               unit="m"
-              context={data.periodS !== null ? `periodo ${data.periodS.toFixed(0)}s` : undefined}
+              context={data.periodS !== null ? t("metric.period", { seconds: Math.round(data.periodS) }) : undefined}
             />
             <Metric
-              label="Vento"
+              label={t("metric.wind")}
               info="vento"
               value={data.windSpeedKt !== null ? String(Math.round(data.windSpeedKt)) : "—"}
               unit="kt"
-              context={data.windClassification ?? undefined}
+              context={data.windClassification ? t(`wind.${data.windClassification}`) : undefined}
             />
             <Metric
-              label="Energia"
+              label={t("metric.energy")}
               info="energia"
               value={data.energyKj !== null ? String(Math.round(data.energyKj)) : "—"}
               unit="kJ"
-              context={data.energyKj !== null && isHeavyEnergy(data.energyKj) ? "mare pesante" : undefined}
+              context={data.energyKj !== null && isHeavyEnergy(data.energyKj) ? t("metric.heavySea") : undefined}
               alert={data.energyKj !== null && isHeavyEnergy(data.energyKj)}
             />
             <Metric
-              label="Acqua"
+              label={t("metric.water")}
               info="acqua"
               value={data.waterTempC !== null ? String(data.waterTempC) : "—"}
               unit="°C"
-              context={data.wetsuit ? (WETSUIT_LABEL[data.wetsuit] ?? data.wetsuit) : undefined}
+              context={data.wetsuit ? wetsuitLabel(data.wetsuit) : undefined}
             />
-            {isFeatureUnlocked("cloudsRain", loggedIn) && (
-              <>
-                <Metric
-                  label="Nuvole"
-                  value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
-                  unit="%"
-                />
-                {/* mm previsti nell'ora: i dati aperti non danno la probabilità % */}
-                <Metric
-                  label="Pioggia"
-                  value={data.precipitationMm !== null ? data.precipitationMm.toFixed(1) : "—"}
-                  unit="mm"
-                  context="nell'ora"
-                />
-              </>
-            )}
+            {/* Solo registrati (featureGates.ts): all'ospite il lucchetto morbido sulla riga intera */}
+            <SoftLock feature="cloudsRain" loggedIn={loggedIn} onUnlock={onLoginRequest} className="col-span-2">
+              <Metric
+                label={t("metric.clouds")}
+                value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
+                unit="%"
+              />
+              {/* mm previsti nell'ora: i dati aperti non danno la probabilità % */}
+              <Metric
+                label={t("metric.rain")}
+                value={data.precipitationMm !== null ? formatFixed(data.precipitationMm) : "—"}
+                unit="mm"
+                context={t("metric.rainInHour")}
+              />
+            </SoftLock>
           </section>
 
           {data.seaCondition && (
-            <div className="rounded-xl border border-line bg-card/70 px-3 py-2">
+            <Card padded={false} className="px-3 py-2">
               <WithInfo term="condizioneMare">
                 {(infoButton) => (
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-ink-3">
-                      Condizione mare
+                    <span className="flex items-center gap-1.5 type-eyebrow text-ink-3">
+                      {t("sheet.seaCondition")}
                       {infoButton}
                     </span>
-                    <span className="text-[13px] font-semibold text-ink">
-                      {data.seaCondition && SEA_CONDITION_LABEL[data.seaCondition]}
+                    <span className="text-small font-semibold text-ink">
+                      {data.seaCondition && seaConditionLabel(data.seaCondition)}
                     </span>
                   </div>
                 )}
               </WithInfo>
-            </div>
+            </Card>
           )}
 
           <BestWindowCard state={bestWindow} />
@@ -431,40 +427,48 @@ export function SpotSheet({
 
           <div className="flex flex-col gap-2">
             {reviewsPreview.total > 0 && (
-              <SheetNavRow label={`Tutte le recensioni (${reviewsPreview.total})`} onClick={() => setView("reviews")} />
+              <SheetNavRow
+                label={t("sheet.reviewsAll", { count: reviewsPreview.total })}
+                onClick={() => setView("reviews")}
+              />
             )}
-            <SheetNavRow label="Dettaglio orario" hint="ora per ora" onClick={() => setView("hourly")} />
+            <SheetNavRow label={t("sheet.hourly")} hint={t("sheet.hourly.hint")} onClick={() => setView("hourly")} />
           </div>
 
           {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}
 
           {/* ripiego automatico di un modello meteo: mai silenzioso. Neutro, non usa i colori del rischio. */}
           {modelStatus.fallbackNotice && (
-            <p role="status" className="rounded-xl border border-line px-3 py-2 text-[12px] leading-snug text-ink-2">
-              <span className="font-semibold text-ink">Modello di riserva.</span> {modelStatus.fallbackNotice}
+            <p role="status" className="rounded-xl border border-line px-3 py-2 text-caption leading-snug text-ink-2">
+              <span className="font-semibold text-ink">{t("sheet.fallback.title")}</span> {modelStatus.fallbackNotice}
             </p>
           )}
           {/* dati fermi: solo informativo, i semafori non cambiano. Neutro, non usa i colori del rischio. */}
           {modelStatus.staleNotice && (
-            <p role="status" className="rounded-xl border border-line px-3 py-2 text-[12px] leading-snug text-ink-2">
+            <p role="status" className="rounded-xl border border-line px-3 py-2 text-caption leading-snug text-ink-2">
               <span className="font-semibold text-ink">{modelStatus.staleNotice.split(":")[0]}</span>:
               {modelStatus.staleNotice.slice(modelStatus.staleNotice.indexOf(":") + 1)}
             </p>
           )}
           {(modelStatus.bulletin || modelStatus.processed) && (
-            <p className="text-[11px] leading-snug text-ink-3">
-              {[modelStatus.bulletin, modelStatus.processed].filter(Boolean).join(" · ")} (ora italiana)
+            <p className="text-label leading-snug text-ink-3">
+              {t("common.italianTime", {
+                text: [modelStatus.bulletin, modelStatus.processed].filter(Boolean).join(" · "),
+              })}
             </p>
           )}
 
           <div className="border-t border-line pt-3">
             <WithInfo term="affidabilita">
               {(infoButton) => (
-                <footer className="flex items-center justify-between text-[11px] text-ink-3">
+                <footer className="flex items-center justify-between text-label text-ink-3">
                   <span className="flex items-center gap-1.5">
-                    Affidabilità
+                    {t("sheet.reliability")}
                     {infoButton}
-                    <span className="flex gap-0.5" aria-label={`Affidabilità ${data.reliability}`}>
+                    <span
+                      className="flex gap-0.5"
+                      aria-label={t("sheet.reliability.aria", { level: t(`reliability.${data.reliability}`) })}
+                    >
                       {[1, 2, 3].map((i) => (
                         <span
                           key={i}
@@ -484,15 +488,15 @@ export function SpotSheet({
                 da capire prima con le prove sul campo (decisione dell'autore 24/10); i dati restano nel DB. */}
             <WithInfo term="accordo">
               {(infoButton) => (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-2">
+                <p className="mt-1.5 flex items-center gap-1.5 text-label text-ink-2">
                   {forecastConfidence(data.agreement.wind, data.reliability).text}
                   {infoButton}
                 </p>
               )}
             </WithInfo>
             {/* citazione obbligatoria delle fonti dati (CC BY 4.0 / dati aperti), vedi credits.ts */}
-            <p className="mt-2 text-[10px] leading-snug text-ink-3">
-              Dati meteo e mare:{" "}
+            <p className="mt-2 text-micro leading-snug text-ink-3">
+              {t("sheet.credits.prefix")}{" "}
               {DATA_CREDITS.map((c, i) => (
                 <span key={c.label}>
                   {i > 0 && ", "}
@@ -503,8 +507,8 @@ export function SpotSheet({
               ))}
               . {DATA_LICENSE_TEXT} {MODEL_HORIZONS_TEXT}
             </p>
-            <Link href="/come-calcoliamo" className="mt-2 inline-block text-[12px] font-medium text-accent hover:underline">
-              Come calcoliamo il semaforo →
+            <Link href="/come-calcoliamo" className="mt-2 inline-block text-caption font-medium text-accent hover:underline">
+              {t("sheet.howWeCalculate")}
             </Link>
           </div>
         </div>
@@ -533,9 +537,11 @@ function StartSessionButton({
   if (session.active) {
     if (session.active.spotId === spotId) return null;
     return (
-      <p className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
-        Hai già una sessione in corso a <strong className="text-ink-2">{session.active.spotName}</strong>.
-      </p>
+      <Card as="div" className="text-caption text-ink-3">
+        {tParts("sheet.session.alreadyActive", {
+          spot: <strong key="spot" className="text-ink-2">{session.active.spotName}</strong>,
+        })}
+      </Card>
     );
   }
 
@@ -548,9 +554,9 @@ function StartSessionButton({
         setStarting(false);
       }}
       disabled={starting || session.loading}
-      className="flex items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
+      className={buttonClass({ block: true })}
     >
-      {starting ? "Un attimo…" : "Sto entrando in acqua"}
+      {starting ? t("common.wait") : t("sheet.session.start")}
     </button>
   );
 }

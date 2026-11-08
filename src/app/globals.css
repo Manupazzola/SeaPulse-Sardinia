@@ -129,6 +129,52 @@
   --font-sans: var(--font-geist-sans);
 }
 
+/*
+ * Scala tipografica SeaPulse (design S2, 08/11/2026). Una misura per ruolo,
+ * mai px scritti a mano nei componenti (lo controlla typography.test.ts):
+ *   micro    10  etichette dei dati (sopra il valore), unità piccole, legende fini
+ *   label    11  etichette di sezione, note, contatori
+ *   caption  12  testo secondario, righe di tabella
+ *   small    13  testo corrente nelle schede, bottoni
+ *   body     14  paragrafi, voci di elenco principali
+ *   title    16  titoli dei pannelli secondari
+ *   heading  20  nome dello spot, titoli dei modali
+ *   value    26  il numero principale di un dato (onda, vento…)
+ * Le misure piccole non fissano l'interlinea (resta quella del contenitore o
+ * `leading-*`), come facevano i vecchi `text-[11px]`. I numeri incolonnati
+ * usano `.tabular`; i valori grandi restano a cifre proporzionali.
+ */
+@theme {
+  --text-micro: 0.625rem;
+  --text-label: 0.6875rem;
+  --text-caption: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.43;
+  --text-title: 1rem;
+  --text-title--line-height: 1.25;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.01em;
+  --text-value: 1.625rem;
+  --text-value--line-height: 1;
+  --text-value--letter-spacing: -0.02em;
+}
+
+/* Etichetta del dato, in maiuscoletto spaziato: "ONDA", "VENTO" sopra il valore. */
+@utility type-overline {
+  font-size: var(--text-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+/* Etichetta di sezione o sottotitolo, un passo più grande: "SPOT SURF", "FINESTRE MIGLIORI". */
+@utility type-eyebrow {
+  font-size: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
 html {
   background: var(--sp-surface);
 }

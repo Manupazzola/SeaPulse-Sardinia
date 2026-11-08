@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n/t";
+
 /** Codici dei livelli nel DB (thresholds, forecast_risk) — invariati. */
 export type SurfLevel = "principiante" | "praticante";
 
@@ -9,10 +11,9 @@ export type SurfLevel = "principiante" | "praticante";
  */
 export const SURF_LEVELS: readonly SurfLevel[] = ["principiante", "praticante"];
 
-/** Nomi mostrati in app (i codici DB restano quelli sopra). */
-export const SURF_LEVEL_LABEL: Record<SurfLevel, string> = {
-  principiante: "Beginner",
-  praticante: "Surfer",
-};
+/** Nome mostrato in app (dal catalogo dei testi; i codici DB restano quelli sopra). */
+export function surfLevelLabel(level: SurfLevel): string {
+  return t(`level.${level}`);
+}
 
 export type ByLevel<T> = Record<SurfLevel, T>;

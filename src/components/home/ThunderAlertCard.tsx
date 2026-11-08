@@ -3,6 +3,7 @@
 import type { ThunderAlert } from "@/lib/engine/thunderstorm";
 import { formatTimeLabel } from "@/lib/home/hourOffset";
 import { t } from "@/lib/i18n/t";
+import { cardClass } from "@/components/ui/Card";
 
 /** Testo dell'avviso, orari in ora italiana; `hourOffset` = ora scelta sullo slider. */
 export function thunderAlertText(alert: ThunderAlert, hourOffset: number): string {
@@ -24,14 +25,14 @@ export function ThunderAlertCard({ alert, hourOffset }: { alert: ThunderAlert; h
   return (
     <section
       role="alert"
-      className="flex items-start gap-2.5 rounded-xl border border-risk-amber/40 bg-risk-amber/10 px-3 py-2.5"
+      className={cardClass("warning", "flex items-start gap-2.5 px-3 py-2.5")}
     >
       <span className="mt-0.5 shrink-0 text-risk-amber" aria-hidden>
         <LightningIcon />
       </span>
       <div className="min-w-0">
-        <p className="text-[13px] font-semibold leading-snug text-ink">{thunderAlertText(alert, hourOffset)}</p>
-        <p className="mt-0.5 text-[12px] leading-snug text-ink-2">
+        <p className="text-small font-semibold leading-snug text-ink">{thunderAlertText(alert, hourOffset)}</p>
+        <p className="mt-0.5 text-caption leading-snug text-ink-2">
           {t("thunder.advice")}
         </p>
       </div>

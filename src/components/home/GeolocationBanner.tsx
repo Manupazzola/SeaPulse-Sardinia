@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n/t";
+import { Button } from "@/components/ui/Button";
+
 type Props = {
   onAllow: () => void;
   onDismiss: () => void;
@@ -21,24 +24,14 @@ export function GeolocationBanner({ onAllow, onDismiss }: Props) {
       </span>
 
       <div className="flex-1">
-        <p className="text-[13px] leading-snug text-ink-2">
-          Possiamo usare la tua posizione per centrare la mappa sul tuo tratto di costa?
-        </p>
+        <p className="text-small leading-snug text-ink-2">{t("geo.question")}</p>
         <div className="mt-2.5 flex gap-2">
-          <button
-            type="button"
-            onClick={onAllow}
-            className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-          >
-            Consenti
-          </button>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="rounded-lg px-3 py-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink-2"
-          >
-            No grazie
-          </button>
+          <Button size="sm" onClick={onAllow}>
+            {t("geo.allow")}
+          </Button>
+          <Button size="sm" variant="quiet" onClick={onDismiss}>
+            {t("geo.dismiss")}
+          </Button>
         </div>
       </div>
     </div>

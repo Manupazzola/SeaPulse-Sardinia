@@ -1,3 +1,5 @@
+import { intlLocale, t } from "@/lib/i18n/t";
+
 /**
  * Ore di previsione navigabili da adesso: 7 giorni (scelto con l'utente,
  * 2026-09-27). La pipeline produce 8 giorni da mezzanotte UTC:
@@ -15,9 +17,9 @@ export const APP_TIME_ZONE = "Europe/Rome";
 
 const hourInZone = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE });
 const dayKeyInZone = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: APP_TIME_ZONE });
-const weekdayInZone = new Intl.DateTimeFormat("it-IT", { weekday: "short", timeZone: APP_TIME_ZONE });
-const dayNumberInZone = new Intl.DateTimeFormat("it-IT", { day: "numeric", timeZone: APP_TIME_ZONE });
-const timeInZone = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+const weekdayInZone = new Intl.DateTimeFormat(intlLocale(), { weekday: "short", timeZone: APP_TIME_ZONE });
+const dayNumberInZone = new Intl.DateTimeFormat(intlLocale(), { day: "numeric", timeZone: APP_TIME_ZONE });
+const timeInZone = new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 
 /** Giorno di calendario in ora italiana, "YYYY-MM-DD". */
 function dayKey(date: Date): string {
@@ -57,7 +59,7 @@ export function hourOffsetToTimestamp(offset: number, now: Date = new Date()): s
 /** Solo il giorno (ora italiana), es. "Oggi" / "ven 18" — per i separatori di giornata. */
 export function formatDayLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
-  if (dayKey(date) === dayKey(now)) return "Oggi";
+  if (dayKey(date) === dayKey(now)) return t("common.today");
   return `${weekdayInZone.format(date)} ${dayNumberInZone.format(date)}`;
 }
 
@@ -84,6 +86,6 @@ export function italianDayKey(offset: number, now: Date = new Date()): string {
  */
 export function formatHourLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
-  const weekday = dayKey(date) === dayKey(now) ? "Oggi" : weekdayInZone.format(date);
+  const weekday = dayKey(date) === dayKey(now) ? t("common.today") : weekdayInZone.format(date);
   return `${weekday} ${timeInZone.format(date)}`;
 }

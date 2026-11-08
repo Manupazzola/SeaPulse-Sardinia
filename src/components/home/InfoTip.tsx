@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { GLOSSARY, type GlossaryKey } from "@/lib/home/glossary";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Pulsante "i" + spiegazione che si apre SOTTO, dentro la scheda (non un
@@ -20,12 +21,12 @@ export function useInfoTip(term: GlossaryKey): { button: ReactNode; panel: React
       }}
       aria-expanded={open}
       aria-controls={id}
-      aria-label={open ? "Chiudi la spiegazione" : "Cos'è?"}
+      aria-label={t(open ? "common.info.close" : "common.info.open")}
       // area di tocco più grande del cerchietto (p-1.5 + -m-1.5)
       className="-m-1.5 inline-flex shrink-0 p-1.5 align-middle"
     >
       <span
-        className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border text-[9px] font-semibold normal-case italic leading-none tracking-normal transition-colors ${
+        className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border text-micro font-semibold normal-case italic leading-none tracking-normal transition-colors ${
           open ? "border-accent bg-accent text-on-accent" : "border-ink-3/60 text-ink-3"
         }`}
       >
@@ -36,7 +37,7 @@ export function useInfoTip(term: GlossaryKey): { button: ReactNode; panel: React
   const panel = open ? (
     <p
       id={id}
-      className="mt-1.5 rounded-md bg-card-2 px-2 py-1.5 text-[11px] font-normal normal-case leading-snug tracking-normal text-ink-2"
+      className="mt-1.5 rounded-md bg-card-2 px-2 py-1.5 text-label font-normal normal-case leading-snug tracking-normal text-ink-2"
     >
       {GLOSSARY[term]}
     </p>

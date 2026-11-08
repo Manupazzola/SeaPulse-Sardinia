@@ -1,6 +1,7 @@
 "use client";
 
 import { applyTheme } from "@/lib/home/themePreference";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Un solo bottone, due icone: quella coerente col tema RISOLTO in questo
@@ -29,7 +30,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={handleClick}
-      aria-label="Cambia tema chiaro/scuro"
+      aria-label={t("theme.toggle")}
       className="theme-toggle flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-panel/90 text-ink-2 shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:text-ink"
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="icon-sun">

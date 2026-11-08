@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionHistory } from "@/lib/home/useSessionHistory";
-import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
+import { crowdLevelLabel } from "@/lib/home/crowdLevel";
+import { intlLocale, t, tParts } from "@/lib/i18n/t";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
 import { trackEvent } from "@/lib/analytics/analytics";
 import { useIsCalibrationAdmin } from "@/lib/calibration/useIsCalibrationAdmin";
@@ -17,18 +20,18 @@ type Mode = "login" | "signup";
 /** Messaggi specifici per i casi noti — altrimenti un generico "riprova". */
 function describeSignUpError(error: AuthError): string {
   if (error.code === "over_email_send_rate_limit") {
-    return "Troppi tentativi ravvicinati: riprova tra qualche minuto.";
+    return t("auth.error.rateLimit");
   }
   if (error.code === "user_already_exists" || error.message.includes("already registered")) {
-    return "Esiste già un account con questa email.";
+    return t("auth.error.exists");
   }
   if (error.code === "weak_password") {
-    return "Password troppo debole: usane una più lunga o complessa.";
+    return t("auth.error.weakPassword");
   }
-  return "Non sono riuscito a creare l'account. Riprova.";
+  return t("auth.error.signup");
 }
 
-const sessionDateFormatter = new Intl.DateTimeFormat("it-IT", {
+const sessionDateFormatter = new Intl.DateTimeFormat(intlLocale(), {
   day: "numeric",
   month: "short",
   hour: "2-digit",
@@ -106,7 +109,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       setLoading(false);
       if (signInError) {
-        setError("Email o password non corrette.");
+        setError(t("auth.error.credentials"));
         return;
       }
       trackEvent("login", { method: "email" });
@@ -148,7 +151,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
     });
     if (oauthError) {
       setLoading(false);
-      setError("Non sono riuscito ad avviare l'accesso con Google. Riprova.");
+      setError(t("auth.error.google"));
       return;
     }
     // Il browser sta andando su Google: conta l'avvio dell'accesso, non il
@@ -181,7 +184,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
       const { error: updateError } = await createClient().auth.updateUser({ data: { [CUSTOM_AVATAR_KEY]: url } });
       if (updateError) throw updateError;
     } catch {
-      setAvatarError("Non sono riuscito a caricare la foto. Prova con un'altra immagine.");
+      setAvatarError(t("account.photo.uploadError"));
     } finally {
       setAvatarBusy(false);
     }
@@ -197,26 +200,18 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
       const { error: updateError } = await createClient().auth.updateUser({ data: { [CUSTOM_AVATAR_KEY]: null } });
       if (updateError) throw updateError;
     } catch {
-      setAvatarError("Non sono riuscito a rimuovere la foto. Riprova.");
+      setAvatarError(t("account.photo.removeError"));
     } finally {
       setAvatarBusy(false);
     }
   };
 
   const badge = checkEmail ? <MailIcon /> : <WaveIcon />;
-  const title = user
-    ? "Il tuo account"
-    : checkEmail
-      ? "Controlla la tua email"
-      : mode === "login"
-        ? "Bentornato"
-        : "Crea il tuo account";
+  const title = t(
+    user ? "auth.title.account" : checkEmail ? "auth.title.checkEmail" : mode === "login" ? "auth.title.login" : "auth.title.signup",
+  );
   const subtitle =
-    user || checkEmail
-      ? null
-      : mode === "login"
-        ? "Le condizioni dei tuoi spot ti aspettano."
-        : "Bastano email e password.";
+    user || checkEmail ? null : t(mode === "login" ? "auth.subtitle.login" : "auth.subtitle.signup");
 
   return (
     <div
@@ -231,7 +226,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
           <button
             type="button"
             onClick={resetAndClose}
-            aria-label="Chiudi"
+            aria-label={t("common.close")}
             className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
           >
             <CloseIcon />
@@ -246,7 +241,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 type="button"
                 onClick={() => avatarInput.current?.click()}
                 disabled={avatarBusy}
-                aria-label="Cambia foto profilo"
+                aria-label={t("account.photo.changeAria")}
                 className="relative shrink-0 rounded-full disabled:opacity-60"
               >
                 <Avatar user={user} size={56} className="border border-accent/30 bg-card-2" />
@@ -255,10 +250,10 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 </span>
               </button>
               <div className="min-w-0">
-                <h2 className="text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
-                <div className="mt-1 flex items-center gap-2 text-[13px] font-medium">
+                <h2 className="text-heading font-semibold text-ink">{title}</h2>
+                <div className="mt-1 flex items-center gap-2 text-small font-medium">
                   {avatarBusy ? (
-                    <span className="text-ink-3">Un attimo…</span>
+                    <span className="text-ink-3">{t("common.wait")}</span>
                   ) : (
                     <>
                       <button
@@ -266,7 +261,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                         onClick={() => avatarInput.current?.click()}
                         className="text-accent-soft transition-colors hover:text-ink"
                       >
-                        Cambia foto
+                        {t("account.photo.change")}
                       </button>
                       {hasCustomAvatar(user) && (
                         <>
@@ -278,7 +273,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                             onClick={handleRemoveAvatar}
                             className="text-ink-2 transition-colors hover:text-ink"
                           >
-                            Rimuovi
+                            {t("account.photo.remove")}
                           </button>
                         </>
                       )}
@@ -292,31 +287,31 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
               <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
                 {badge}
               </div>
-              <h2 className="mt-3 text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
+              <h2 className="mt-3 text-heading font-semibold text-ink">{title}</h2>
             </>
           )}
-          {user && avatarError && <p className="mt-2 text-[12px] text-risk-red">{avatarError}</p>}
-          {subtitle && <p className="mt-1 text-[13px] leading-snug text-ink-2">{subtitle}</p>}
+          {user && avatarError && <p className="mt-2 text-caption text-risk-red">{avatarError}</p>}
+          {subtitle && <p className="mt-1 text-small leading-snug text-ink-2">{subtitle}</p>}
 
           {!user && !checkEmail && (
             <div className="mt-4 flex gap-1 rounded-lg bg-card p-1">
               <button
                 type="button"
                 onClick={() => setMode("login")}
-                className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
+                className={`flex-1 rounded-md py-1.5 text-small font-medium transition-colors ${
                   mode === "login" ? "bg-accent text-on-accent" : "text-ink-2 hover:text-ink"
                 }`}
               >
-                Accedi
+                {t("auth.tab.login")}
               </button>
               <button
                 type="button"
                 onClick={() => setMode("signup")}
-                className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
+                className={`flex-1 rounded-md py-1.5 text-small font-medium transition-colors ${
                   mode === "signup" ? "bg-accent text-on-accent" : "text-ink-2 hover:text-ink"
                 }`}
               >
-                Registrati
+                {t("auth.tab.signup")}
               </button>
             </div>
           )}
@@ -330,110 +325,106 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                 <Link
                   href="/admin/diario"
                   onClick={onClose}
-                  className="flex min-h-12 items-center justify-center rounded-xl bg-accent px-3 text-[14px] font-semibold text-on-accent"
+                  className={buttonClass({ className: "min-h-12 text-body" })}
                 >
-                  Diario di calibrazione
+                  {t("account.diary")}
                 </Link>
               )}
               {profile.profile && <PublicProfileCard state={profile} />}
 
-              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">Email</span>
-                <span className="text-[13px] text-ink">{user.email}</span>
-              </div>
+              <Card>
+                <span className="block type-overline font-medium text-ink-3">{t("account.email")}</span>
+                <span className="text-small text-ink">{user.email}</span>
+              </Card>
 
-              <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+              <Card>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                    Le mie recensioni
-                  </span>
+                  <span className="type-overline font-medium text-ink-3">{t("account.myReviews")}</span>
                   {sessionHistory && (
-                    <span className="tabular text-[11px] text-ink-3">
-                      {sessionHistory.reviews.length}{" "}
-                      {sessionHistory.reviews.length === 1 ? "recensione" : "recensioni"} ·{" "}
-                      {sessionHistory.sessionCount} {sessionHistory.sessionCount === 1 ? "sessione" : "sessioni"}
+                    <span className="tabular text-label text-ink-3">
+                      {t("reviews.counts", {
+                        first:
+                          sessionHistory.reviews.length === 1
+                            ? t("reviews.reviews.one")
+                            : t("reviews.reviews.many", { count: sessionHistory.reviews.length }),
+                        second:
+                          sessionHistory.sessionCount === 1
+                            ? t("reviews.sessions.one")
+                            : t("reviews.sessions.many", { count: sessionHistory.sessionCount }),
+                      })}
                     </span>
                   )}
                 </div>
                 {sessionHistoryLoading && !sessionHistory ? (
-                  <p className="mt-1.5 text-[12px] text-ink-3">Carico…</p>
+                  <p className="mt-1.5 text-caption text-ink-3">{t("common.loading")}</p>
                 ) : !sessionHistory || sessionHistory.reviews.length === 0 ? (
-                  <p className="mt-1.5 text-[12px] text-ink-3">
-                    Nessuna recensione ancora — la lasci quando chiudi una sessione iniziata con &quot;Sto entrando in
-                    acqua&quot; nella scheda di uno spot.
-                  </p>
+                  <p className="mt-1.5 text-caption text-ink-3">{t("account.myReviews.empty")}</p>
                 ) : (
                   <ul className="sp-scroll mt-1.5 flex max-h-[40dvh] flex-col gap-2 overflow-y-auto pr-1">
                     {sessionHistory.reviews.map((s) => (
                       <li key={s.id} className="rounded-lg bg-card px-2.5 py-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[12px] font-medium text-ink">{s.spotName}</span>
-                          <span className="shrink-0 text-[11px] text-ink-3">{formatSessionDate(s.startedAt)}</span>
+                          <span className="truncate text-caption font-medium text-ink">{s.spotName}</span>
+                          <span className="shrink-0 text-label text-ink-3">{formatSessionDate(s.startedAt)}</span>
                         </div>
                         {(s.crowdLevel || s.verified) && (
-                          <p className="mt-0.5 text-[11px] text-ink-3">
-                            {s.crowdLevel && CROWD_LEVEL_LABEL[s.crowdLevel]}
-                            {s.verified && <span className="text-accent-soft">{s.crowdLevel ? " · " : ""}✓ sul posto</span>}
+                          <p className="mt-0.5 text-label text-ink-3">
+                            {s.crowdLevel && crowdLevelLabel(s.crowdLevel)}
+                            {s.verified && (
+                              <span className="text-accent-soft">
+                                {s.crowdLevel ? " · " : ""}
+                                {t("reviews.verified")}
+                              </span>
+                            )}
                           </p>
                         )}
                         {s.hidden && (
-                          <p className="mt-0.5 text-[11px] font-medium text-risk-amber">
-                            Nascosta negli spot dopo diverse segnalazioni: la vedi solo tu.
-                          </p>
+                          <p className="mt-0.5 text-label font-medium text-risk-amber">{t("account.review.hidden")}</p>
                         )}
                         {s.perceivedConditions && (
-                          <p className="mt-0.5 text-[12px] leading-snug text-ink-2">{s.perceivedConditions}</p>
+                          <p className="mt-0.5 text-caption leading-snug text-ink-2">{s.perceivedConditions}</p>
                         )}
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+              </Card>
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={loading}
-                className="rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-card-2 hover:text-ink disabled:opacity-50"
-              >
-                Esci
-              </button>
+              <Button variant="secondary" size="sm" onClick={handleLogout} disabled={loading} className="py-2">
+                {t("account.logout")}
+              </Button>
             </div>
           ) : checkEmail ? (
             <div className="flex flex-col gap-3">
-              <p className="text-[13px] leading-snug text-ink-2">
-                Ti abbiamo inviato un link di conferma a <strong className="text-ink">{email}</strong>. Apri il link per
-                attivare l&apos;account, poi torna qui ad accedere.
+              <p className="text-small leading-snug text-ink-2">
+                {tParts("auth.checkEmail.body", {
+                  email: (
+                    <strong key="email" className="text-ink">
+                      {email}
+                    </strong>
+                  ),
+                })}
               </p>
-              <button
-                type="button"
-                onClick={resetAndClose}
-                className="self-start rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-              >
-                Ho capito
-              </button>
+              <Button size="sm" onClick={resetAndClose} className="self-start">
+                {t("auth.checkEmail.ok")}
+              </Button>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={handleGoogleAuth}
-                disabled={loading}
-                className="flex items-center justify-center gap-2 rounded-xl border border-line px-3 py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-card-2 disabled:opacity-50"
-              >
+              <Button variant="secondary" onClick={handleGoogleAuth} disabled={loading} className="text-ink">
                 <GoogleIcon />
-                Continua con Google
-              </button>
+                {t("auth.google")}
+              </Button>
 
-              <div className="flex items-center gap-2 text-[11px] text-ink-3">
+              <div className="flex items-center gap-2 text-label text-ink-3">
                 <span className="h-px flex-1 bg-line" />
-                oppure
+                {t("auth.or")}
                 <span className="h-px flex-1 bg-line" />
               </div>
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">Email</span>
+                  <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.email")}</span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
                       <MailIcon small />
@@ -444,13 +435,13 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-[13px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
                     />
                   </div>
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">Password</span>
+                  <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.password")}</span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
                       <LockIcon />
@@ -462,12 +453,12 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                       autoComplete={mode === "login" ? "current-password" : "new-password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-10 text-[13px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-10 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Nascondi password" : "Mostra password"}
+                      aria-label={t(showPassword ? "auth.password.hide" : "auth.password.show")}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
                     >
                       {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -475,15 +466,11 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                   </div>
                 </label>
 
-                {error && <p className="text-[12px] text-risk-red">{error}</p>}
+                {error && <p className="text-caption text-risk-red">{error}</p>}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="mt-1 rounded-xl bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
-                >
-                  {loading ? "Un attimo…" : mode === "login" ? "Accedi" : "Crea account"}
-                </button>
+                <Button type="submit" disabled={loading} className="mt-1">
+                  {loading ? t("common.wait") : t(mode === "login" ? "auth.submit.login" : "auth.submit.signup")}
+                </Button>
               </form>
             </div>
           )}
@@ -536,17 +523,17 @@ function PublicProfileCard({ state }: { state: ProfileState }) {
   };
 
   return (
-    <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
+    <Card>
       <label className="block">
-        <span className="flex items-baseline justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-          Nome nelle recensioni
+        <span className="flex items-baseline justify-between type-overline font-medium text-ink-3">
+          {t("account.publicName")}
           <span className="normal-case tracking-normal">
             {status === "saving"
-              ? "Salvo…"
+              ? t("account.publicName.saving")
               : status === "saved"
-                ? "Salvato"
+                ? t("account.publicName.saved")
                 : status === "error"
-                  ? "Non salvato, riprova"
+                  ? t("account.publicName.error")
                   : ""}
           </span>
         </span>
@@ -560,15 +547,13 @@ function PublicProfileCard({ state }: { state: ProfileState }) {
           onBlur={saveName}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           disabled={current.anonymousReviews}
-          className="mt-1 w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-accent disabled:opacity-50"
+          className="mt-1 w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-small text-ink outline-none focus:border-accent disabled:opacity-50"
         />
       </label>
       <div className="mt-2.5 flex items-center justify-between gap-3">
         <span className="min-w-0" id="anon-reviews-label">
-          <span className="block text-[13px] font-medium text-ink">Recensioni anonime</span>
-          <span className="block text-[11px] leading-snug text-ink-3">
-            Negli spot appari come &quot;Surfista&quot;, senza foto né nome.
-          </span>
+          <span className="block text-small font-medium text-ink">{t("account.anonymous")}</span>
+          <span className="block text-label leading-snug text-ink-3">{t("account.anonymous.hint")}</span>
         </span>
         {/* Interruttore vero (bottone), non una checkbox con pseudo-elemento:
             lì il pallino finiva decentrato. Binario 36×20, pallino 16 a 2px dal bordo. */}
@@ -590,7 +575,7 @@ function PublicProfileCard({ state }: { state: ProfileState }) {
           />
         </button>
       </div>
-    </div>
+    </Card>
   );
 }
 

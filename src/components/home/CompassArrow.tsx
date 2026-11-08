@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/lib/i18n/t";
+
 type Props = {
   /** Direzione meteo (da dove arriva il vento), gradi 0-360. */
   directionDeg: number;
@@ -38,7 +40,7 @@ export function CompassArrow({ directionDeg, overPhoto = false, compact = false 
     <svg
       viewBox="0 0 100 100"
       className="h-full w-full overflow-visible"
-      aria-label={`Direzione vento: ${Math.round(directionDeg)}°`}
+      aria-label={t("compass.aria", { degrees: Math.round(directionDeg) })}
     >
       <circle cx="50" cy="50" r="46" fill={face} stroke={ring} strokeWidth="1.5" />
 

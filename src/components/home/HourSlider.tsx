@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { dayStartOffsets, FORECAST_HOURS, formatHourLabel } from "@/lib/home/hourOffset";
+import { t } from "@/lib/i18n/t";
 
 type Props = {
   hourOffset: number;
@@ -86,7 +87,7 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
           staccati dalla pillola con uno spazio vuoto, così premendo + non si
           apre lo slider per sbaglio. All'apertura svaniscono e la pillola si
           allarga al loro posto. */}
-      <SideStep label="Ora precedente" hidden={expanded} disabled={hourOffset <= MIN} onClick={() => step(-1)}>
+      <SideStep label={t("common.hourPrev")} hidden={expanded} disabled={hourOffset <= MIN} onClick={() => step(-1)}>
         <MinusIcon />
       </SideStep>
 
@@ -101,24 +102,24 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
           <button
             type="button"
             onClick={expand}
-            aria-label="Apri lo slider dell'ora"
-            className="flex h-full w-full items-center justify-center gap-1.5 text-[13px] font-medium text-ink"
+            aria-label={t("slider.open")}
+            className="flex h-full w-full items-center justify-center gap-1.5 text-small font-medium text-ink"
           >
             <ClockIcon />
             <span className="tabular">{formatHourLabel(hourOffset)}</span>
           </button>
         ) : (
           <>
-            <StepButton label="Ora precedente" disabled={hourOffset <= MIN} onClick={() => step(-1)}>
+            <StepButton label={t("common.hourPrev")} disabled={hourOffset <= MIN} onClick={() => step(-1)}>
               <ChevronLeft />
             </StepButton>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2 px-0.5">
-                <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-ink-3">Previsione</span>
-                <span className="tabular text-[12px] font-semibold text-ink">
+                <span className="type-overline font-medium text-ink-3">{t("slider.forecast")}</span>
+                <span className="tabular text-caption font-semibold text-ink">
                   {formatHourLabel(hourOffset)}
-                  {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">adesso</span>}
+                  {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">{t("common.now")}</span>}
                 </span>
               </div>
               {/* Tacche a ogni cambio di giorno: con 7 giorni un'ora è ~1,5px di
@@ -146,19 +147,19 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
                   onPointerDown={expand}
                   className="sp-range w-full"
                   style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
-                  aria-label="Ora della previsione"
+                  aria-label={t("slider.aria")}
                 />
               </div>
             </div>
 
-            <StepButton label="Ora successiva" disabled={hourOffset >= MAX} onClick={() => step(1)}>
+            <StepButton label={t("common.hourNext")} disabled={hourOffset >= MAX} onClick={() => step(1)}>
               <ChevronRight />
             </StepButton>
           </>
         )}
       </div>
 
-      <SideStep label="Ora successiva" hidden={expanded} disabled={hourOffset >= MAX} onClick={() => step(1)}>
+      <SideStep label={t("common.hourNext")} hidden={expanded} disabled={hourOffset >= MAX} onClick={() => step(1)}>
         <PlusIcon />
       </SideStep>
     </div>

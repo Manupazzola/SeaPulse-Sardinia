@@ -8,6 +8,7 @@ import { HourStepper } from "./HourStepper";
 import { PHOTO_STYLE } from "@/lib/home/basemap";
 import { CompassArrow } from "./CompassArrow";
 import { SheetShell, SheetHeader } from "./SheetUi";
+import { t } from "@/lib/i18n/t";
 
 const SATELLITE_ZOOM = 16;
 
@@ -52,15 +53,17 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
 
   return (
     <SheetShell scroll={false} variant={variant}>
-      <SheetHeader title={spotName} subtitle="Vento" onBack={onBack} />
+      <SheetHeader title={spotName} subtitle={t("windView.subtitle")} onBack={onBack} />
 
       {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
-      {wind.loading && !wind.data && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
-      {wind.error && <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {wind.error}</p>}
+      {wind.loading && !wind.data && <p className="px-4 pb-6 text-body text-ink-3">{t("common.loadingData")}</p>}
+      {wind.error && (
+        <p className="px-4 pb-6 text-body text-risk-red">{t("common.dataUnavailable", { error: wind.error })}</p>
+      )}
 
       {!wind.error && wind.data?.isMissing && (
-        <p className="mx-4 mb-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-sm text-ink-2">
-          Dato vento non disponibile al momento.
+        <p className="mx-4 mb-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-body text-ink-2">
+          {t("windView.missing")}
         </p>
       )}
 
@@ -91,20 +94,17 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
           <div className="mt-3 rounded-xl border border-line bg-card">
             <div className="flex items-end justify-between px-3 py-2.5">
               <div>
-                <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-                  Vento
-                </span>
+                <span className="block type-overline font-medium text-ink-3">{t("windView.label")}</span>
                 <span className="mt-1.5 flex items-baseline gap-1">
-                  <span className="text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">
+                  <span className="text-value font-semibold text-ink">
                     {wind.data.windSpeedKt !== null ? Math.round(wind.data.windSpeedKt) : "—"}
                   </span>
-                  <span className="text-[13px] leading-none text-ink-2">kt</span>
+                  <span className="text-small leading-none text-ink-2">kt</span>
                 </span>
               </div>
-              <span className="tabular text-[12px] text-ink-3">
-                da{" "}
+              <span className="tabular text-caption text-ink-3">
                 {wind.data.windDirectionDeg !== null
-                  ? `${Math.round(wind.data.windDirectionDeg)}°`
+                  ? t("windView.from", { degrees: Math.round(wind.data.windDirectionDeg) })
                   : "—"}
               </span>
             </div>

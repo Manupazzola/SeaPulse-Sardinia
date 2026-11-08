@@ -15,7 +15,7 @@ import { RELIABILITY_HIGH_HOURS, RELIABILITY_MEDIUM_HOURS } from "@/lib/engine/r
 import { THUNDER_LOOKAHEAD_HOURS } from "@/lib/engine/thunderstorm";
 import { HEAVY_RAIN_MM_H, VERY_HEAVY_RAIN_MM_H } from "@/lib/engine/heavyRain";
 import { STALE_AFTER_MS } from "@/lib/home/dataFreshness";
-import { SURF_LEVEL_LABEL, type SurfLevel } from "@/lib/home/surfLevel";
+import { surfLevelLabel, type SurfLevel } from "@/lib/home/surfLevel";
 import { t } from "@/lib/i18n/t";
 import { fmt, percent, sectorText } from "@/lib/method/bandText";
 import { SpotTable, ThresholdTables, WeightsTable } from "./LiveTables";
@@ -73,8 +73,8 @@ export default function ComeCalcoliamoPage() {
         <div className="mb-6 rounded-xl border border-line bg-card p-4 text-sm leading-relaxed text-ink-2">
           <p>
             Per ogni spot e per ogni ora dei prossimi 7 giorni SeaPulse dà due semafori:{" "}
-            <strong className="text-ink">{SURF_LEVEL_LABEL.principiante}</strong> (soglie prudenti, per chi impara) e{" "}
-            <strong className="text-ink">{SURF_LEVEL_LABEL.praticante}</strong> (per chi ha esperienza). Stessi dati, soglie
+            <strong className="text-ink">{surfLevelLabel("principiante")}</strong> (soglie prudenti, per chi impara) e{" "}
+            <strong className="text-ink">{surfLevelLabel("praticante")}</strong> (per chi ha esperienza). Stessi dati, soglie
             diverse. Il verde vuol dire <em>condizioni adatte</em>, non «sicuro»: il mare va sempre guardato con i propri occhi.
           </p>
           <p className="mt-2">
@@ -207,7 +207,7 @@ export default function ComeCalcoliamoPage() {
             {caps.map(({ slug, levelCode, cap }) => (
               <Li key={`${slug}-${levelCode}`}>
                 <strong className="text-ink">
-                  {slugName(slug)}, {SURF_LEVEL_LABEL[levelCode as SurfLevel] ?? levelCode}
+                  {slugName(slug)}, {(levelCode === "principiante" || levelCode === "praticante" ? surfLevelLabel(levelCode as SurfLevel) : levelCode)}
                 </strong>
                 : con vento da {sectorText(cap.windFromMinDeg, cap.windFromMaxDeg)} di almeno {fmt(cap.minWindKt)} kt il semaforo è{" "}
                 {cap.color} ({t(cap.reason)}). È un pericolo che il modello non misura, segnalato dall’istruttore.

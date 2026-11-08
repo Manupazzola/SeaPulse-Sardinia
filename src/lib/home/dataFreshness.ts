@@ -1,6 +1,6 @@
 import { APP_TIME_ZONE } from "./hourOffset";
 import type { ModelStatus } from "./modelFallback";
-import { t } from "@/lib/i18n/t";
+import { intlLocale, t } from "@/lib/i18n/t";
 
 /**
  * Oltre quest'età dall'ultimo giro della pipeline i dati sono "non aggiornati".
@@ -18,8 +18,8 @@ const SOURCE_NAMES: Record<(typeof SOURCE_ORDER)[number], string> = {
   ecmwf: "ECMWF",
 };
 
-const dayInZone = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", timeZone: APP_TIME_ZONE });
-const timeInZone = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+const dayInZone = new Intl.DateTimeFormat(intlLocale(), { day: "2-digit", month: "2-digit", timeZone: APP_TIME_ZONE });
+const timeInZone = new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 
 /** "21/10 alle 15:43", in ora italiana. */
 function formatMoment(date: Date): string {

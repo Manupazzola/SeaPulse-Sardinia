@@ -36,6 +36,7 @@ import {
 } from "@/lib/home/waveLayer";
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
 import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM } from "@/lib/home/basemap";
+import { formatFixed, t } from "@/lib/i18n/t";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 const SARDEGNA_ZOOM = 6.6;
@@ -705,7 +706,7 @@ export function MapView({
         ? "–"
         : isWind
           ? String(Math.round(zone.windSpeedKt!))
-          : zone.waveHeightM!.toFixed(1);
+          : formatFixed(zone.waveHeightM!);
       value.style.cssText =
         "font-size:13px; font-weight:600; line-height:1; color:#f4f7f8; font-variant-numeric:tabular-nums;";
 
@@ -722,7 +723,7 @@ export function MapView({
       if (zone.thunder) {
         el.insertAdjacentHTML(
           "beforeend",
-          `<span title="Temporale" aria-label="Temporale" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:var(--color-risk-amber); color:var(--color-on-risk); border:2px solid ${SURFACE}; box-shadow:0 1px 6px rgb(0 0 0 / .4);">
+          `<span title="${t("thunder.what")}" aria-label="${t("thunder.what")}" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:var(--color-risk-amber); color:var(--color-on-risk); border:2px solid ${SURFACE}; box-shadow:0 1px 6px rgb(0 0 0 / .4);">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3 9h4.1L6.3 15 13 6.6H8.8L9.2 1Z"/></svg>
           </span>`,
         );
@@ -1142,7 +1143,7 @@ export function MapView({
       // scorrendo l'ora — segnalato dall'utente, ma il dato sotto stava già
       // cambiando.
       const value = document.createElement("span");
-      value.textContent = point.temperatureC !== null ? `${point.temperatureC.toFixed(1)}°` : "–";
+      value.textContent = point.temperatureC !== null ? `${formatFixed(point.temperatureC)}°` : "–";
       value.style.cssText =
         "font-size:11px; font-weight:600; line-height:1; color:#f4f7f8; font-variant-numeric:tabular-nums;";
 

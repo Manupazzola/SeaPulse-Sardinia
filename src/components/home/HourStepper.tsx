@@ -2,6 +2,7 @@
 
 import { formatHourLabel } from "@/lib/home/hourOffset";
 import { HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "./HourSlider";
+import { t } from "@/lib/i18n/t";
 
 type Props = {
   hourOffset: number;
@@ -17,14 +18,14 @@ type Props = {
 export function HourStepper({ hourOffset, onStep, className = "" }: Props) {
   return (
     <div className={`flex items-center justify-between ${className}`}>
-      <StepButton label="Ora precedente" disabled={hourOffset <= HOUR_OFFSET_MIN} onClick={() => onStep(-1)}>
+      <StepButton label={t("common.hourPrev")} disabled={hourOffset <= HOUR_OFFSET_MIN} onClick={() => onStep(-1)}>
         <path d="M3.5 8h9" />
       </StepButton>
-      <span className="tabular text-[14px] font-semibold text-ink">
+      <span className="tabular text-body font-semibold text-ink">
         {formatHourLabel(hourOffset)}
-        {hourOffset === 0 && <span className="pl-1.5 font-normal text-ink-3">adesso</span>}
+        {hourOffset === 0 && <span className="pl-1.5 font-normal text-ink-3">{t("common.now")}</span>}
       </span>
-      <StepButton label="Ora successiva" disabled={hourOffset >= HOUR_OFFSET_MAX} onClick={() => onStep(1)}>
+      <StepButton label={t("common.hourNext")} disabled={hourOffset >= HOUR_OFFSET_MAX} onClick={() => onStep(1)}>
         <path d="M3.5 8h9M8 3.5v9" />
       </StepButton>
     </div>

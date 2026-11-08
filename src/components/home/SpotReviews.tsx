@@ -2,21 +2,30 @@
 
 import { useState } from "react";
 import { APP_TIME_ZONE } from "@/lib/home/hourOffset";
-import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
+import { crowdLevelLabel } from "@/lib/home/crowdLevel";
 import type { ReportReason, SpotReview, SpotReviewsState } from "@/lib/home/useSpotReviews";
+import { intlLocale, t, type MessageKey } from "@/lib/i18n/t";
+import { Card, SectionTitle } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { SheetShell, SheetHeader } from "./SheetUi";
 
 const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE });
-const dayMonth = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: APP_TIME_ZONE });
-const time = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+const dayMonth = new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short", timeZone: APP_TIME_ZONE });
+const time = new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 
 /** "oggi, 10:22" / "ieri, 10:22" / "21 set, 10:22" — in ora italiana. */
 export function formatReviewDate(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
   const day = dayKey.format(date);
   const yesterday = dayKey.format(new Date(now.getTime() - 86_400_000));
-  const label = day === dayKey.format(now) ? "oggi" : day === yesterday ? "ieri" : dayMonth.format(date);
-  return `${label}, ${time.format(date)}`;
+  const label =
+    day === dayKey.format(now)
+      ? t("common.todayLower")
+      : day === yesterday
+        ? t("common.yesterdayLower")
+        : dayMonth.format(date);
+  return t("reviews.date", { day: label, time: time.format(date) });
 }
 
 function AuthorAvatar({ url, name, size = 32 }: { url: string | null; name: string; size?: number }) {
@@ -47,11 +56,11 @@ function AuthorAvatar({ url, name, size = 32 }: { url: string | null; name: stri
   );
 }
 
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: "falsa", label: "Falsa o dati inventati" },
-  { value: "offensiva", label: "Offensiva" },
-  { value: "spam", label: "Spam" },
-  { value: "altro", label: "Altro" },
+const REPORT_REASONS: { value: ReportReason; label: MessageKey }[] = [
+  { value: "falsa", label: "reviews.reason.falsa" },
+  { value: "offensiva", label: "reviews.reason.offensiva" },
+  { value: "spam", label: "reviews.reason.spam" },
+  { value: "altro", label: "reviews.reason.altro" },
 ];
 
 /** "Segnala" → scelta del motivo → "Segnalata". Solo per chi ha fatto l'accesso, mai sulle proprie. */
@@ -60,21 +69,20 @@ function ReportControl({ review, onReport }: { review: SpotReview; onReport: Spo
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  if (review.alreadyReported) return <span className="text-[11px] text-ink-3">Segnalata, grazie</span>;
+  if (review.alreadyReported) return <span className="text-label text-ink-3">{t("reviews.report.done")}</span>;
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-[11px] text-ink-3 hover:text-ink">
-        Segnala
+      <button type="button" onClick={() => setOpen(true)} className="text-label text-ink-3 hover:text-ink">
+        {t("reviews.report")}
       </button>
     );
   }
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-ink-3">{failed ? "Non riuscita, riprova:" : "Perché?"}</span>
+      <span className="text-label text-ink-3">{t(failed ? "reviews.report.failed" : "reviews.report.why")}</span>
       {REPORT_REASONS.map((r) => (
-        <button
+        <Chip
           key={r.value}
-          type="button"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
@@ -83,31 +91,38 @@ function ReportControl({ review, onReport }: { review: SpotReview; onReport: Spo
             setFailed(!ok);
             if (ok) setOpen(false);
           }}
-          className="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-2 hover:bg-card-2 hover:text-ink disabled:opacity-50"
         >
-          {r.label}
-        </button>
+          {t(r.label)}
+        </Chip>
       ))}
-      <button type="button" onClick={() => setOpen(false)} className="text-[11px] text-ink-3 hover:text-ink">
-        Annulla
+      <button type="button" onClick={() => setOpen(false)} className="text-label text-ink-3 hover:text-ink">
+        {t("common.cancel")}
       </button>
     </span>
   );
 }
 
+/** "3 sessioni · 1 recensione": contatori dell'autore, singolare e plurale dal catalogo. */
+export function authorCounts(sessions: number, reviews: number): string {
+  return t("reviews.counts", {
+    first: sessions === 1 ? t("reviews.sessions.one") : t("reviews.sessions.many", { count: sessions }),
+    second: reviews === 1 ? t("reviews.reviews.one") : t("reviews.reviews.many", { count: reviews }),
+  });
+}
+
 /** Le scelte rapide della recensione (0024), come piccole etichette; niente se non date. */
 function ReviewFacts({ review }: { review: SpotReview }) {
   const facts = [
-    review.waveLabel && `Onda ${review.waveLabel}`,
-    review.windLabel && `Vento ${review.windLabel}`,
-    review.seaLabel && `Mare ${review.seaLabel.toLowerCase()}`,
-    review.feelingLabel && `Com'era: ${review.feelingLabel.toLowerCase()}`,
+    review.waveLabel && t("reviews.fact.wave", { value: review.waveLabel }),
+    review.windLabel && t("reviews.fact.wind", { value: review.windLabel }),
+    review.seaLabel && t("reviews.fact.sea", { value: review.seaLabel.toLowerCase() }),
+    review.feelingLabel && t("reviews.fact.feeling", { value: review.feelingLabel.toLowerCase() }),
   ].filter((f): f is string => Boolean(f));
   if (facts.length === 0) return null;
   return (
-    <ul className="mt-1 flex flex-wrap gap-1" aria-label="Condizioni viste">
+    <ul className="mt-1 flex flex-wrap gap-1" aria-label={t("reviews.facts.aria")}>
       {facts.map((f) => (
-        <li key={f} className="rounded-full bg-card-2 px-2 py-0.5 text-[11px] text-ink-2">
+        <li key={f} className="rounded-full bg-card-2 px-2 py-0.5 text-label text-ink-2">
           {f}
         </li>
       ))}
@@ -125,29 +140,28 @@ export function ReviewItem({ review, onReport }: { review: SpotReview; onReport?
     <li className="flex gap-2.5">
       <AuthorAvatar url={review.authorAvatarUrl} name={review.authorName} />
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-1.5 text-[12px]">
+        <p className="flex flex-wrap items-baseline gap-x-1.5 text-caption">
           <span className="font-semibold text-ink">{review.authorName}</span>
-          {review.isMine && <span className="text-[11px] text-accent-soft">(tu)</span>}
-          <span className="tabular text-[11px] text-ink-3">
-            {review.authorSessions} {review.authorSessions === 1 ? "sessione" : "sessioni"} ·{" "}
-            {review.authorReviews} {review.authorReviews === 1 ? "recensione" : "recensioni"}
+          {review.isMine && <span className="text-label text-accent-soft">{t("reviews.you")}</span>}
+          <span className="tabular text-label text-ink-3">
+            {authorCounts(review.authorSessions, review.authorReviews)}
           </span>
         </p>
         {review.authorFlagged && (
-          <p className="mt-0.5 text-[11px] font-medium text-risk-amber">⚠ Utente segnalato più volte</p>
+          <p className="mt-0.5 text-label font-medium text-risk-amber">{t("reviews.flagged")}</p>
         )}
-        <p className="mt-0.5 text-[11px] text-ink-3">
+        <p className="mt-0.5 text-label text-ink-3">
           {formatReviewDate(review.startedAt)}
-          {review.crowdLevel && ` · ${CROWD_LEVEL_LABEL[review.crowdLevel]}`}
+          {review.crowdLevel && ` · ${crowdLevelLabel(review.crowdLevel)}`}
           {review.verified && (
-            <span className="text-accent-soft" title="Sessione iniziata sul posto (posizione verificata)">
+            <span className="text-accent-soft" title={t("reviews.verifiedTitle")}>
               {" "}
-              · ✓ sul posto
+              · {t("reviews.verified")}
             </span>
           )}
         </p>
         <ReviewFacts review={review} />
-        {review.text && <p className="mt-1 text-[13px] leading-snug text-ink-2">{review.text}</p>}
+        {review.text && <p className="mt-1 text-small leading-snug text-ink-2">{review.text}</p>}
         {onReport && !review.isMine && (
           <div className="mt-1">
             <ReportControl review={review} onReport={onReport} />
@@ -162,14 +176,12 @@ export function ReviewItem({ review, onReport }: { review: SpotReview; onReport?
 export function SpotReviewsPreview({ state, loggedIn }: { state: SpotReviewsState; loggedIn: boolean }) {
   if (state.error) return null; // accessorio: non blocca la scheda
   return (
-    <section className="rounded-xl border border-line bg-card/70 px-3 py-2.5">
-      <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Dal mare</h3>
+    <Card as="section">
+      <SectionTitle>{t("reviews.preview.title")}</SectionTitle>
       {state.loading && state.reviews.length === 0 ? (
-        <p className="mt-1.5 text-[12px] text-ink-3">Carico le recensioni…</p>
+        <p className="mt-1.5 text-caption text-ink-3">{t("reviews.loading")}</p>
       ) : state.reviews.length === 0 ? (
-        <p className="mt-1.5 text-[12px] leading-snug text-ink-3">
-          Ancora nessuna recensione: lasciane una quando chiudi la tua sessione qui.
-        </p>
+        <p className="mt-1.5 text-caption leading-snug text-ink-3">{t("reviews.empty")}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-3">
           {state.reviews.map((r) => (
@@ -177,7 +189,7 @@ export function SpotReviewsPreview({ state, loggedIn }: { state: SpotReviewsStat
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -199,25 +211,21 @@ export function ReviewsView({
     <SheetShell scroll={false} variant={variant}>
       <SheetHeader
         title={spotName}
-        subtitle={`Recensioni · ${state.total} in totale`}
+        subtitle={t("reviews.subtitle", { count: state.total })}
         onBack={onBack}
       />
       <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-4">
-        {state.error && <p className="py-4 text-sm text-risk-red">Recensioni non disponibili: {state.error}</p>}
+        {state.error && <p className="py-4 text-body text-risk-red">{t("reviews.error", { error: state.error })}</p>}
         <ul className="flex flex-col gap-4 pt-1">
           {state.reviews.map((r) => (
             <ReviewItem key={r.id} review={r} onReport={loggedIn ? state.report : undefined} />
           ))}
         </ul>
-        {state.loading && <p className="py-3 text-[12px] text-ink-3">Carico…</p>}
+        {state.loading && <p className="py-3 text-caption text-ink-3">{t("common.loading")}</p>}
         {state.hasMore && !state.loading && (
-          <button
-            type="button"
-            onClick={state.loadMore}
-            className="mt-4 w-full rounded-xl border border-line py-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
-          >
-            Carica altre recensioni
-          </button>
+          <Button variant="secondary" block onClick={state.loadMore} className="mt-4">
+            {t("reviews.loadMore")}
+          </Button>
         )}
       </div>
     </SheetShell>

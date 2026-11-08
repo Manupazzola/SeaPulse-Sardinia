@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import type { ZoneMode } from "./MapView";
+import { t, type MessageKey } from "@/lib/i18n/t";
 
 type Props = {
   mode: ZoneMode;
@@ -24,12 +25,12 @@ const CLOSE_MS = CLOSE_ITEM_MS + STAGGER_MS * 2;
 
 const OPTIONS: {
   mode: ZoneMode;
-  label: string;
+  label: MessageKey;
   Icon: () => React.JSX.Element;
 }[] = [
-  { mode: "wind", label: "Vento", Icon: WindIcon },
-  { mode: "wave", label: "Mare", Icon: WaveIcon },
-  { mode: "sky", label: "Nuvole e pioggia", Icon: SkyIcon },
+  { mode: "wind", label: "map.layer.wind", Icon: WindIcon },
+  { mode: "wave", label: "map.layer.wave", Icon: WaveIcon },
+  { mode: "sky", label: "map.layer.sky", Icon: SkyIcon },
 ];
 
 /**
@@ -100,7 +101,7 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
       <div className="relative">
         <div
           role="menu"
-          aria-label="Livello della mappa"
+          aria-label={t("map.layer.menu")}
           aria-hidden={!open}
           inert={!open}
           className="absolute bottom-full left-0 z-10 mb-2 flex flex-col gap-1.5"
@@ -123,7 +124,7 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
                   transitionDuration: `${open ? OPEN_MS : CLOSE_ITEM_MS}ms`,
                   transitionTimingFunction: open ? "cubic-bezier(0.2, 0.8, 0.2, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
                 }}
-                className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-medium shadow-[var(--sp-shadow-float)] transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none ${
+                className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 text-small font-medium shadow-[var(--sp-shadow-float)] transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none ${
                   open
                     ? "translate-y-0 opacity-100"
                     : "pointer-events-none translate-y-2 opacity-0"
@@ -134,9 +135,9 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
                 }`}
               >
                 <Icon />
-                {label}
+                {t(label)}
                 {m === "sky" && !isFeatureUnlocked("cloudsRain", loggedIn) && (
-                  <span className="text-[11px] text-ink-3">· accedi</span>
+                  <span className="text-label text-ink-3">{t("map.layer.loginHint")}</span>
                 )}
               </button>
             );
@@ -148,8 +149,8 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={`Livello mappa: ${current.label}`}
-          aria-label={`Livello mappa: ${current.label}. Tocca per cambiare`}
+          title={t("map.layer.current", { layer: t(current.label) })}
+          aria-label={t("map.layer.currentAction", { layer: t(current.label) })}
           className={`flex h-9 w-9 items-center justify-center rounded-lg border shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors ${
             open
               ? "border-accent bg-panel text-accent"

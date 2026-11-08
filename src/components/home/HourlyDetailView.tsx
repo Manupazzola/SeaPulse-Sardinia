@@ -5,6 +5,7 @@ import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import { SheetShell, SheetHeader } from "./SheetUi";
 import { LightningIcon } from "./ThunderAlertCard";
+import { formatFixed, t } from "@/lib/i18n/t";
 
 /**
  * Riferimento minimo della scala barre. Scalare sul massimo della finestra
@@ -37,28 +38,28 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
 
   return (
     <SheetShell scroll={false} variant={variant}>
-      <SheetHeader title={spotName} subtitle="Dettaglio ora per ora" onBack={onBack} />
+      <SheetHeader title={spotName} subtitle={t("hourly.subtitle")} onBack={onBack} />
 
-      {detail.loading && <p className="px-4 pb-6 text-sm text-ink-3">Carico i dati…</p>}
+      {detail.loading && <p className="px-4 pb-6 text-body text-ink-3">{t("common.loadingData")}</p>}
       {detail.error && (
-        <p className="px-4 pb-6 text-sm text-risk-red">Dati non disponibili: {detail.error}</p>
+        <p className="px-4 pb-6 text-body text-risk-red">{t("common.dataUnavailable", { error: detail.error })}</p>
       )}
 
       {!detail.loading && !detail.error && (
         // niente spazio extra in fondo: nel dettaglio orario lo slider è nascosto (page.tsx)
         <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
-          <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
-            <span>Ora</span>
+          <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 type-overline font-medium text-ink-3">
+            <span>{t("hourly.col.time")}</span>
             {/* al posto dei semafori (già nella scheda): l'energia dell'onda */}
-            <span className="text-right">Energia</span>
-            <span>Onda</span>
-            <span className="text-right">Per.</span>
-            <span className="text-right">Vento</span>
+            <span className="text-right">{t("hourly.col.energy")}</span>
+            <span>{t("hourly.col.wave")}</span>
+            <span className="text-right">{t("hourly.col.period")}</span>
+            <span className="text-right">{t("hourly.col.wind")}</span>
           </div>
 
           {days.map((day) => (
             <section key={day.label}>
-              <h3 className="sticky top-0 z-10 bg-panel/95 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-soft backdrop-blur">
+              <h3 className="sticky top-0 z-10 bg-panel/95 px-4 py-1.5 type-eyebrow font-semibold text-accent-soft backdrop-blur">
                 {day.label}
               </h3>
               {day.points.map((p) => (
@@ -78,13 +79,13 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
 
   return (
     <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 border-t border-line px-4 py-2">
-      <span className="tabular flex items-center gap-1 text-[12px] text-ink-2">
+      <span className="tabular flex items-center gap-1 text-caption text-ink-2">
         {formatTimeLabel(point.hourOffset)}
         {point.thunder && (
           <span
             className="text-risk-amber"
-            title={point.hail ? "Temporale con grandine" : "Temporale"}
-            aria-label={point.hail ? "temporale con grandine" : "temporale"}
+            title={t(point.hail ? "thunder.whatHail" : "thunder.what")}
+            aria-label={t(point.hail ? "thunder.whatHail" : "thunder.what")}
           >
             <LightningIcon size={11} />
           </span>
@@ -92,15 +93,15 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
       </span>
 
       <span
-        className={`tabular text-right text-[12px] ${
+        className={`tabular text-right text-caption ${
           point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "font-semibold text-risk-amber" : "text-ink-2"
         }`}
-        title={point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "Mare pesante" : undefined}
+        title={point.energyKj !== null && isHeavyEnergy(point.energyKj) ? t("metric.heavySeaTitle") : undefined}
       >
         {point.energyKj !== null ? (
           <>
             {Math.round(point.energyKj)}
-            <span className="pl-0.5 text-[10px] font-normal text-ink-3">kJ</span>
+            <span className="pl-0.5 text-micro font-normal text-ink-3">kJ</span>
           </>
         ) : (
           "—"
@@ -117,19 +118,19 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
             />
           )}
         </span>
-        <span className="tabular w-11 shrink-0 text-right text-[12px] font-semibold text-ink">
-          {point.waveHeightM !== null ? `${point.waveHeightM.toFixed(1)}m` : "—"}
+        <span className="tabular w-11 shrink-0 text-right text-caption font-semibold text-ink">
+          {point.waveHeightM !== null ? `${formatFixed(point.waveHeightM)}m` : "—"}
         </span>
         <TrendGlyph trend={point.trend} />
       </span>
 
-      <span className="tabular text-right text-[12px] text-ink-2">
-        {point.periodS !== null ? `${point.periodS.toFixed(0)}s` : "—"}
+      <span className="tabular text-right text-caption text-ink-2">
+        {point.periodS !== null ? `${Math.round(point.periodS)}s` : "—"}
       </span>
 
       <span className="flex items-center justify-end gap-1">
         {point.windDirectionDeg !== null && <WindArrow directionDeg={point.windDirectionDeg} />}
-        <span className="tabular text-[12px] text-ink-2">
+        <span className="tabular text-caption text-ink-2">
           {point.windSpeedKt !== null ? `${Math.round(point.windSpeedKt)}kt` : "—"}
         </span>
       </span>
@@ -142,8 +143,8 @@ function TrendGlyph({ trend }: { trend: Trend }) {
   const rising = trend === "crescita";
   return (
     <span
-      className={`w-2.5 text-[11px] leading-none ${rising ? "text-accent-soft" : "text-ink-3"}`}
-      aria-label={rising ? "onda in crescita" : "onda in calo"}
+      className={`w-2.5 text-label leading-none ${rising ? "text-accent-soft" : "text-ink-3"}`}
+      aria-label={t(rising ? "trend.up" : "trend.down")}
     >
       {rising ? "↑" : "↓"}
     </span>

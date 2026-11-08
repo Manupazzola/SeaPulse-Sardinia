@@ -1,8 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useInfoTip } from "./InfoTip";
-import type { GlossaryKey } from "@/lib/home/glossary";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Pezzi condivisi dei tre pannelli della scheda spot (principale, dettaglio
@@ -57,7 +56,7 @@ export function SheetHeader({
       <button
         type="button"
         onClick={onBack}
-        aria-label="Torna alla scheda spot"
+        aria-label={t("sheet.back")}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -71,57 +70,10 @@ export function SheetHeader({
         </svg>
       </button>
       <div className="min-w-0">
-        <h2 className="truncate text-[16px] font-semibold leading-tight text-ink">{title}</h2>
-        <p className="text-[11px] uppercase tracking-[0.14em] text-ink-3">{subtitle}</p>
+        <h2 className="truncate text-title font-semibold text-ink">{title}</h2>
+        <p className="type-eyebrow text-ink-3">{subtitle}</p>
       </div>
     </header>
-  );
-}
-
-/**
- * Tile dato: label → valore → unità → contesto, con il valore come unico
- * elemento "forte". Il valore resta sempre in inchiostro neutro; un eventuale
- * allarme vive nel contesto, con glifo + parola (mai colore da solo).
- */
-export function Metric({
-  label,
-  value,
-  unit,
-  context,
-  alert = false,
-  info,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  context?: string;
-  alert?: boolean;
-  /** Termine del glossario: aggiunge il pulsante "i" accanto all'etichetta. */
-  info?: GlossaryKey;
-}) {
-  // hook sempre chiamato (regole degli hook), mostrato solo se c'è `info`
-  const tip = useInfoTip(info ?? "onda");
-  return (
-    <div className="bg-card px-3 py-2">
-      <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3">
-        {label}
-        {info && tip.button}
-      </span>
-      <span className="mt-1 flex items-baseline gap-1">
-        <span className="text-[24px] font-semibold leading-none tracking-[-0.02em] text-ink">
-          {value}
-        </span>
-        <span className="text-[13px] leading-none text-ink-2">{unit}</span>
-      </span>
-      {context && (
-        <span
-          className={`mt-1 block truncate text-[11px] ${alert ? "text-risk-amber" : "text-ink-3"}`}
-        >
-          {alert ? `⚠ ${context}` : context}
-        </span>
-      )}
-      {info && tip.panel}
-    </div>
   );
 }
 
@@ -141,9 +93,9 @@ export function SheetNavRow({
       onClick={onClick}
       className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-card-2"
     >
-      <span className="text-[13px] font-medium text-ink">{label}</span>
+      <span className="text-small font-medium text-ink">{label}</span>
       <span className="flex items-center gap-2">
-        {hint && <span className="text-[11px] text-ink-3">{hint}</span>}
+        {hint && <span className="text-label text-ink-3">{hint}</span>}
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden className="text-ink-3">
           <path
             d="M6 3.5 10.5 8 6 12.5"

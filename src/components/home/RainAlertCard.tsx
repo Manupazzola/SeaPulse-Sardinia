@@ -3,6 +3,7 @@
 import type { RainAlert } from "@/lib/engine/heavyRain";
 import { formatTimeLabel } from "@/lib/home/hourOffset";
 import { t } from "@/lib/i18n/t";
+import { cardClass } from "@/components/ui/Card";
 
 /** Testo dell'avviso, orari in ora italiana; `hourOffset` = ora scelta sullo slider. */
 export function rainAlertText(alert: RainAlert, hourOffset: number): string {
@@ -24,15 +25,13 @@ export function RainAlertCard({ alert, hourOffset }: { alert: RainAlert; hourOff
   return (
     <section
       role={light ? "note" : "alert"}
-      className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 ${
-        light ? "border-line bg-card/70" : "border-risk-amber/40 bg-risk-amber/10"
-      }`}
+      className={cardClass(light ? "default" : "warning", "flex items-start gap-2.5 px-3 py-2.5")}
     >
       <span className={`mt-0.5 shrink-0 ${light ? "text-ink-2" : "text-risk-amber"}`} aria-hidden>
         <RainIcon />
       </span>
       <div className="min-w-0">
-        <p className="text-[13px] font-semibold leading-snug text-ink">{rainAlertText(alert, hourOffset)}</p>
+        <p className="text-small font-semibold leading-snug text-ink">{rainAlertText(alert, hourOffset)}</p>
       </div>
     </section>
   );

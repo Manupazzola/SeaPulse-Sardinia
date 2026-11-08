@@ -2,6 +2,7 @@
 
 import type { User } from "@supabase/supabase-js";
 import { Avatar } from "./Avatar";
+import { t } from "@/lib/i18n/t";
 
 type Props = {
   user: User | null;
@@ -15,7 +16,7 @@ export function AccountButton({ user, onClick }: Props) {
     <button
       type="button"
       onClick={onClick}
-      aria-label={user ? "Il tuo account" : "Accedi o registrati"}
+      aria-label={t(user ? "account.button.user" : "account.button.guest")}
       className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-panel/90 text-ink-2 shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:text-ink"
     >
       {user ? (

@@ -25,6 +25,7 @@ import { useWeatherGrid } from "@/lib/home/useWeatherGrid";
 import { useWaveLayer } from "@/lib/home/useWaveLayer";
 import { hourOffsetToTimestamp } from "@/lib/home/hourOffset";
 import { dayIndexFromNow, trackEvent } from "@/lib/analytics/analytics";
+import { t } from "@/lib/i18n/t";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
@@ -123,9 +124,9 @@ export default function Home() {
       )}
 
       {error && (
-        <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-sm text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
-          <span className="font-semibold text-risk-red">Dati non disponibili</span> — non riesco a
-          caricare il meteo-mare al momento: {error}
+        <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-body text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+          <span className="font-semibold text-risk-red">{t("home.error.title")}</span> —{" "}
+          {t("home.error.body", { error })}
         </div>
       )}
 
@@ -136,6 +137,7 @@ export default function Home() {
           detail={spotDetail}
           hourOffset={hourOffset}
           loggedIn={!!user}
+          onLoginRequest={() => setAuthOpen(true)}
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
           session={user ? session : undefined}

@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n/t";
+
 /** Placeholder mostrato mentre la mappa/i dati caricano — mai uno schermo vuoto (brief HOME). */
 export function MapSkeleton() {
   return (
@@ -19,9 +21,9 @@ export function MapSkeleton() {
           />
         ))}
       </svg>
-      <span className="relative flex items-center gap-2 text-sm text-ink-2">
+      <span className="relative flex items-center gap-2 text-body text-ink-2">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" />
-        Carico la mappa…
+        {t("map.loading")}
       </span>
     </div>
   );

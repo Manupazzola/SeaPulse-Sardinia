@@ -3,24 +3,23 @@
 import type { BestWindowState } from "@/lib/home/useBestWindow";
 import { formatClock, formatHourLabel } from "@/lib/home/hourOffset";
 import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
-import { SURF_LEVEL_LABEL, SURF_LEVELS } from "@/lib/home/surfLevel";
+import { surfLevelLabel, SURF_LEVELS } from "@/lib/home/surfLevel";
+import { Card, cardClass, SectionTitle } from "@/components/ui/Card";
 import { t } from "@/lib/i18n/t";
 import { useInfoTip } from "./InfoTip";
 
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  if (h === 0) return `${m}min`;
-  return m === 0 ? `${h}h` : `${h}h ${m}min`;
+  if (h === 0) return t("common.durationMin", { minutes: m });
+  return m === 0 ? t("common.durationH", { hours: h }) : t("common.durationHMin", { hours: h, minutes: m });
 }
 
 export function BestWindowCard({ state }: { state: BestWindowState }) {
   const finestreInfo = useInfoTip("finestre");
   if (state.loading) {
     return (
-      <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
-        Cerco la finestra migliore…
-      </div>
+      <Card className="text-caption text-ink-3">{t("windows.loading")}</Card>
     );
   }
   if (state.error) {
@@ -28,33 +27,36 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   }
   if (SURF_LEVELS.every((level) => state.windows[level].length === 0)) {
     return (
-      <div className="rounded-xl border border-line bg-card/70 px-3 py-2.5 text-[12px] text-ink-3">
-        {t("windows.none")}
-      </div>
+      <Card className="text-caption text-ink-3">{t("windows.none")}</Card>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-accent/50 bg-accent/[0.07]">
-      <h3 className="flex items-center gap-1.5 px-3 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent-soft">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-          <circle cx="6" cy="6" r="4.75" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
-        Finestre migliori
+    <section className={cardClass("accent", "overflow-hidden")}>
+      <SectionTitle
+        tone="accent"
+        className="px-3 pt-2.5"
+        icon={
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+            <circle cx="6" cy="6" r="4.75" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        }
+      >
+        {t("windows.title")}
         {finestreInfo.button}
-      </h3>
+      </SectionTitle>
       {finestreInfo.panel && <div className="px-3">{finestreInfo.panel}</div>}
 
       {/* Una sezione per livello: le soglie sono diverse, quindi anche le finestre. */}
       <div className="mt-1 pb-1">
         {SURF_LEVELS.map((level) => (
           <div key={level} className="px-3 pt-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">
-              {SURF_LEVEL_LABEL[level]}
+            <span className="type-overline font-semibold text-ink-3">
+              {surfLevelLabel(level)}
             </span>
             {state.windows[level].length === 0 ? (
-              <p className="py-1 text-[12px] text-ink-3">{t("windows.none")}</p>
+              <p className="py-1 text-caption text-ink-3">{t("windows.none")}</p>
             ) : (
               <ul className="divide-y divide-accent/20">
                 {state.windows[level].map((w) => (
@@ -71,37 +73,37 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
 
 function WindowRow({ window: w }: { window: BestWindowSummary }) {
   const lightNote = [
-    w.lightFromMs !== null ? `luce dalle ${formatClock(w.lightFromMs)}` : null,
-    w.lightUntilMs !== null ? `luce fino alle ${formatClock(w.lightUntilMs)}` : null,
+    w.lightFromMs !== null ? t("windows.lightFrom", { time: formatClock(w.lightFromMs) }) : null,
+    w.lightUntilMs !== null ? t("windows.lightUntil", { time: formatClock(w.lightUntilMs) }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
   return (
     <li className="py-1.5">
       <div className="flex items-baseline gap-2">
-        <span className="tabular flex-1 text-[13px] font-semibold text-ink">
+        <span className="tabular flex-1 text-small font-semibold text-ink">
           {formatHourLabel(w.startHourOffset)}
           <span className="px-1 text-ink-3">→</span>
           {formatHourLabel(w.endHourOffset)}
         </span>
-        <span className="tabular text-[11px] text-ink-2">{formatDuration(w.durationMinutes)}</span>
+        <span className="tabular text-label text-ink-2">{formatDuration(w.durationMinutes)}</span>
         {w.daylight === "partial" && (
-          <span className="text-[11px] text-ink-3" title="In parte fuori dalle ore di luce">
+          <span className="text-label text-ink-3" title={t("windows.partialDark")}>
             ☾
           </span>
         )}
         {w.trend && w.trend !== "stabile" && (
           <span
-            className={`text-[11px] ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
-            aria-label={w.trend === "crescita" ? "onda in crescita" : "onda in calo"}
+            className={`text-label ${w.trend === "crescita" ? "text-accent-soft" : "text-ink-3"}`}
+            aria-label={t(w.trend === "crescita" ? "trend.up" : "trend.down")}
           >
             {w.trend === "crescita" ? "↑" : "↓"}
           </span>
         )}
       </div>
       {w.sunriseMs !== null && w.sunsetMs !== null && (
-        <p className="tabular mt-0.5 text-[11px] text-ink-3">
-          Alba {formatClock(w.sunriseMs)} · Tramonto {formatClock(w.sunsetMs)}
+        <p className="tabular mt-0.5 text-label text-ink-3">
+          {t("common.sunriseSunset", { sunrise: formatClock(w.sunriseMs), sunset: formatClock(w.sunsetMs) })}
           {lightNote && <span className="text-ink-2"> · {lightNote}</span>}
         </p>
       )}

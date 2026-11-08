@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { MIN_SESSION_MINUTES, type ActiveSession, type SessionReview } from "@/lib/home/useSession";
 import type { CrowdLevel } from "@/lib/supabase/enums";
-import { CROWD_LEVEL_LABEL } from "@/lib/home/crowdLevel";
+import { CROWD_LEVELS, crowdLevelLabel } from "@/lib/home/crowdLevel";
+import { t } from "@/lib/i18n/t";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import type { SeaQuality, WindBand } from "@/lib/calibration/calibration";
 import {
   REVIEW_FEELINGS,
@@ -22,7 +25,7 @@ function formatElapsed(minutes: number): string {
   const total = Math.floor(minutes);
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return h > 0 ? `${h}h ${m}min` : `${m}min`;
+  return h > 0 ? t("common.durationHMin", { hours: h, minutes: m }) : t("common.durationMin", { minutes: m });
 }
 
 type Props = {
@@ -84,13 +87,13 @@ export function SessionPill({ session, onEnd }: Props) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="flex items-center gap-2 rounded-full border border-line bg-panel/92 px-3.5 py-2.5 text-[12px] font-medium text-ink shadow-[var(--sp-shadow-float)] backdrop-blur"
+        className="flex items-center gap-2 rounded-full border border-line bg-panel/92 px-3.5 py-2.5 text-caption font-medium text-ink shadow-[var(--sp-shadow-float)] backdrop-blur"
       >
         <span className="relative flex h-2 w-2">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
         </span>
-        In acqua da {elapsed}
+        {t("session.inWaterFor", { elapsed })}
       </button>
     );
   }
@@ -99,13 +102,13 @@ export function SessionPill({ session, onEnd }: Props) {
     <div className="w-[min(88vw,300px)] rounded-2xl border border-line bg-panel/95 p-3.5 shadow-[var(--sp-shadow-float)] backdrop-blur">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-ink">{session.spotName}</p>
-          <p className="text-[11px] text-ink-3">In acqua da {elapsed}</p>
+          <p className="truncate text-small font-semibold text-ink">{session.spotName}</p>
+          <p className="text-label text-ink-3">{t("session.inWaterFor", { elapsed })}</p>
         </div>
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          aria-label="Richiudi"
+          aria-label={t("session.collapse")}
           className="shrink-0 text-ink-3 transition-colors hover:text-ink"
         >
           <CloseIcon />
@@ -114,63 +117,56 @@ export function SessionPill({ session, onEnd }: Props) {
 
       {canReview ? (
         <div className="mt-3 flex max-h-[min(60vh,460px)] flex-col gap-2.5 overflow-y-auto pr-0.5">
-          <p className="text-[11px] leading-snug text-ink-3">
-            Tutto facoltativo: un tocco per riga. Le tue risposte aiutano a capire se la previsione ci prende.
-          </p>
-          <ChipGroup label="Onda" options={REVIEW_WAVE_BANDS} value={waveBand} onChange={setWaveBand} />
-          <ChipGroup label="Vento" options={REVIEW_WIND_BANDS} value={windBand} onChange={setWindBand} />
-          <ChipGroup label="Mare" options={REVIEW_SEA_QUALITY} value={seaQuality} onChange={setSeaQuality} />
-          <ChipGroup label="Per te com'era?" options={REVIEW_FEELINGS} value={feeling} onChange={setFeeling} />
+          <p className="text-label leading-snug text-ink-3">{t("session.reviewIntro")}</p>
+          <ChipGroup label={t("review.field.wave")} options={REVIEW_WAVE_BANDS} value={waveBand} onChange={setWaveBand} />
+          <ChipGroup label={t("review.field.wind")} options={REVIEW_WIND_BANDS} value={windBand} onChange={setWindBand} />
+          <ChipGroup
+            label={t("review.field.sea")}
+            options={REVIEW_SEA_QUALITY}
+            value={seaQuality}
+            onChange={setSeaQuality}
+          />
+          <ChipGroup label={t("review.field.feeling")} options={REVIEW_FEELINGS} value={feeling} onChange={setFeeling} />
 
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
-              Condizioni percepite (facoltativo)
-            </span>
+            <span className="type-overline font-medium text-ink-3">{t("review.field.conditions")}</span>
             <input
               type="text"
               value={conditions}
               onChange={(e) => setConditions(e.target.value)}
-              placeholder="es. onda pulita, poco vento"
-              className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+              placeholder={t("review.field.conditionsPlaceholder")}
+              className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-caption text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
           </label>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">
-              Affollamento (facoltativo)
-            </span>
+            <span className="type-overline font-medium text-ink-3">{t("review.field.crowd")}</span>
             <div className="flex gap-1 rounded-lg bg-card p-1">
-              {(Object.keys(CROWD_LEVEL_LABEL) as CrowdLevel[]).map((c) => (
+              {CROWD_LEVELS.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setCrowd((current) => (current === c ? null : c))}
                   aria-pressed={crowd === c}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`flex-1 rounded-md px-2 py-1.5 text-label font-medium transition-colors ${
                     crowd === c ? "bg-line text-ink" : "text-ink-2 hover:text-ink"
                   }`}
                 >
-                  {CROWD_LEVEL_LABEL[c]}
+                  {crowdLevelLabel(c)}
                 </button>
               ))}
             </div>
           </div>
         </div>
       ) : (
-        <p className="mt-3 text-[12px] leading-snug text-ink-3">
-          Tra {Math.ceil(MIN_SESSION_MINUTES - minutes)} min puoi lasciare una recensione veloce.
-          Chiudendo ora la sessione non viene salvata.
+        <p className="mt-3 text-caption leading-snug text-ink-3">
+          {t("session.reviewIn", { minutes: Math.ceil(MIN_SESSION_MINUTES - minutes) })}
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={handleClose}
-        disabled={closing}
-        className="mt-3.5 w-full rounded-lg bg-accent py-2.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
-      >
-        {closing ? "Un attimo…" : canReview ? "Chiudi sessione" : "Annulla sessione"}
-      </button>
+      <Button block onClick={handleClose} disabled={closing} className="mt-3.5">
+        {closing ? t("common.wait") : t(canReview ? "session.close" : "session.cancel")}
+      </Button>
     </div>
   );
 }
@@ -189,22 +185,12 @@ function ChipGroup<T extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3">{label}</span>
+      <span className="type-overline font-medium text-ink-3">{label}</span>
       <div className="flex flex-wrap gap-1">
         {options.map((o) => (
-          <button
-            key={o.code}
-            type="button"
-            onClick={() => onChange(value === o.code ? null : o.code)}
-            aria-pressed={value === o.code}
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              value === o.code
-                ? "border-accent bg-line text-ink"
-                : "border-line text-ink-2 hover:text-ink"
-            }`}
-          >
+          <Chip key={o.code} pressed={value === o.code} onClick={() => onChange(value === o.code ? null : o.code)}>
             {o.label}
-          </button>
+          </Chip>
         ))}
       </div>
     </div>
