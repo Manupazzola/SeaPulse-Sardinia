@@ -130,7 +130,7 @@ export const en: Messages = {
   "legend.wave": "Waves m",
   "legend.loading": "Loading the weather…",
   "legend.error": "Weather unavailable: {error}",
-  "theme.toggle": "Switch light/dark theme",
+  "theme.toggle": "Light/dark theme: follows the sun, your choice lasts until the next sunrise or sunset",
   "account.button.user": "Your account",
   "account.button.guest": "Sign in or sign up",
   "geo.question": "Can we use your location to centre the map on your stretch of coast?",

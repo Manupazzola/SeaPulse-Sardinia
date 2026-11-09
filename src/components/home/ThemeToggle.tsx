@@ -1,29 +1,25 @@
 "use client";
 
-import { applyTheme } from "@/lib/home/themePreference";
+import { nextOverride, THEME_CHANGE_EVENT, THEME_STORAGE_KEY } from "@/lib/home/sunTheme";
 import { t } from "@/lib/i18n/t";
 
 /**
- * Un solo bottone, due icone: quella coerente col tema RISOLTO in questo
- * momento è nascosta via CSS (selettori su [data-theme] + prefers-color-scheme,
- * gli stessi di globals.css) — niente stato React, quindi niente rischio di
- * mismatch tra render server e client. Il click legge il tema risolto solo
- * al bisogno e lo fissa esplicitamente sull'opposto.
+ * Un solo bottone, due icone: quella coerente col tema in uso è nascosta via
+ * CSS (selettori su [data-theme], vedi globals.css), quindi niente stato React.
+ * Design S4: il tema segue il sole (`sunTheme.ts`); il bottone forza l'opposto
+ * solo fino al prossimo alba/tramonto, e ripremuto torna all'automatico. Chi
+ * applica il tema è lo script di <head>: qui si salva la scelta e lo si avvisa.
  */
 export function ThemeToggle() {
   const handleClick = () => {
-    const root = document.documentElement;
-    const explicit = root.dataset.theme;
-    const resolvedDark =
-      explicit === "dark" ||
-      (explicit !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    const next = resolvedDark ? "light" : "dark";
     try {
-      window.localStorage.setItem("seapulse:theme", next);
+      const next = nextOverride(window.localStorage.getItem(THEME_STORAGE_KEY), Date.now());
+      if (next) window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(next));
+      else window.localStorage.removeItem(THEME_STORAGE_KEY);
     } catch {
-      // localStorage non disponibile: il tema resta applicato solo per questa sessione.
+      // localStorage non disponibile: il tema resta quello del sole.
     }
-    applyTheme(next);
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   };
 
   return (

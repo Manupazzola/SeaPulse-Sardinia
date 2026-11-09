@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Script from "next/script";
 import { env } from "@/config/env";
-import { NO_FLASH_THEME_SCRIPT } from "@/lib/home/themePreference";
+import { SUN_THEME_SCRIPT } from "@/lib/home/sunTheme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,14 +33,14 @@ const umamiWebsiteId =
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: lo script no-flash in <head> scrive
+    // suppressHydrationWarning: lo script del tema in <head> scrive
     // data-theme su questo nodo prima che React idrati, apposta — è un
-    // mismatch atteso (v. NO_FLASH_THEME_SCRIPT), non un bug da segnalare.
+    // mismatch atteso (v. SUN_THEME_SCRIPT), non un bug da segnalare.
     <html lang="it" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        {/* Applica un tema scelto esplicitamente prima del primo paint, così
-            non si vede un lampo del tema di sistema mentre React idrata. */}
-        <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME_SCRIPT }} />
+        {/* Tema col sole (design S4): applicato prima del primo disegno, così
+            non si vede un lampo del tema sbagliato mentre React idrata. */}
+        <script dangerouslySetInnerHTML={{ __html: SUN_THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-ink">
         {children}

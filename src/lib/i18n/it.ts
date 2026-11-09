@@ -137,7 +137,7 @@ export const it = {
   "legend.wave": "Onda m",
   "legend.loading": "Carico il meteo…",
   "legend.error": "Meteo non disponibile: {error}",
-  "theme.toggle": "Cambia tema chiaro/scuro",
+  "theme.toggle": "Tema chiaro/scuro: segue il sole, la tua scelta vale fino alla prossima alba o al prossimo tramonto",
   "account.button.user": "Il tuo account",
   "account.button.guest": "Accedi o registrati",
   "geo.question": "Possiamo usare la tua posizione per centrare la mappa sul tuo tratto di costa?",
