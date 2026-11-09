@@ -27,7 +27,7 @@ export function ThunderAlertCard({ alert, hourOffset }: { alert: ThunderAlert; h
       role="alert"
       className={cardClass("warning", "flex items-start gap-2.5 px-3 py-2.5")}
     >
-      <span className="mt-0.5 shrink-0 text-risk-amber" aria-hidden>
+      <span className="mt-0.5 shrink-0 text-risk-amber-ink" aria-hidden>
         <LightningIcon />
       </span>
       <div className="min-w-0">

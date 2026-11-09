@@ -290,7 +290,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
               <h2 className="mt-3 text-heading font-semibold text-ink">{title}</h2>
             </>
           )}
-          {user && avatarError && <p className="mt-2 text-caption text-risk-red">{avatarError}</p>}
+          {user && avatarError && <p className="mt-2 text-caption text-risk-red-ink">{avatarError}</p>}
           {subtitle && <p className="mt-1 text-small leading-snug text-ink-2">{subtitle}</p>}
 
           {!user && !checkEmail && (
@@ -379,7 +379,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                           </p>
                         )}
                         {s.hidden && (
-                          <p className="mt-0.5 text-label font-medium text-risk-amber">{t("account.review.hidden")}</p>
+                          <p className="mt-0.5 text-label font-medium text-risk-amber-ink">{t("account.review.hidden")}</p>
                         )}
                         {s.perceivedConditions && (
                           <p className="mt-0.5 text-caption leading-snug text-ink-2">{s.perceivedConditions}</p>
@@ -466,7 +466,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                   </div>
                 </label>
 
-                {error && <p className="text-caption text-risk-red">{error}</p>}
+                {error && <p className="text-caption text-risk-red-ink">{error}</p>}
 
                 <Button type="submit" disabled={loading} className="mt-1">
                   {loading ? t("common.wait") : t(mode === "login" ? "auth.submit.login" : "auth.submit.signup")}

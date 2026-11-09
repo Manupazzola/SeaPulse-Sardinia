@@ -91,7 +91,7 @@ export function StationsPanel() {
         ))}
       </Chips>
 
-      {error && <p className="text-sm text-risk-red">Errori di previsione non disponibili: {error}</p>}
+      {error && <p className="text-sm text-risk-red-ink">Errori di previsione non disponibili: {error}</p>}
       {!error && rows === null && <p className="text-sm text-ink-3">Carico gli errori di previsione…</p>}
       {rows !== null && stations.length === 0 && (
         <p className="rounded-xl border border-line bg-card p-4 text-sm text-ink-2">

@@ -76,7 +76,7 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot }: Props) {
           {loading ? (
             <p className="px-1 py-3 text-caption text-ink-3">{t("topSpots.loading")}</p>
           ) : error ? (
-            <p className="px-1 py-3 text-caption text-risk-red">{t("topSpots.error", { error })}</p>
+            <p className="px-1 py-3 text-caption text-risk-red-ink">{t("topSpots.error", { error })}</p>
           ) : entries.length === 0 ? (
             <p className="px-1 py-3 text-small leading-snug text-ink-2">{t("topSpots.none")}</p>
           ) : (

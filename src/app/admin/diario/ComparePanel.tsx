@@ -89,7 +89,7 @@ function SpotCard({ s, title }: { s: SpotComparison; title: string }) {
         <span className="font-semibold">{title}</span>
         <span className="text-xs text-ink-3">
           {s.n} {s.n === 1 ? "registrazione" : "registrazioni"}
-          {s.n < MIN_SAMPLES && <span className="text-risk-amber"> · pochi dati</span>}
+          {s.n < MIN_SAMPLES && <span className="text-risk-amber-ink"> · pochi dati</span>}
         </span>
       </h3>
 
@@ -165,7 +165,7 @@ function ColorLine({ label, c }: { label: string; c: ColorCounts }) {
     <p className="text-xs text-ink-2">
       <span className="inline-block w-16 text-ink">{label}</span>
       uguale {c.uguale} · più prudente {c.modello_piu_prudente} ·{" "}
-      <span className={c.modello_meno_prudente > 0 ? "font-semibold text-risk-red" : undefined}>
+      <span className={c.modello_meno_prudente > 0 ? "font-semibold text-risk-red-ink" : undefined}>
         meno prudente {c.modello_meno_prudente}
       </span>
       {c.manca_modello > 0 && <span className="text-ink-3"> · senza dato {c.manca_modello}</span>}

@@ -125,7 +125,7 @@ export default function Home() {
 
       {error && (
         <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-body text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
-          <span className="font-semibold text-risk-red">{t("home.error.title")}</span> —{" "}
+          <span className="font-semibold text-risk-red-ink">{t("home.error.title")}</span> —{" "}
           {t("home.error.body", { error })}
         </div>
       )}

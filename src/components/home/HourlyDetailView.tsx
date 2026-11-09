@@ -14,6 +14,10 @@ import { formatFixed, t } from "@/lib/i18n/t";
  */
 const MIN_SCALE_M = 2;
 
+// Colonne condivise da intestazione e righe. Energia a 58 px (era 48) dal design S3:
+// con le etichette a 11 px "ENERGIA" (58 px) usciva dalla colonna e toccava "ONDA".
+const COLS = "grid grid-cols-[48px_58px_1fr_34px_58px]";
+
 type Props = {
   spotName: string;
   detail: HourlySpotDetailState;
@@ -42,13 +46,13 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
 
       {detail.loading && <p className="px-4 pb-6 text-body text-ink-3">{t("common.loadingData")}</p>}
       {detail.error && (
-        <p className="px-4 pb-6 text-body text-risk-red">{t("common.dataUnavailable", { error: detail.error })}</p>
+        <p className="px-4 pb-6 text-body text-risk-red-ink">{t("common.dataUnavailable", { error: detail.error })}</p>
       )}
 
       {!detail.loading && !detail.error && (
         // niente spazio extra in fondo: nel dettaglio orario lo slider è nascosto (page.tsx)
         <div className="sp-scroll min-h-0 overflow-y-auto pb-4">
-          <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 px-4 pb-1.5 type-overline font-medium text-ink-3">
+          <div className={`${COLS} items-center gap-x-2 px-4 pb-1.5 type-overline font-medium text-ink-3`}>
             <span>{t("hourly.col.time")}</span>
             {/* al posto dei semafori (già nella scheda): l'energia dell'onda */}
             <span className="text-right">{t("hourly.col.energy")}</span>
@@ -78,12 +82,12 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
     point.waveHeightM !== null ? Math.max(2, (point.waveHeightM / maxWave) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-[52px_48px_1fr_34px_58px] items-center gap-x-2 border-t border-line px-4 py-2">
+    <div className={`${COLS} items-center gap-x-2 border-t border-line px-4 py-2`}>
       <span className="tabular flex items-center gap-1 text-caption text-ink-2">
         {formatTimeLabel(point.hourOffset)}
         {point.thunder && (
           <span
-            className="text-risk-amber"
+            className="text-risk-amber-ink"
             title={t(point.hail ? "thunder.whatHail" : "thunder.what")}
             aria-label={t(point.hail ? "thunder.whatHail" : "thunder.what")}
           >
@@ -94,7 +98,7 @@ function HourRow({ point, maxWave }: { point: HourlyPoint; maxWave: number }) {
 
       <span
         className={`tabular text-right text-caption ${
-          point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "font-semibold text-risk-amber" : "text-ink-2"
+          point.energyKj !== null && isHeavyEnergy(point.energyKj) ? "font-semibold text-risk-amber-ink" : "text-ink-2"
         }`}
         title={point.energyKj !== null && isHeavyEnergy(point.energyKj) ? t("metric.heavySeaTitle") : undefined}
       >

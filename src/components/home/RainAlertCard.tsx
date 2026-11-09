@@ -27,7 +27,7 @@ export function RainAlertCard({ alert, hourOffset }: { alert: RainAlert; hourOff
       role={light ? "note" : "alert"}
       className={cardClass(light ? "default" : "warning", "flex items-start gap-2.5 px-3 py-2.5")}
     >
-      <span className={`mt-0.5 shrink-0 ${light ? "text-ink-2" : "text-risk-amber"}`} aria-hidden>
+      <span className={`mt-0.5 shrink-0 ${light ? "text-ink-2" : "text-risk-amber-ink"}`} aria-hidden>
         <RainIcon />
       </span>
       <div className="min-w-0">

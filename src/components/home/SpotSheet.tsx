@@ -213,7 +213,7 @@ export function SpotSheet({
 
       {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
       {loading && !data && <p className="px-4 py-6 text-body text-ink-3">{t("common.loadingData")}</p>}
-      {error && <p className="px-4 py-6 text-body text-risk-red">{t("common.dataUnavailable", { error })}</p>}
+      {error && <p className="px-4 py-6 text-body text-risk-red-ink">{t("common.dataUnavailable", { error })}</p>}
 
       {!error && data?.isMissing && (
         <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-body text-ink-2">
@@ -240,7 +240,7 @@ export function SpotSheet({
                         const verdict = data.verdicts[level];
                         return (
                           <li key={level} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="w-[62px] shrink-0 type-eyebrow font-semibold text-ink-3">
+                            <span className="w-[68px] shrink-0 type-eyebrow font-semibold text-ink-3">
                               {surfLevelLabel(level)}
                             </span>
                             {verdict ? (
@@ -275,7 +275,7 @@ export function SpotSheet({
                       const v = data.verdicts[level];
                       return v?.color === "rosso" && (v.nothingToSurf === null || v.capReason !== null);
                     }) && (
-                      <p className="mt-2 text-caption font-medium leading-snug text-risk-red">
+                      <p className="mt-2 text-caption font-medium leading-snug text-risk-red-ink">
                         {t("risk.rosso.caution")}
                       </p>
                     )}

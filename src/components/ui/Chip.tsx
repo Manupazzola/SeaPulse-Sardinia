@@ -30,7 +30,7 @@ export function Tag({ tone = "neutral", children }: { tone?: "neutral" | "danger
   return (
     <span
       className={`rounded-md px-1.5 py-0.5 text-label font-medium ${
-        tone === "danger" ? "bg-risk-red/15 text-risk-red" : "bg-card-2 text-ink-2"
+        tone === "danger" ? "bg-risk-red/15 text-risk-red-ink" : "bg-card-2 text-ink-2"
       }`}
     >
       {children}

@@ -58,7 +58,7 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
       {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
       {wind.loading && !wind.data && <p className="px-4 pb-6 text-body text-ink-3">{t("common.loadingData")}</p>}
       {wind.error && (
-        <p className="px-4 pb-6 text-body text-risk-red">{t("common.dataUnavailable", { error: wind.error })}</p>
+        <p className="px-4 pb-6 text-body text-risk-red-ink">{t("common.dataUnavailable", { error: wind.error })}</p>
       )}
 
       {!wind.error && wind.data?.isMissing && (

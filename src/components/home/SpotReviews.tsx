@@ -148,7 +148,7 @@ export function ReviewItem({ review, onReport }: { review: SpotReview; onReport?
           </span>
         </p>
         {review.authorFlagged && (
-          <p className="mt-0.5 text-label font-medium text-risk-amber">{t("reviews.flagged")}</p>
+          <p className="mt-0.5 text-label font-medium text-risk-amber-ink">{t("reviews.flagged")}</p>
         )}
         <p className="mt-0.5 text-label text-ink-3">
           {formatReviewDate(review.startedAt)}
@@ -215,7 +215,7 @@ export function ReviewsView({
         onBack={onBack}
       />
       <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-4">
-        {state.error && <p className="py-4 text-body text-risk-red">{t("reviews.error", { error: state.error })}</p>}
+        {state.error && <p className="py-4 text-body text-risk-red-ink">{t("reviews.error", { error: state.error })}</p>}
         <ul className="flex flex-col gap-4 pt-1">
           {state.reviews.map((r) => (
             <ReviewItem key={r.id} review={r} onReport={loggedIn ? state.report : undefined} />

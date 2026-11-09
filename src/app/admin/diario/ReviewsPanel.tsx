@@ -52,7 +52,7 @@ export function ReviewsPanel({ spotName }: { spotName: Map<number, string> }) {
   const { rows, error } = useCalibrationReviews();
   const summaries = useMemo(() => compareReviewsBySpot(rows ?? []), [rows]);
 
-  if (error) return <p className="text-sm text-risk-red">Recensioni non disponibili: {error}</p>;
+  if (error) return <p className="text-sm text-risk-red-ink">Recensioni non disponibili: {error}</p>;
   if (rows === null) return <p className="text-sm text-ink-3">Carico le recensioni…</p>;
   if (summaries.length === 0) {
     return (
@@ -105,7 +105,7 @@ function ReviewSpotCard({ s, title }: { s: ReviewSpotComparison; title: string }
         <span className="font-semibold">{title}</span>
         <span className="text-xs text-ink-3">
           {s.n} {s.n === 1 ? "recensione" : "recensioni"}
-          {s.n < MIN_SAMPLES && <span className="text-risk-amber"> · pochi dati</span>}
+          {s.n < MIN_SAMPLES && <span className="text-risk-amber-ink"> · pochi dati</span>}
         </span>
       </h3>
 

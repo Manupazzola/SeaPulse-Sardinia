@@ -317,7 +317,7 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
             {geo === "cerco" && "Cerco la posizione…"}
             {geo === "no" && "Posizione non disponibile: scegli a mano."}
             {geo === "ok" && nearestKm !== null && (
-              <span className={nearestKm > FAR_SPOT_KM ? "text-risk-amber" : undefined}>
+              <span className={nearestKm > FAR_SPOT_KM ? "text-risk-amber-ink" : undefined}>
                 Spot più vicino, a {nearestKm.toLocaleString("it-IT", { maximumFractionDigits: 1 })} km
                 {nearestKm > FAR_SPOT_KM && ": controlla che sia quello giusto"}
               </span>
@@ -370,7 +370,7 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
                   · {crests.length} creste
                 </>
               ) : (
-                <span className="text-risk-amber">Tempi strani (doppio tocco o cresta persa): azzera e riprova.</span>
+                <span className="text-risk-amber-ink">Tempi strani (doppio tocco o cresta persa): azzera e riprova.</span>
               ))}
           </p>
           {crests.length > 0 && (
@@ -454,9 +454,9 @@ function AdminForm({ log }: { log: ReturnType<typeof useCalibrationLog> }) {
       </Section>
 
       {triedSave && missing.length > 0 && (
-        <p className="text-sm text-risk-amber">Manca: {missing.join(", ")}</p>
+        <p className="text-sm text-risk-amber-ink">Manca: {missing.join(", ")}</p>
       )}
-      {log.error && <p className="text-sm text-risk-red">Errore: {log.error}</p>}
+      {log.error && <p className="text-sm text-risk-red-ink">Errore: {log.error}</p>}
 
       <button
         type="button"
@@ -526,7 +526,7 @@ function PendingBanner({
   return (
     <div className="rounded-xl border border-line bg-card p-3 text-sm">
       {expired && (
-        <p className="mb-2 text-risk-amber">
+        <p className="mb-2 text-risk-amber-ink">
           L&apos;ultimo ingresso segnato aveva più di {MAX_HOURS_BACK} h: la previsione di quell&apos;ora non c&apos;è più.
         </p>
       )}
@@ -742,7 +742,7 @@ function RecentEntries({
               </span>
               <button
                 type="button"
-                className={`shrink-0 text-xs ${armed === e.id ? "font-semibold text-risk-red" : "text-ink-3"}`}
+                className={`shrink-0 text-xs ${armed === e.id ? "font-semibold text-risk-red-ink" : "text-ink-3"}`}
                 onClick={async () => {
                   if (armed !== e.id) {
                     setArmed(e.id);

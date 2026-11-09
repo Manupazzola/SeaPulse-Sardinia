@@ -44,6 +44,13 @@
   --sp-data: #1795b3;
   --sp-data-track: #d9e6ec;
 
+  /* Rosso e ambra del semaforo come TESTO o icona (S3, leggibilità al sole):
+     i pallini restano fissi, ma #f4586a (3,3:1) e #fbbf24 (1,7:1) sul chiaro
+     non si leggono. Varianti scure della stessa tinta, ≥ 4,5:1 anche sopra
+     i loro fondi tinti al 15% (lo controlla sunContrast.test.ts). */
+  --sp-risk-red-ink: #b42334;
+  --sp-risk-amber-ink: #855400;
+
   --sp-shadow: 0 -12px 40px rgb(16 38 47 / 0.14);
   --sp-shadow-float: 0 4px 16px rgb(16 38 47 / 0.14);
 }
@@ -69,6 +76,9 @@
     --sp-data: #1795b3;
     --sp-data-track: #1a3a47;
 
+  --sp-risk-red-ink: #ff8794;
+  --sp-risk-amber-ink: #fbbf24;
+
     --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
     --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
   }
@@ -92,6 +102,9 @@
   --sp-on-accent: #08161c;
   --sp-data: #1795b3;
   --sp-data-track: #1a3a47;
+
+  --sp-risk-red-ink: #ff8794;
+  --sp-risk-amber-ink: #fbbf24;
 
   --sp-shadow: 0 -12px 40px rgb(0 0 0 / 0.55);
   --sp-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
@@ -126,14 +139,19 @@
      anche lui (blu notte del logo) invece di ribaltarsi col tema. */
   --color-on-risk: #10262f;
 
+  /* Rosso e ambra per testo e icone piccole: tematizzati, vedi :root. */
+  --color-risk-red-ink: var(--sp-risk-red-ink);
+  --color-risk-amber-ink: var(--sp-risk-amber-ink);
+
   --font-sans: var(--font-geist-sans);
 }
 
 /*
  * Scala tipografica SeaPulse (design S2, 08/11/2026). Una misura per ruolo,
  * mai px scritti a mano nei componenti (lo controlla typography.test.ts):
- *   micro    10  etichette dei dati (sopra il valore), unità piccole, legende fini
- *   label    11  etichette di sezione, note, contatori
+ *   micro    10  unità piccole, fonti, la "i" delle spiegazioni (mai testo da
+ *                 leggere in acqua: dal design S3 le etichette dei dati sono a 11)
+ *   label    11  etichette dei dati (`type-overline`) e di sezione, note, contatori
  *   caption  12  testo secondario, righe di tabella
  *   small    13  testo corrente nelle schede, bottoni
  *   body     14  paragrafi, voci di elenco principali
@@ -161,9 +179,10 @@
   --text-value--letter-spacing: -0.02em;
 }
 
-/* Etichetta del dato, in maiuscoletto spaziato: "ONDA", "VENTO" sopra il valore. */
+/* Etichetta del dato, in maiuscoletto spaziato: "ONDA", "VENTO" sopra il valore.
+   11 px dal design S3 (era 10): al sole, col riflesso, a 10 px non si leggeva. */
 @utility type-overline {
-  font-size: var(--text-micro);
+  font-size: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }

@@ -133,7 +133,7 @@ function BandList({ bands, unit }: { bands: Band[]; unit: string }) {
             )}
           </span>
           {b.is_veto && (
-            <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red">
+            <span className="rounded-md bg-risk-red/15 px-1.5 py-0.5 text-[11px] font-medium text-risk-red-ink">
               veto: rosso comunque
             </span>
           )}

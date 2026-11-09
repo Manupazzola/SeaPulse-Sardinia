@@ -38,7 +38,7 @@ export function Metric({
         <span className="text-small leading-none text-ink-2">{unit}</span>
       </span>
       {context && (
-        <span className={`mt-1 block truncate text-label ${alert ? "text-risk-amber" : "text-ink-3"}`}>
+        <span className={`mt-1 block truncate text-label ${alert ? "text-risk-amber-ink" : "text-ink-3"}`}>
           {alert ? `⚠ ${context}` : context}
         </span>
       )}

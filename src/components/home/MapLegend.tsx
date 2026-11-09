@@ -7,7 +7,7 @@ import { formatNumber, t } from "@/lib/i18n/t";
 type Props = { loading: boolean; error: string | null };
 
 function Status({ loading, error }: Props) {
-  if (error) return <p className="text-risk-red">{t("legend.error", { error })}</p>;
+  if (error) return <p className="text-risk-red-ink">{t("legend.error", { error })}</p>;
   if (loading) return <p>{t("legend.loading")}</p>;
   return null;
 }
