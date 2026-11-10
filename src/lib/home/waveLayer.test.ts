@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  renderFarWavePixels,
+  renderWavePixels,
   arrowSites,
   coastTouchTester,
   fillGaps,
@@ -11,10 +15,10 @@ import {
   type Coastline,
   type WaveGrid,
 } from "./waveLayer";
-import { SKY_LATS, SKY_LNGS } from "./weatherGrid";
+import { GRID_BOUNDS, GRID_LATS, GRID_LNGS, imagePixel, SKY_BOUNDS, type Area } from "./weatherGrid";
 
-const ROWS = SKY_LATS.length;
-const COLS = SKY_LNGS.length;
+const ROWS = GRID_LATS.length;
+const COLS = GRID_LNGS.length;
 const N = ROWS * COLS;
 
 /** Griglia di prova di un'ora, con i buchi (null) riempiti dai vicini come fa la pipeline. */
@@ -29,7 +33,7 @@ function makeWaveGrid(h: (i: number) => number | null, d: (i: number) => number 
     }
   }
   fillGaps(heightM, dirDeg, ROWS, COLS);
-  return { lats: SKY_LATS, lngs: SKY_LNGS, times: ["2026-09-25T10"], heightM: [heightM], dirDeg: [dirDeg] };
+  return { lats: GRID_LATS, lngs: GRID_LNGS, times: ["2026-09-25T10"], heightM: [heightM], dirDeg: [dirDeg] };
 }
 
 describe("fillGaps", () => {
@@ -153,5 +157,80 @@ describe("waveGridToWire / waveGridFromWire", () => {
       expect(back.heightM[0][i]).toBeCloseTo(g.heightM[0][i], 2);
       expect(Math.abs(back.dirDeg[0][i] - g.dirDeg[0][i])).toBeLessThanOrEqual(2.5);
     }
+  });
+});
+
+describe("dato mancante e area larga", () => {
+  it("NaN viaggia come −1 e torna NaN, senza null nel file", () => {
+    const heightM = new Float32Array(N).fill(1.5);
+    const dirDeg = new Float32Array(N).fill(270);
+    heightM[5] = NaN;
+    dirDeg[5] = NaN;
+    const g: WaveGrid = { lats: GRID_LATS, lngs: GRID_LNGS, times: ["2026-09-25T10"], heightM: [heightM], dirDeg: [dirDeg] };
+    const wire = waveGridToWire(g);
+    expect(JSON.stringify(wire)).not.toContain("null");
+    const back = waveGridFromWire(JSON.parse(JSON.stringify(wire)));
+    expect(back.heightM[0][5]).toBeNaN();
+    expect(back.heightM[0][6]).toBeCloseTo(1.5, 5);
+  });
+
+  it("dove il dato manca non c'è colore, simbolo né numero", () => {
+    expect(wavePixel(NaN)).toEqual([0, 0, 0, 0]);
+    const g = makeWaveGrid(() => 1);
+    g.heightM[0].fill(NaN);
+    expect(waveArrowFeatures(g, 0, [[5, 40], [9.8, 39]], 0).features).toEqual([]);
+  });
+
+  it("i numeri (soglia 0) restano anche sul mare piatto; mai fuori dall'area della griglia", () => {
+    const g = makeWaveGrid(() => 0.1);
+    expect(waveArrowFeatures(g, 0, [[5, 40]]).features).toHaveLength(0);
+    expect(waveArrowFeatures(g, 0, [[5, 40]], 0).features).toHaveLength(1);
+    expect(waveArrowFeatures(g, 0, [[-3, 40], [5, 50]], 0).features).toHaveLength(0);
+  });
+
+  it("immagine lontana: piena al largo, bucata attorno alla Sardegna dove c'è quella vicina", () => {
+    const g = makeWaveGrid(() => 2);
+    const far = renderFarWavePixels(g, 0);
+    const near = renderWavePixels(g, 0, 220);
+    const alphaAt = (img: { data: Uint8ClampedArray; width: number; height: number }, area: Area, lng: number, lat: number) => {
+      const [x, y] = imagePixel(area, lng, lat, img.width, img.height);
+      return img.data[(Math.floor(y) * img.width + Math.floor(x)) * 4 + 3];
+    };
+    const full = wavePixel(2)[3];
+    expect(far.area).toEqual(GRID_BOUNDS);
+    expect(alphaAt(far, far.area, 4.0, 40.0)).toBe(full); // tra Baleari e Sardegna
+    expect(alphaAt(far, far.area, 13.0, 40.0)).toBe(full); // Tirreno
+    expect(alphaAt(far, far.area, 9.0, 40.0)).toBe(0); // sopra la Sardegna: tocca all'immagine vicina
+    expect(alphaAt(near, SKY_BOUNDS, 9.0, 40.0)).toBe(full);
+    // nella fascia di passaggio le due opacità si completano (mai un doppione, mai un buco);
+    // la tolleranza è quella dei pixel: le due immagini non campionano negli stessi punti
+    for (const lng of [7.4, 7.6, 7.8, 10.2, 10.4]) {
+      const sum = alphaAt(far, far.area, lng, 40.05) + alphaAt(near, SKY_BOUNDS, lng, 40.05);
+      expect(Math.abs(sum - full)).toBeLessThanOrEqual(12);
+    }
+  });
+});
+
+describe("maschera della costa (public/coastline.json)", () => {
+  const coast = JSON.parse(readFileSync(path.resolve(__dirname, "../../../public/coastline.json"), "utf8")) as Coastline;
+  const isLand = landTester(coast);
+  const cases: [string, number, number, boolean][] = [
+    ["Sardegna interna (Nuoro)", 9.33, 40.32, true],
+    ["Corsica sud (Sartène)", 9.0, 41.6, true],
+    ["Corsica nord (Corte)", 9.15, 42.3, true],
+    ["Maiorca", 2.95, 39.6, true],
+    ["Spagna (dietro Barcellona)", 2.0, 41.6, true],
+    ["Italia (Roma)", 12.5, 41.9, true],
+    ["Sicilia (Enna)", 14.3, 37.6, true],
+    ["Tunisia", 9.5, 36.7, true],
+    ["mare di Sardegna, al largo di Alghero", 7.8, 40.5, false],
+    ["tra Baleari e Sardegna", 5.5, 40.0, false],
+    ["Tirreno", 12.0, 40.0, false],
+    ["Golfo del Leone", 4.5, 42.6, false],
+    ["Canale di Sardegna", 9.0, 37.8, false],
+    ["Bocche di Bonifacio", 9.25, 41.3, false],
+  ];
+  it.each(cases)("%s", (_name, lng, lat, land) => {
+    expect(isLand(lng, lat)).toBe(land);
   });
 });

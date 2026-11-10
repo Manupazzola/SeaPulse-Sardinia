@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaFade,
   edgeFade,
+  gridArea,
+  GRID_BOUNDS,
+  inArea,
+  SKY_BOUNDS,
+  weatherGridFromWire,
+  weatherGridToWire,
   hoursFrom,
   packSeries,
   unpackSeries,
@@ -10,12 +17,12 @@ import {
   skyPixel,
   windArrowFeatures,
   windPixel,
-  SKY_LATS,
-  SKY_LNGS,
+  GRID_LATS,
+  GRID_LNGS,
   type WeatherGrid,
 } from "./weatherGrid";
 
-const N = SKY_LATS.length * SKY_LNGS.length;
+const N = GRID_LATS.length * GRID_LNGS.length;
 
 /** Griglia di prova di 2 ore; la seconda ora è tutta a zero. */
 function makeGrid(
@@ -26,8 +33,8 @@ function makeGrid(
 ): WeatherGrid {
   const series = (f: (i: number) => number) => [Float32Array.from({ length: N }, (_, i) => f(i)), new Float32Array(N)];
   return {
-    lats: SKY_LATS,
-    lngs: SKY_LNGS,
+    lats: GRID_LATS,
+    lngs: GRID_LNGS,
     times: ["2026-09-25T10", "2026-09-25T11"],
     cloudPct: series(cloud),
     precipMm: series(precip),
@@ -39,8 +46,8 @@ function makeGrid(
 describe("sampleGrid", () => {
   it("interpola a metà tra due punti vicini", () => {
     // valore = indice di colonna: tra la colonna 0 e 1 deve dare 0.5
-    const g: WeatherGrid = makeGrid((i) => i % SKY_LNGS.length, () => 0);
-    const mid = sampleGrid(g, g.cloudPct[0], SKY_LATS[2], (SKY_LNGS[0] + SKY_LNGS[1]) / 2);
+    const g: WeatherGrid = makeGrid((i) => i % GRID_LNGS.length, () => 0);
+    const mid = sampleGrid(g, g.cloudPct[0], GRID_LATS[2], (GRID_LNGS[0] + GRID_LNGS[1]) / 2);
     expect(mid).toBeCloseTo(0.5, 5);
   });
 });
@@ -105,10 +112,73 @@ describe("windPixel", () => {
 describe("renderWindPixels", () => {
   it("disegna il livello vento con la stessa sfumatura ai bordi", () => {
     const g = makeGrid(() => 0, () => 0, () => 15);
-    const { data, height } = renderWindPixels(g, 0, 40);
-    const centre = (Math.floor(height / 2) * 40 + 20) * 4;
+    const { data, width, height, area } = renderWindPixels(g, 0);
+    const centre = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
     expect([data[centre], data[centre + 1], data[centre + 2]]).toEqual([146, 120, 228]);
+    expect(data[centre + 3]).toBeGreaterThan(0);
     expect(data[3]).toBe(0);
+    expect(area).toEqual(GRID_BOUNDS);
+  });
+
+  it("copre solo l'area della griglia ricevuta: una griglia piccola non viene stirata", () => {
+    const lats = [39.0, 39.3, 39.6];
+    const lngs = [8.0, 8.3, 8.6, 8.9];
+    const one = () => [Float32Array.from({ length: 12 }, () => 15)];
+    const small: WeatherGrid = {
+      lats,
+      lngs,
+      times: ["2026-09-25T10"],
+      cloudPct: one(),
+      precipMm: one(),
+      windKt: one(),
+      windDirDeg: one(),
+    };
+    expect(renderWindPixels(small, 0).area).toEqual({ latMin: 39.0, latMax: 39.6, lngMin: 8.0, lngMax: 8.9 });
+    for (const f of windArrowFeatures(small, 0, 0.1).features) {
+      expect(inArea(gridArea(small), f.geometry.coordinates[1], f.geometry.coordinates[0])).toBe(true);
+    }
+  });
+
+  it("dove il vento manca (NaN) non c'è colore né freccia", () => {
+    const g = makeGrid(() => 0, () => 0, () => NaN);
+    const { data } = renderWindPixels(g, 0);
+    expect(data.every((v) => v === 0)).toBe(true);
+    expect(windArrowFeatures(g, 0, 0.6).features).toEqual([]);
+    expect(windPixel(NaN)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("reticolo e aree", () => {
+  it("l'area larga contiene quella vicina e ne conserva i punti", () => {
+    expect(inArea(GRID_BOUNDS, SKY_BOUNDS.latMin, SKY_BOUNDS.lngMin)).toBe(true);
+    expect(inArea(GRID_BOUNDS, SKY_BOUNDS.latMax, SKY_BOUNDS.lngMax)).toBe(true);
+    for (const v of [SKY_BOUNDS.latMin, SKY_BOUNDS.latMax]) expect(GRID_LATS).toContain(v);
+    for (const v of [SKY_BOUNDS.lngMin, SKY_BOUNDS.lngMax]) expect(GRID_LNGS).toContain(v);
+    expect(gridArea({ lats: GRID_LATS, lngs: GRID_LNGS })).toEqual(GRID_BOUNDS);
+  });
+
+  it("areaFade: pieno dentro, zero sul bordo e fuori, angoli arrotondati", () => {
+    const fade = areaFade(GRID_BOUNDS);
+    expect(fade(40, 9)).toBe(1); // Sardegna
+    expect(fade(41.4, 2.2)).toBe(1); // Barcellona
+    expect(fade(GRID_BOUNDS.latMax, 9)).toBe(0);
+    expect(fade(50, 9)).toBe(0);
+    expect(fade(GRID_BOUNDS.latMin + 0.1, GRID_BOUNDS.lngMin + 0.3)).toBe(0); // angolo
+    expect(fade(GRID_BOUNDS.latMax - 0.15, 9)).toBeGreaterThan(0);
+    expect(fade(GRID_BOUNDS.latMax - 0.15, 9)).toBeLessThan(1);
+  });
+});
+
+describe("vento mancante nel formato spedito", () => {
+  it("NaN viaggia come −1 e torna NaN; gli altri valori non cambiano", () => {
+    const g = makeGrid(() => 40, () => 0, (i) => (i === 3 ? NaN : 12));
+    const wire = weatherGridToWire(g);
+    expect(JSON.stringify(wire)).not.toContain("null");
+    const back = weatherGridFromWire(JSON.parse(JSON.stringify(wire)));
+    expect(back.windKt[0][3]).toBeNaN();
+    expect(back.windKt[0][4]).toBe(12);
+    expect(back.windKt[1][3]).toBe(0); // la seconda ora della griglia di prova è a zero
+    expect(back.cloudPct[0][3]).toBe(40);
   });
 });
 
@@ -136,9 +206,11 @@ describe("windArrowFeatures", () => {
     const g = makeGrid(() => 0, () => 0);
     const fc = windArrowFeatures(g, 0, 0.1);
     const corner = fc.features.find(
-      (f) => f.geometry.coordinates[0] < 7.35 && f.geometry.coordinates[1] < 38.25,
+      (f) =>
+        f.geometry.coordinates[0] < GRID_BOUNDS.lngMin + 0.4 && f.geometry.coordinates[1] < GRID_BOUNDS.latMin + 0.2,
     );
     expect(corner).toBeUndefined();
+    expect(fc.features.length).toBeGreaterThan(1000);
   });
 });
 

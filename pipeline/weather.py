@@ -105,7 +105,10 @@ def links(url, deadline=None):
 # ---------------------------------------------------------------- griglie GRIB
 
 class Sampler:
-    """Interpolazione bilineare su griglia regolare lat/lon, pesi calcolati una volta."""
+    """Interpolazione bilineare su griglia regolare lat/lon, pesi calcolati una volta.
+    `inside[k]` dice se il punto k cade nel dominio del modello: fuori il campione è NaN
+    (mai un valore estrapolato dal bordo). Serve alla griglia larga della mappa, che a
+    ovest esce dal dominio di ICON-2I; le celle del cron sono dentro tutti i modelli."""
 
     def __init__(self, h, points):
         g = lambda k: eccodes.codes_get(h, k)
@@ -114,19 +117,26 @@ class Sampler:
         self.ni, nj = g("Ni"), g("Nj")
         j_pos = g("jScansPositively") == 1
         self.idx = []
-        for p in points:
+        self.inside = np.zeros(len(points), dtype=bool)
+        for k, p in enumerate(points):
             lng = p["lng"]
             x = ((lng - lo1) % 360) / di
             y = ((p["lat"] - la1) / dj) if j_pos else ((la1 - p["lat"]) / dj)
+            self.inside[k] = 0 <= x <= self.ni - 1 and 0 <= y <= nj - 1
             x0, y0 = int(math.floor(x)), int(math.floor(y))
             x0, y0 = min(max(x0, 0), self.ni - 2), min(max(y0, 0), nj - 2)
             tx, ty = x - x0, y - y0
-            self.idx.append((y0 * self.ni + x0, tx, ty, round(y) * self.ni + round(x)))
+            # il punto più vicino resta dentro la griglia anche per i punti fuori dominio (mai letti)
+            xn, yn = min(max(round(x), 0), self.ni - 1), min(max(round(y), 0), nj - 1)
+            self.idx.append((y0 * self.ni + x0, tx, ty, yn * self.ni + xn))
 
     def sample(self, values, nearest=False):
         out = np.empty(len(self.idx))
         ni = self.ni
         for k, (i00, tx, ty, inear) in enumerate(self.idx):
+            if not self.inside[k]:
+                out[k] = np.nan
+                continue
             if nearest:
                 out[k] = values[inear]
                 continue
@@ -172,8 +182,13 @@ def icon2i(points):
     for var, url in files.items():
         series = {}
         for h, valid in iter_messages(get(url)):
-            sampler = sampler or Sampler(h, points)
-            series[valid] = sampler.sample(eccodes.codes_get_values(h), nearest=(var == "ww"))
+            if sampler is None:
+                sampler = Sampler(h, points)
+                print(f"ICON-2I: {int(sampler.inside.sum())} punti su {len(points)} dentro il dominio del modello")
+            values = eccodes.codes_get_values(h)
+            if eccodes.codes_get(h, "bitmapPresent"):
+                values[values == eccodes.codes_get(h, "missingValue")] = np.nan  # fuori dal modello
+            series[valid] = sampler.sample(values, nearest=(var == "ww"))
         out[var] = series
     return run, out
 
@@ -334,6 +349,27 @@ def main(points_path, out_path):
     model_series = {
         m: {k: [interp(d[k], t) for t in hours] for k in WIND_VARS} for m, d in wind_by_model.items()
     }
+
+    # Griglia larga della mappa: a ovest esce dal dominio di ICON-2I, e nelle ore di ICON-2I
+    # la serie fusa lì è vuota. Solo per i punti "grid:" il vento si prende allora da ICON-EU
+    # (o da ECMWF), già scaricati per il confronto tra modelli. Celle del cron e punti di
+    # osservazione non si toccano; nuvole e pioggia lì restano vuote (la mappa non le disegna).
+    is_grid = np.array([p["key"].startswith("grid:") for p in points])
+    filled = 0
+    for i in range(len(hours)):
+        hole = is_grid & ~(np.isfinite(series["u"][i]) & np.isfinite(series["v"][i]))
+        if not hole.any():
+            continue
+        u, v = series["u"][i].copy(), series["v"][i].copy()
+        for model in ("iconeu", "ecmwf"):
+            mu, mv = model_series[model]["u"][i], model_series[model]["v"][i]
+            use = hole & np.isfinite(mu) & np.isfinite(mv)
+            u[use], v[use] = mu[use], mv[use]
+            hole = hole & ~use
+            filled += int(use.sum())
+        series["u"][i], series["v"][i] = u, v
+    if filled:
+        print(f"griglia della mappa: {filled} valori di vento fuori da ICON-2I presi da ICON-EU/ECMWF")
 
     # pioggia: intervalli di ogni fonte, ogni fonte solo dove le precedenti non arrivano
     precip = np.full((len(hours), n), np.nan)

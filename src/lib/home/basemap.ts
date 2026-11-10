@@ -51,10 +51,17 @@ const LABEL_AREA: ExpressionSpecification = [
   },
 ];
 
-/** Limiti di panoramica: oltre l'area coperta si vede solo il mare di fondo (con sfumatura sul bordo). */
-export const MAP_MAX_BOUNDS: [number, number, number, number] = [5.0, 37.5, 13.0, 42.5];
-/** Zoom minimo: l'isola intera sta nello schermo di un telefono in verticale (iPhone 13). */
-export const MAP_MIN_ZOOM = 7.1;
+/**
+ * Limiti di panoramica: tutta l'area delle macchie di vento e onde (GRID_BOUNDS in weatherGrid.ts,
+ * Mediterraneo occidentale, 10/11/2026) più un margine, perché il bordo dello schermo non coincida
+ * mai col bordo dei dati. Fuori dalla foto della Sardegna: terra a tinta unita e mare vettoriale.
+ */
+export const MAP_MAX_BOUNDS: [number, number, number, number] = [-2.5, 34.0, 18.5, 45.5];
+/** Zoom di apertura: l'isola intera sta nello schermo di un telefono in verticale (iPhone 13). */
+export const MAP_OPEN_ZOOM = 7.1;
+/** Zoom minimo: dalle Baleari al Tirreno su uno schermo largo; su un telefono in verticale circa
+ *  metà dell'area per volta. */
+export const MAP_MIN_ZOOM = 5.5;
 
 const FEATHER_STEPS = 10;
 const FEATHER_STEP_DEG = 0.01;
@@ -153,6 +160,21 @@ export const BASEMAP_STYLE: StyleSpecification = {
         "text-max-width": 8,
       },
       paint: { "text-color": "#f4f7f9", ...HALO },
+    },
+    // fuori dalla Sardegna solo le città, per orientarsi nell'area larga delle macchie
+    {
+      id: "labels-far",
+      type: "symbol",
+      source: "openfreemap",
+      "source-layer": "place",
+      filter: ["all", ["==", ["get", "class"], "city"], ["!", LABEL_AREA]],
+      layout: {
+        "text-field": NAME,
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10, 10, 13],
+        "text-max-width": 8,
+      },
+      paint: { "text-color": "#dbe6ec", ...HALO },
     },
     {
       id: "labels-villages",

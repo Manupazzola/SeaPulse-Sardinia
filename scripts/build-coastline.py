@@ -1,22 +1,36 @@
 """
-Genera public/coastline.json: contorno di Sardegna, Corsica e isole minori
-(fonte OpenStreetMap, ODbL) ritagliato sull'area del livello onde e
-semplificato a ~45 m. Serve da maschera terra/mare per il livello onde a
-macchie (MapView): tutto ciò che è dentro questi anelli è terra.
+Genera public/coastline.json: maschera terra/mare per il livello onde a macchie
+(MapView): tutto ciò che è dentro questi anelli è terra. Due fonti, mai sovrapposte
+(la mappa conta gli attraversamenti: due anelli uno sull'altro si annullerebbero):
 
-Uso:  python3 scripts/build-coastline.py
-(richiede rete verso overpass-api.de; nessuna dipendenza oltre la stdlib)
+  - AREA VICINA (SKY_BOUNDS, attorno alla Sardegna): Sardegna, Corsica e isole
+    minori da OpenStreetMap (ODbL), semplificate a ~45 m. Sono i primi `osm` anelli.
+  - RESTO DELL'AREA LARGA (GRID_BOUNDS, Mediterraneo occidentale): terre e isole
+    da Natural Earth 1:10m (pubblico dominio), semplificate a ~150 m, ritagliate
+    FUORI dall'area vicina. Più grossolane (errori fino a ~1 km): lì la mappa si
+    guarda da lontano.
+
+Uso:  python3 scripts/build-coastline.py              (riscarica tutto)
+      python3 scripts/build-coastline.py --reuse-osm  (tiene gli anelli OSM del file
+                                                       esistente, riscarica solo Natural Earth)
+(richiede rete verso overpass-api.de e raw.githubusercontent.com; solo stdlib)
 """
 
 import json
 import math
 import os
+import sys
 import urllib.parse
 import urllib.request
 
-# Stessa area di SKY_BOUNDS in src/lib/home/weatherGrid.ts (lng/lat min, max).
+# Area vicina: stessa di SKY_BOUNDS in src/lib/home/weatherGrid.ts (lng/lat min, max).
 BOUNDS = (7.2, 38.1, 10.5, 42.0)
+# Area larga: stessa di GRID_BOUNDS in src/lib/home/weatherGrid.ts.
+WIDE_BOUNDS = (0.3, 36.6, 15.6, 43.2)
 TOLERANCE_M = 45.0
+NE_TOLERANCE_M = 150.0
+NE_BASE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
+NE_FILES = ("ne_10m_land.geojson", "ne_10m_minor_islands.geojson")
 MIN_AREA_KM2 = 0.02  # scogli più piccoli: invisibili a qualunque zoom utile
 OUT = os.path.join(os.path.dirname(__file__), "..", "public", "coastline.json")
 
@@ -136,7 +150,7 @@ def area_km2(ring):
     return abs(s) / 2
 
 
-def main():
+def osm_rings():
     data = fetch()
     rings = []
     for e in data["elements"]:
@@ -162,10 +176,62 @@ def main():
         if k not in seen:
             seen.add(k)
             uniq.append(r)
+    return uniq
 
+
+def natural_earth_rings():
+    """Terre di Natural Earth nell'area larga, ESCLUSA l'area vicina (già coperta da OSM):
+    quattro fasce attorno al riquadro vicino, che non si sovrappongono tra loro."""
+    w, s, e, n = WIDE_BOUNDS
+    nw, ns, ne_, nn = BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05
+    strips = [
+        (w, nn, e, n),  # nord (tutta la larghezza)
+        (w, s, e, ns),  # sud (tutta la larghezza)
+        (w, ns, nw, nn),  # ovest, alla latitudine dell'area vicina
+        (ne_, ns, e, nn),  # est
+    ]
+    rings = []
+    for name in NE_FILES:
+        req = urllib.request.Request(NE_BASE + name, headers={"User-Agent": "SeaPulse/1.0 (coastline mask)"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            data = json.load(r)
+        for f in data["features"]:
+            g = f["geometry"]
+            polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+            for poly in polys:
+                outer = [(p[0], p[1]) for p in poly[0]]  # i buchi (laghi) non servono
+                xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+                if max(xs) < w or min(xs) > e or max(ys) < s or min(ys) > n:
+                    continue
+                for x0, y0, x1, y1 in strips:
+                    c = clip_to_box(outer, x0, y0, x1, y1)
+                    if not c or area_km2(c) < MIN_AREA_KM2:
+                        continue
+                    simple = douglas_peucker(c, NE_TOLERANCE_M)
+                    if len(simple) >= 4:
+                        rings.append([[round(x, 4), round(y, 4)] for x, y in simple])
+    return sorted(rings, key=len, reverse=True)
+
+
+def main():
+    if "--reuse-osm" in sys.argv:
+        old = json.load(open(OUT))
+        osm = old["rings"][: old.get("osm", len(old["rings"]))]
+    else:
+        osm = osm_rings()
+    far = natural_earth_rings()
     with open(OUT, "w") as f:
-        json.dump({"source": "© OpenStreetMap contributors (ODbL), semplificato ~45 m", "rings": uniq}, f, separators=(",", ":"))
-    print(f"{len(uniq)} anelli, {sum(len(r) for r in uniq)} punti → {os.path.getsize(OUT)} byte")
+        json.dump(
+            {
+                "source": "© OpenStreetMap contributors (ODbL), ~45 m, attorno alla Sardegna; Natural Earth 1:10m (pubblico dominio), ~150 m, altrove",
+                "osm": len(osm),
+                "rings": osm + far,
+            },
+            f,
+            separators=(",", ":"),
+        )
+    points = lambda rs: sum(len(r) for r in rs)
+    print(f"{len(osm)} anelli OSM ({points(osm)} punti) + {len(far)} Natural Earth ({points(far)} punti) → {os.path.getsize(OUT)} byte")
 
 
 if __name__ == "__main__":

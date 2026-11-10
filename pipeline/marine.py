@@ -36,6 +36,11 @@ HOURS = 192
 # margine attorno all'area della mappa (SKY_BOUNDS in src/lib/home/weatherGrid.ts)
 BOX = dict(minimum_latitude=37.9, maximum_latitude=42.2, minimum_longitude=7.0, maximum_longitude=10.7)
 SEARCH_CELLS = 3  # ~15 km: oltre, meglio nessun dato che un mare lontano
+# Area LARGA della mappa (GRID_BOUNDS in src/lib/home/weatherGrid.ts, più margine): Mediterraneo
+# occidentale. Solo altezza e direzione dell'onda, solo per i punti "grid:" (le macchie della mappa).
+# Celle del cron e punti di osservazione continuano a usare BOX, come prima.
+MAP_BOX = dict(minimum_latitude=36.4, maximum_latitude=43.4, minimum_longitude=0.1, maximum_longitude=15.8)
+MAP_WAVES = ["VHM0", "VMDR"]
 
 WAVES = ("cmems_mod_med_wav_anfc_4.2km_PT1H-i", ["VHM0", "VMDR", "VHM0_SW1", "VMDR_SW1", "VTM01_SW1", "VHM0_WW", "VMDR_WW"])
 CURRENTS = ("cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m", ["uo", "vo"])
@@ -45,7 +50,7 @@ TEMPERATURE = ("cmems_mod_med_phy-tem_anfc_4.2km-2D_PT1H-m", ["thetao"])
 WAM_MAX_KM = 30
 
 
-def load(dataset, variables, start, end):
+def load(dataset, variables, start, end, box=BOX):
     ds = copernicusmarine.open_dataset(
         dataset_id=dataset,
         variables=variables,
@@ -58,7 +63,7 @@ def load(dataset, variables, start, end):
         password=os.environ["COPERNICUSMARINE_PASSWORD"],
         start_datetime=start.strftime("%Y-%m-%dT%H:%M:%S"),
         end_datetime=end.strftime("%Y-%m-%dT%H:%M:%S"),
-        **BOX,
+        **box,
     )
     if "depth" in ds.dims:
         ds = ds.isel(depth=0)
@@ -186,6 +191,29 @@ def main(points_path, out_path):
             return np.full(len(hours), np.nan)
         return arr[:, idx[0], idx[1]]
 
+    # Onde dell'area larga, per le macchie della mappa. Se non arrivano il giro va avanti:
+    # i punti della griglia usano l'area piccola e fuori da lì restano vuoti (mai un mare lontano).
+    started = datetime.now(timezone.utc)
+    try:
+        wide = load(WAVES[0], MAP_WAVES, t0, end, MAP_BOX)
+        map_fields = {v: aligned(wide, v) for v in MAP_WAVES}
+        print(f"onde dell'area larga: {wide.sizes['latitude']} x {wide.sizes['longitude']} punti in {(datetime.now(timezone.utc) - started).total_seconds():.0f} s")
+    except Exception as e:  # noqa: BLE001 — la mappa larga è un extra: mai fermare le previsioni per lei
+        map_fields = {v: fields[v] for v in MAP_WAVES}
+        print(f"::warning::Onde dell'area larga non disponibili ({type(e).__name__}: {e}): la mappa mostra solo il mare attorno alla Sardegna")
+    map_valid = {v: np.isfinite(map_fields[v][0]).any(axis=0) for v in MAP_WAVES}
+
+    def map_series(var, p):
+        """Serie di un punto della griglia della mappa; vuota se il punto è fuori dall'area scaricata."""
+        arr, lats, lngs = map_fields[var]
+        half = abs(float(lats[1] - lats[0])) / 2
+        if not (lats.min() - half <= p["lat"] <= lats.max() + half and lngs.min() - half <= p["lng"] <= lngs.max() + half):
+            return np.full(len(hours), np.nan)
+        idx = nearest_sea(lats, lngs, map_valid[var], p["lat"], p["lng"])
+        if idx is None:
+            return np.full(len(hours), np.nan)
+        return arr[:, idx[0], idx[1]]
+
     def r(x, d):
         return None if not np.isfinite(x) else round(float(x), d)
 
@@ -223,6 +251,13 @@ def main(points_path, out_path):
         "points": {},
     }
     for p in points:
+        if p["key"].startswith("grid:"):
+            # punti della mappa: bastano altezza e direzione dell'onda (waveGridFromPipeline)
+            result["points"][p["key"]] = {
+                "waveHeightM": [r(x, 2) for x in map_series("VHM0", p)],
+                "waveDirectionDeg": [r(x, 0) for x in map_series("VMDR", p)],
+            }
+            continue
         uo, vo = series("uo", p), series("vo", p)
         speed_kmh = np.hypot(uo, vo) * 3.6
         towards = (np.degrees(np.arctan2(uo, vo)) + 360) % 360  # direzione VERSO cui va la corrente

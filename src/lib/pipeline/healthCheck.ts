@@ -31,8 +31,12 @@ function runToMs(run: string | undefined): number {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]) : NaN;
 }
 
-function outOfRange(values: (number | null)[], [min, max]: readonly [number, number] | readonly number[]): number {
-  return values.filter((v) => v != null && (!Number.isFinite(v) || v < min || v > max)).length;
+/** `values` assente = serie che quel punto non ha (i punti "grid:" del mare hanno solo altezza e direzione). */
+function outOfRange(
+  values: (number | null)[] | undefined,
+  [min, max]: readonly [number, number] | readonly number[],
+): number {
+  return (values ?? []).filter((v) => v != null && (!Number.isFinite(v) || v < min || v > max)).length;
 }
 
 export function checkPipelineHealth(weather: PipelineWeather, marine: PipelineMarine, now: Date): HealthResult {

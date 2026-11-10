@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SKY_LATS, SKY_LNGS } from "@/lib/home/weatherGrid";
+import { GRID_LATS, GRID_LNGS } from "@/lib/home/weatherGrid";
 import { gridKey, cellKey } from "./openDataWeather";
 import { marineRecordsFromPipeline, waveGridFromPipeline, type PipelineMarine } from "./openDataMarine";
 
-const N = SKY_LATS.length * SKY_LNGS.length;
+const N = GRID_LATS.length * GRID_LNGS.length;
 const sea = (h: number | null) => ({
   waveHeightM: [h, h],
   waveDirectionDeg: [h === null ? null : 270, h === null ? null : 280],
@@ -54,5 +54,28 @@ describe("pipeline mare", () => {
     expect(g.times).toEqual(["2026-09-30T23", "2026-10-01T00"]);
     expect([...g.heightM[0]].every((v) => Number.isFinite(v))).toBe(true);
     expect(g.heightM[0][1]).toBeCloseTo(1, 5);
+  });
+});
+
+describe("griglia larga delle onde", () => {
+  const cols = GRID_LNGS.length;
+  // mare solo nella prima colonna (a ovest): i punti della mappa hanno solo altezza e direzione
+  const onlyWest: PipelineMarine = {
+    t0: "2026-09-30T23:00",
+    hours: 1,
+    points: Object.fromEntries(
+      Array.from({ length: N }, (_, i) => [
+        gridKey(i),
+        { waveHeightM: [i % cols === 0 ? 2 : null], waveDirectionDeg: [i % cols === 0 ? 270 : null] },
+      ]),
+    ) as unknown as PipelineMarine["points"],
+  };
+
+  it("il mare entra nei punti vuoti solo per poche maglie: oltre resta NaN", () => {
+    const g = waveGridFromPipeline(onlyWest);
+    expect(g.heightM[0][0]).toBe(2);
+    expect(g.heightM[0][6]).toBeCloseTo(2, 5); // sei maglie dal mare: riempito
+    expect(g.heightM[0][7]).toBeNaN(); // oltre: nessun dato, non un mare lontano
+    expect(g.heightM[0][cols - 1]).toBeNaN();
   });
 });
