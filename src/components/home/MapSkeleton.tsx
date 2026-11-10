@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n/t";
+import { LogoMark } from "@/components/ui/Logo";
 
 /** Placeholder mostrato mentre la mappa/i dati caricano — mai uno schermo vuoto (brief HOME). */
 export function MapSkeleton() {
@@ -21,10 +22,13 @@ export function MapSkeleton() {
           />
         ))}
       </svg>
-      <span className="relative flex items-center gap-2 text-body text-ink-2">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" />
-        {t("map.loading")}
-      </span>
+      <div className="relative flex flex-col items-center gap-4">
+        <LogoMark height={56} />
+        <span className="flex items-center gap-2 text-body text-ink-2">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" />
+          {t("map.loading")}
+        </span>
+      </div>
     </div>
   );
 }

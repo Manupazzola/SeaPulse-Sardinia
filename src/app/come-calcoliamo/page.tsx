@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LogoMark } from "@/components/ui/Logo";
 import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS } from "@/lib/home/credits";
 import { ASINARA_SHIELDING_BANDS, ASINARA_UNSHIELDED_FACTOR } from "@/lib/engine/shielding";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
@@ -60,7 +61,10 @@ export default function ComeCalcoliamoPage() {
       <div className="mx-auto max-w-2xl px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+48px)]">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.01em]">Come calcoliamo</h1>
+            <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-[-0.01em]">
+              <LogoMark height={22} />
+              Come calcoliamo
+            </h1>
             <p className="mt-1 text-sm text-ink-2">
               Da dove arrivano i dati, come diventano un semaforo e cosa il calcolo non vede.
             </p>

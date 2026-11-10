@@ -12,6 +12,9 @@
  *   giusti per la lingua (0,8 m in italiano, 0.8 m in inglese).
  */
 export const it = {
+  // Nome dell'app (scritta del logo): non si traduce
+  "app.name": "SeaPulse",
+
   // Semaforo della scheda spot
   "risk.verde": "Verde",
   "risk.giallo": "Giallo",

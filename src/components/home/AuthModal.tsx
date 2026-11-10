@@ -9,6 +9,7 @@ import { crowdLevelLabel } from "@/lib/home/crowdLevel";
 import { intlLocale, t, tParts } from "@/lib/i18n/t";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Logo } from "@/components/ui/Logo";
 import { CUSTOM_AVATAR_KEY, hasCustomAvatar, resizeToAvatar } from "@/lib/home/avatar";
 import { trackEvent } from "@/lib/analytics/analytics";
 import { useIsCalibrationAdmin } from "@/lib/calibration/useIsCalibrationAdmin";
@@ -206,7 +207,6 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
     }
   };
 
-  const badge = checkEmail ? <MailIcon /> : <WaveIcon />;
   const title = t(
     user ? "auth.title.account" : checkEmail ? "auth.title.checkEmail" : mode === "login" ? "auth.title.login" : "auth.title.signup",
   );
@@ -284,9 +284,13 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
             </div>
           ) : (
             <>
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
-                {badge}
-              </div>
+              {checkEmail ? (
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
+                  <MailIcon />
+                </div>
+              ) : (
+                <Logo className="pt-1" />
+              )}
               <h2 className="mt-3 text-heading font-semibold text-ink">{title}</h2>
             </>
           )}
@@ -477,29 +481,6 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
         </div>
       </div>
     </div>
-  );
-}
-
-function WaveIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path
-        d="M2 12.5c1.4 0 1.4-2 2.8-2s1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M2 16.5c1.4 0 1.4-2 2.8-2s1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2 1.4-2 2.8-2 1.4 2 2.8 2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity="0.5"
-      />
-      <circle cx="14.5" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
   );
 }
 

@@ -36,6 +36,8 @@
   --sp-ink: #10262f;
   --sp-ink-2: #3b5866;
   --sp-ink-3: #4f6c79;
+  /* Onda del logo: blu notte sul chiaro, "schiuma" sullo scuro (i colori del marchio). */
+  --sp-logo-ink: #10262f;
 
   --sp-accent: #08728a;
   --sp-accent-soft: #0a7388;
@@ -68,6 +70,8 @@
     --sp-ink: #f4f7f8;
     --sp-ink-2: #a9c2cc;
     --sp-ink-3: #8eabb6;
+    /* Onda del logo: blu notte sul chiaro, "schiuma" sullo scuro (i colori del marchio). */
+    --sp-logo-ink: #f4f0e8;
 
     --sp-accent: #3ccbe3;
     --sp-accent-soft: #8fe3f1;
@@ -95,6 +99,8 @@
   --sp-ink: #f4f7f8;
   --sp-ink-2: #a9c2cc;
   --sp-ink-3: #8eabb6;
+  /* Onda del logo: blu notte sul chiaro, "schiuma" sullo scuro (i colori del marchio). */
+  --sp-logo-ink: #f4f0e8;
 
   --sp-accent: #3ccbe3;
   --sp-accent-soft: #8fe3f1;
@@ -121,6 +127,7 @@
   --color-ink: var(--sp-ink);
   --color-ink-2: var(--sp-ink-2);
   --color-ink-3: var(--sp-ink-3);
+  --color-logo-ink: var(--sp-logo-ink);
 
   --color-accent: var(--sp-accent);
   --color-accent-soft: var(--sp-accent-soft);

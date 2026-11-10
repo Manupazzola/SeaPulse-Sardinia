@@ -12,6 +12,8 @@ import type { Messages } from "./it";
  * offshore, cross-shore, glassy, Beginner, Surfer.
  */
 export const en: Messages = {
+  "app.name": "SeaPulse",
+
   // Traffic light (spot card)
   "risk.verde": "Green",
   "risk.giallo": "Yellow",
