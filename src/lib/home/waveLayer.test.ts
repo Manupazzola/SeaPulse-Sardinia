@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   renderFarWavePixels,
+  farWaveAlpha,
   renderWavePixels,
   arrowSites,
   coastTouchTester,
@@ -202,11 +203,25 @@ describe("dato mancante e area larga", () => {
     expect(alphaAt(far, far.area, 13.0, 40.0)).toBe(full); // Tirreno
     expect(alphaAt(far, far.area, 9.0, 40.0)).toBe(0); // sopra la Sardegna: tocca all'immagine vicina
     expect(alphaAt(near, SKY_BOUNDS, 9.0, 40.0)).toBe(full);
-    // nella fascia di passaggio le due opacità si completano (mai un doppione, mai un buco);
-    // la tolleranza è quella dei pixel: le due immagini non campionano negli stessi punti
+    // nella fascia di passaggio le due immagini, una sopra l'altra, danno l'opacità piena
+    // (mai un doppione, mai un anello più chiaro); la tolleranza è quella dei pixel:
+    // le due immagini non campionano negli stessi punti
     for (const lng of [7.4, 7.6, 7.8, 10.2, 10.4]) {
-      const sum = alphaAt(far, far.area, lng, 40.05) + alphaAt(near, SKY_BOUNDS, lng, 40.05);
-      expect(Math.abs(sum - full)).toBeLessThanOrEqual(12);
+      const a = alphaAt(near, SKY_BOUNDS, lng, 40.05) / 255;
+      const b = alphaAt(far, far.area, lng, 40.05) / 255;
+      expect(Math.abs((1 - (1 - a) * (1 - b)) * 255 - full)).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it("opacità della lontana: composta sopra la vicina dà sempre l'opacità piena", () => {
+    for (const alpha of [56, 100, 153]) {
+      expect(farWaveAlpha(alpha, 0)).toBe(alpha);
+      expect(farWaveAlpha(alpha, 1)).toBe(0);
+      for (const s of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const a = alpha / 255;
+        const composed = 1 - (1 - a * s) * (1 - farWaveAlpha(alpha, s) / 255);
+        expect(Math.abs(composed * 255 - alpha)).toBeLessThanOrEqual(0.6);
+      }
     }
   });
 });

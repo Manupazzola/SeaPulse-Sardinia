@@ -160,18 +160,33 @@ export function renderWavePixels(grid: WaveGrid, t: number, width: number) {
   );
 }
 
+/**
+ * Opacità della tela lontana nella fascia dove sfuma quella vicina.
+ * Due strati semitrasparenti non si sommano, si compongono: sopra un'immagine
+ * vicina con opacità `a·s`, la lontana deve avere `a·(1−s)/(1−a·s)` perché
+ * insieme diano esattamente `a`. Con `a·(1−s)` resterebbe un anello più
+ * trasparente (più satellite scuro) attorno all'area vicina.
+ */
+export function farWaveAlpha(alpha: number, nearFade: number): number {
+  if (nearFade >= 1) return 0;
+  const a = alpha / 255;
+  return Math.round((alpha * (1 - nearFade)) / (1 - a * nearFade));
+}
+
 /** Immagine "lontana": tutta l'area che la griglia copre davvero, con un buco
  *  sfumato dove c'è già l'immagine vicina (le due opacità si completano). */
 export function renderFarWavePixels(grid: WaveGrid, t: number) {
   const area = gridArea(grid);
-  const fade = areaFade(area);
   return {
     area,
     ...renderGridPixels(
       area,
       fieldImageWidth(area),
-      (lat, lng) => wavePixel(sampleGrid(grid, grid.heightM[t], lat, lng)),
-      (lat, lng) => fade(lat, lng) * (1 - skyFade(lat, lng)),
+      (lat, lng) => {
+        const px = wavePixel(sampleGrid(grid, grid.heightM[t], lat, lng));
+        return [px[0], px[1], px[2], farWaveAlpha(px[3], skyFade(lat, lng))];
+      },
+      areaFade(area),
     ),
   };
 }
