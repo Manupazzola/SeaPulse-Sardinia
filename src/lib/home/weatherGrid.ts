@@ -351,8 +351,7 @@ export function renderSkyPixels(grid: WeatherGrid, t: number, width: number) {
  * CONTINUA (scelta dell'autore, 06/11: il vento cambia molto da un punto
  * all'altro e le 4 fasce di prima lo nascondevano): il colore si sfuma nodo
  * per nodo tra i gradini qui sotto, famiglia lilla, mai verde/giallo/rosso
- * (quelli sono il semaforo). Oltre 30 kt resta il viola più scuro. Gli
- * stessi colori vanno sui cerchi zona (`windColorCss`, MapView.tsx).
+ * (quelli sono il semaforo). Oltre 30 kt resta il viola più scuro.
  */
 export const WIND_STOPS: [kt: number, rgb: Rgb][] = [
   [0, [238, 236, 250]], // #eeecfa
@@ -365,12 +364,6 @@ export const WIND_STOPS: [kt: number, rgb: Rgb][] = [
 ];
 
 export const windRgb = (kt: number): Rgb => interpolateStops(WIND_STOPS, Math.max(kt, 0));
-
-/** Colore CSS del vento a una velocità, per marker e legende. */
-export const windColorCss = (kt: number): string => {
-  const [r, g, b] = windRgb(kt);
-  return `rgb(${r} ${g} ${b})`;
-};
 
 /** Dentro la scala l'opacità sale con la velocità: calma quasi trasparente,
  *  vento forte pieno. */

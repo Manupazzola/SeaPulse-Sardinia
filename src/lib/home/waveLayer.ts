@@ -131,8 +131,7 @@ export function fillGaps(
 /**
  * Onde: intensità, NON rischio (palette Maestrale, design S1 06/11). Fasce in
  * metri invariate (vedi waveIntensity.ts), colori azzurro → indaco →
- * magenta, mai verde/giallo/rosso: quelli sono il semaforo. Gli stessi hex
- * colorano i cerchi zona (WAVE_INTENSITY_COLOR in MapView.tsx). Più onda =
+ * magenta, mai verde/giallo/rosso: quelli sono il semaforo. Più onda =
  * più pieno.
  */
 export const WAVE_BANDS: [maxM: number, rgb: [number, number, number]][] = [
