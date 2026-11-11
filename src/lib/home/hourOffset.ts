@@ -36,7 +36,14 @@ export function dayStartOffsets(max: number = FORECAST_HOURS, now: Date = new Da
 }
 
 /** Giorno di calendario sotto lo slider: da `start` (compreso) a `end` (escluso), con l'etichetta breve. */
-export type DaySegment = { start: number; end: number; label: string };
+export type DaySegment = {
+  start: number;
+  end: number;
+  /** "Oggi", "gio 17"… (vuoto se il tratto è troppo corto). */
+  label: string;
+  /** Solo il giorno della settimana ("gio"), per gli schermi stretti; "Oggi" resta. */
+  short: string;
+};
 
 /**
  * I giorni coperti dallo slider (ora italiana), per scrivere "Oggi gio ven…"
@@ -51,8 +58,10 @@ export function daySegments(max: number = FORECAST_HOURS, now: Date = new Date()
   for (let i = 0; i < starts.length - 1; i++) {
     const start = starts[i];
     const end = starts[i + 1];
-    const label = end - start >= minHours ? formatDayLabel(start, now) : "";
-    out.push({ start, end, label });
+    const fits = end - start >= minHours;
+    const label = fits ? formatDayLabel(start, now) : "";
+    const short = fits ? formatWeekdayLabel(start, now) : "";
+    out.push({ start, end, label, short });
   }
   return out;
 }
@@ -83,6 +92,13 @@ export function formatDayLabel(offset: number, now: Date = new Date()): string {
   const date = hourOffsetToDate(offset, now);
   if (dayKey(date) === dayKey(now)) return t("common.today");
   return `${weekdayInZone.format(date)} ${dayNumberInZone.format(date)}`;
+}
+
+/** Solo il giorno della settimana breve (ora italiana), "Oggi" per oggi, es. "ven". */
+export function formatWeekdayLabel(offset: number, now: Date = new Date()): string {
+  const date = hourOffsetToDate(offset, now);
+  if (dayKey(date) === dayKey(now)) return t("common.today");
+  return weekdayInZone.format(date);
 }
 
 /** Solo l'orario (ora italiana), es. "14:00" — usato dove il giorno è già nell'intestazione. */

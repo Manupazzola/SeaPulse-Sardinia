@@ -56,9 +56,11 @@ export function HourRange({ value, onChange, onPointerDown, className = "" }: Pr
         />
       </div>
       {/* Nomi dei giorni, ciascuno centrato nel suo tratto di barra; il
-          giorno scelto è in evidenza. */}
+          giorno scelto è in evidenza. Sul telefono un giorno è ~43 px di
+          barra: "gio 12" accanto a "Oggi" (che ha poche ore) si sovrapponeva
+          (segnalato dall'autore 11/11), quindi sotto 768 px solo "gio". */}
       <div aria-hidden className="relative h-3.5 select-none text-micro text-ink-3">
-        {segments.map(({ start, end, label }) =>
+        {segments.map(({ start, end, label, short }) =>
           label ? (
             <span
               key={start}
@@ -67,7 +69,8 @@ export function HourRange({ value, onChange, onPointerDown, className = "" }: Pr
               }`}
               style={{ left: at((start + end) / 2) }}
             >
-              {label}
+              <span className="md:hidden">{short}</span>
+              <span className="max-md:hidden">{label}</span>
             </span>
           ) : null,
         )}

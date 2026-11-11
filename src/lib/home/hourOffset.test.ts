@@ -82,7 +82,8 @@ describe("daySegments", () => {
   it("un segmento per giorno italiano, il primo 'Oggi', l'ultimo chiuso al limite", () => {
     // 14:35 UTC = 16:35 in Italia: oggi finisce fra 8 ore
     const segs = daySegments(168, NOW);
-    expect(segs[0]).toEqual({ start: 0, end: 8, label: "Oggi" });
+    expect(segs[0]).toEqual({ start: 0, end: 8, label: "Oggi", short: "Oggi" });
+    expect(segs[1].short).toBe("gio");
     expect(segs[1].start).toBe(8);
     expect(segs[1].end).toBe(32);
     expect(segs[1].label).toBe("gio 17"); // 17/09/2026 è un giovedì
@@ -93,7 +94,7 @@ describe("daySegments", () => {
   it("un pezzo di giorno troppo corto resta senza etichetta", () => {
     // 23:40 in Italia: di oggi resta 1 ora
     const segs = daySegments(168, new Date("2026-09-27T21:40:00Z"));
-    expect(segs[0]).toEqual({ start: 0, end: 1, label: "" });
+    expect(segs[0]).toEqual({ start: 0, end: 1, label: "", short: "" });
     expect(segs[1].label).toBe("lun 28");
   });
 });
