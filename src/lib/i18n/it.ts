@@ -55,6 +55,8 @@ export const it = {
   "wind.offshore": "offshore",
 
   // Avvisi (non cambiano il semaforo)
+  "zone.icon.wind": "{zone}: vento {label}",
+  "zone.icon.wave": "{zone}: onda {label}",
   "thunder.what": "Temporale",
   "thunder.whatHail": "Temporale con grandine",
   "thunder.nowSingle": "{what} previsto a quest'ora",

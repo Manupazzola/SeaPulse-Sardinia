@@ -53,6 +53,8 @@ export const en: Messages = {
   "wind.offshore": "offshore",
 
   // Warnings (they don't change the traffic light)
+  "zone.icon.wind": "{zone}: wind {label}",
+  "zone.icon.wave": "{zone}: wave {label}",
   "thunder.what": "Thunderstorm",
   "thunder.whatHail": "Thunderstorm with hail",
   "thunder.nowSingle": "{what} expected at this hour",
