@@ -17,7 +17,8 @@ import {
   imageCoordinates,
   imageHeight,
   imagePixel,
-  renderSkyPixels,
+  renderCloudPixels,
+  renderRainPixels,
   renderWindPixels,
   SKY_BOUNDS,
   SKY_IMAGE_COORDINATES,
@@ -69,7 +70,8 @@ const TEMPERATURE_INK = "rgb(255 255 255 / 0.78)";
  *  macchie" (colore = intensità, mai rischio) a qualunque zoom: i cerchi dei
  *  versanti e le iconcine lungo la costa non ci sono più (scelta dell'autore,
  *  10/11/2026); la grandezza si legge dai numeri sopra le macchie. */
-export type ZoneMode = "wind" | "wave" | "sky";
+/** Livelli della mappa: vento, mare, nuvole, pioggia (quattro dal 11/11). */
+export type ZoneMode = "wind" | "wave" | "cloud" | "rain";
 
 const GRID_SOURCE_ID = "grid-source";
 const GRID_LAYER_ID = "grid-layer";
@@ -724,11 +726,12 @@ export function MapView({
     };
 
     const apply = () => {
-      if (zoneMode === "sky" || zoneMode === "wind") {
+      if (zoneMode !== "wave") {
         const t = weatherGrid ? weatherGrid.times.indexOf(gridHour) : -1;
         if (!weatherGrid || t < 0) return clearAll();
-        if (zoneMode === "sky") {
-          showImage(toCanvas(renderSkyPixels(weatherGrid, t, GRID_IMAGE_WIDTH)).toDataURL(), SKY_IMAGE_COORDINATES);
+        if (zoneMode === "cloud" || zoneMode === "rain") {
+          const render = zoneMode === "cloud" ? renderCloudPixels : renderRainPixels;
+          showImage(toCanvas(render(weatherGrid, t, GRID_IMAGE_WIDTH)).toDataURL(), SKY_IMAGE_COORDINATES);
           clearArrows();
           return;
         }

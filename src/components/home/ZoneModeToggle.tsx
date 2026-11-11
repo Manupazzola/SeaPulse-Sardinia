@@ -30,14 +30,19 @@ const OPTIONS: {
 }[] = [
   { mode: "wind", label: "map.layer.wind", Icon: WindIcon },
   { mode: "wave", label: "map.layer.wave", Icon: WaveIcon },
-  { mode: "sky", label: "map.layer.sky", Icon: SkyIcon },
+  { mode: "cloud", label: "map.layer.cloud", Icon: CloudIcon },
+  { mode: "rain", label: "map.layer.rain", Icon: RainIcon },
 ];
 
+/** Nuvole e pioggia: i due livelli del cielo, solo per i registrati (`cloudsRain`). */
+export const isSkyMode = (mode: ZoneMode) => mode === "cloud" || mode === "rain";
+const isLocked = (mode: ZoneMode, loggedIn: boolean) => isSkyMode(mode) && !isFeatureUnlocked("cloudsRain", loggedIn);
+
 /**
- * Selettore del livello mappa (vento / mare / nuvole-pioggia): bottone
+ * Selettore del livello mappa (vento / mare / nuvole / pioggia): bottone
  * "livelli" compatto (36px, stesso trattamento di ThemeToggle — una pillola
  * larga finiva sopra lo slider orario sui telefoni) che apre verso l'alto
- * un menu verticale animato con le tre voci. Si chiude scegliendo, toccando
+ * un menu verticale animato con le quattro voci. Si chiude scegliendo, toccando
  * fuori o con Esc.
  */
 export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above }: Props) {
@@ -76,7 +81,7 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
   const choose = (m: ZoneMode) => {
     setOpen(false);
     if (m === mode) return;
-    if (m === "sky" && !isFeatureUnlocked("cloudsRain", loggedIn)) {
+    if (isLocked(m, loggedIn)) {
       pendingChange.current = setTimeout(onLoginRequest, CLOSE_MS);
       return;
     }
@@ -136,7 +141,7 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
               >
                 <Icon />
                 {t(label)}
-                {m === "sky" && !isFeatureUnlocked("cloudsRain", loggedIn) && (
+                {isLocked(m, loggedIn) && (
                   <span className="text-label text-ink-3">{t("map.layer.loginHint")}</span>
                 )}
               </button>
@@ -219,20 +224,27 @@ function WaveIcon() {
   );
 }
 
-function SkyIcon() {
+function CloudIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
       <path
-        d="M4.5 10h7a2.5 2.5 0 0 0 .3-4.98A3.5 3.5 0 0 0 5 5.6 2.2 2.2 0 0 0 4.5 10Z"
+        d="M4.5 12h7a2.5 2.5 0 0 0 .3-4.98A3.5 3.5 0 0 0 5 7.6 2.2 2.2 0 0 0 4.5 12Z"
         stroke="currentColor"
         strokeWidth="1.4"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function RainIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
       <path
-        d="M6 12l-.6 1.6M9 12l-.6 1.6M12 12l-.6 1.6"
+        d="M8 2.5c2.2 2.6 3.5 4.5 3.5 6.3a3.5 3.5 0 0 1-7 0c0-1.8 1.3-3.7 3.5-6.3Z"
         stroke="currentColor"
         strokeWidth="1.4"
-        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );

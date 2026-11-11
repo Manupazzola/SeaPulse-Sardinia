@@ -216,19 +216,29 @@ function interpolateStops(stops: [number, Rgb][], v: number): Rgb {
 
 const rainRgb = (mm: number): Rgb => interpolateStops(RAIN_STOPS, mm);
 
+/** Velo delle nuvole: bianco, opacità massima a cielo coperto. */
+export const CLOUD_RGB: Rgb = [236, 241, 246];
+export const CLOUD_MAX_ALPHA = 0.62;
+
 /**
- * Colore di un punto: nuvole come velo bianco (più coperto = più opaco),
- * pioggia colorata SOPRA il velo. Restituisce RGBA 0-255.
+ * Livello nuvole: velo bianco, più coperto = più opaco (0 % = trasparente).
+ * Restituisce RGBA 0-255.
  */
-export function skyPixel(cloudPct: number, precipMm: number): [number, number, number, number] {
-  const cloudA = Math.min(Math.max(cloudPct, 0), 100) / 100 * 0.62;
-  if (precipMm < RAIN_MIN_MM) return [236, 241, 246, Math.round(cloudA * 255)];
+export function cloudPixel(cloudPct: number): [number, number, number, number] {
+  const a = (Math.min(Math.max(cloudPct, 0), 100) / 100) * CLOUD_MAX_ALPHA;
+  return [...CLOUD_RGB, Math.round(a * 255)];
+}
+
+/**
+ * Livello pioggia: colore della scala RAIN_STOPS, trasparente sotto
+ * RAIN_MIN_MM; pioggia leggera un po' più trasparente, forte quasi piena.
+ * Dal 11/11 nuvole e pioggia sono due livelli separati (S2 del piano).
+ */
+export function rainPixel(precipMm: number): [number, number, number, number] {
+  if (!(precipMm >= RAIN_MIN_MM)) return [0, 0, 0, 0];
   const [r, g, b] = rainRgb(precipMm);
-  // pioggia leggera un po' più trasparente, forte quasi piena
-  const rainA = Math.min(0.55 + precipMm / 20, 0.85);
-  const a = rainA + cloudA * (1 - rainA);
-  const mix = (rc: number, cc: number) => Math.round((rc * rainA + cc * cloudA * (1 - rainA)) / a);
-  return [mix(r, 236), mix(g, 241), mix(b, 246), Math.round(a * 255)];
+  const a = Math.min(0.55 + precipMm / 20, 0.85);
+  return [r, g, b, Math.round(a * 255)];
 }
 
 const toRad = (d: number) => (d * Math.PI) / 180;
@@ -336,14 +346,14 @@ export function areaFade(area: Area): (lat: number, lng: number) => number {
   };
 }
 
-/** Nuvole e pioggia: solo sull'area vicina (attorno alla Sardegna), come sempre. */
-export function renderSkyPixels(grid: WeatherGrid, t: number, width: number) {
-  return renderGridPixels(
-    SKY_BOUNDS,
-    width,
-    (lat, lng) => skyPixel(sampleGrid(grid, grid.cloudPct[t], lat, lng), sampleGrid(grid, grid.precipMm[t], lat, lng)),
-    skyFade,
-  );
+/** Nuvole: solo sull'area vicina (attorno alla Sardegna), come sempre. */
+export function renderCloudPixels(grid: WeatherGrid, t: number, width: number) {
+  return renderGridPixels(SKY_BOUNDS, width, (lat, lng) => cloudPixel(sampleGrid(grid, grid.cloudPct[t], lat, lng)), skyFade);
+}
+
+/** Pioggia: solo sull'area vicina (attorno alla Sardegna), come sempre. */
+export function renderRainPixels(grid: WeatherGrid, t: number, width: number) {
+  return renderGridPixels(SKY_BOUNDS, width, (lat, lng) => rainPixel(sampleGrid(grid, grid.precipMm[t], lat, lng)), skyFade);
 }
 
 /**

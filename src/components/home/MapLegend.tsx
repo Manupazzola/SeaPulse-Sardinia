@@ -1,6 +1,6 @@
 "use client";
 
-import { RAIN_STOPS, WIND_STOPS } from "@/lib/home/weatherGrid";
+import { CLOUD_MAX_ALPHA, CLOUD_RGB, RAIN_STOPS, WIND_STOPS } from "@/lib/home/weatherGrid";
 import { WAVE_BANDS } from "@/lib/home/waveLayer";
 import { formatNumber, t } from "@/lib/i18n/t";
 
@@ -15,9 +15,39 @@ function Status({ loading, error }: Props) {
 const BOX =
   "w-[168px] rounded-lg border border-line bg-panel/90 px-2.5 py-2 text-label text-ink-2 shadow-[var(--sp-shadow-float)] backdrop-blur";
 
-/** Legenda compatta della pioggia (le nuvole si leggono da sole: velo
- *  bianco, più coperto = più bianco), sopra il selettore livello. */
-export function SkyLegend({ loading, error }: Props) {
+/** Scala della copertura nuvolosa, in %: le tacche della legenda. */
+const CLOUD_TICKS = [0, 25, 50, 75, 100];
+
+/** Legenda delle nuvole: velo bianco da trasparente (sereno) a pieno
+ *  (coperto), sopra il selettore livello. Stessi colore e opacità della tela. */
+export function CloudLegend({ loading, error }: Props) {
+  if (loading || error) {
+    return (
+      <div className={BOX}>
+        <Status loading={loading} error={error} />
+      </div>
+    );
+  }
+  const [r, g, b] = CLOUD_RGB;
+  const gradient = `linear-gradient(to right, rgb(${r} ${g} ${b} / 0), rgb(${r} ${g} ${b} / ${CLOUD_MAX_ALPHA}))`;
+  return (
+    <div className={BOX}>
+      <div className="mb-0.5">{t("legend.cloud")}</div>
+      {/* Il velo si vede solo sopra qualcosa: sotto c'è il blu del mare della foto. */}
+      <div className="h-2 rounded-sm bg-[#2a5a7a]">
+        <div className="h-full rounded-sm" style={{ background: gradient }} />
+      </div>
+      <div className="tabular mt-0.5 flex justify-between text-ink-3">
+        {CLOUD_TICKS.map((pct) => (
+          <span key={pct}>{formatNumber(pct)}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Legenda compatta della pioggia, sopra il selettore livello. */
+export function RainLegend({ loading, error }: Props) {
   if (loading || error) {
     return (
       <div className={BOX}>

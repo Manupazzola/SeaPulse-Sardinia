@@ -6,8 +6,8 @@ import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { TopSpotsPill } from "@/components/home/TopSpotsPill";
 import { HourSlider, HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "@/components/home/HourSlider";
-import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
-import { SkyLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
+import { isSkyMode, ZoneModeToggle } from "@/components/home/ZoneModeToggle";
+import { CloudLegend, RainLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
 import { SpotSheet, type SheetView } from "@/components/home/SpotSheet";
 import { SessionPill } from "@/components/home/SessionPill";
 import { ThemeToggle } from "@/components/home/ThemeToggle";
@@ -47,7 +47,7 @@ export default function Home() {
     if (userId && !seenUserId) setZoneMode("wave");
   }
   // Uscendo dall'account il livello nuvole/pioggia (solo registrati) torna al vento.
-  const zoneMode: ZoneMode = !user && chosenZoneMode === "sky" ? "wind" : chosenZoneMode;
+  const zoneMode: ZoneMode = !user && isSkyMode(chosenZoneMode) ? "wind" : chosenZoneMode;
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
   const profileState = useProfile(user);
   const session = useSession(user);
@@ -64,7 +64,7 @@ export default function Home() {
     [],
   );
   // Vento e nuvole usano la stessa griglia: una sola richiesta per entrambi.
-  const grid = useWeatherGrid(zoneMode === "sky" || zoneMode === "wind");
+  const grid = useWeatherGrid(zoneMode !== "wave");
   const waves = useWaveLayer(zoneMode === "wave");
 
   const handleSpotClick = useCallback((spot: HomeSpot) => {
@@ -166,8 +166,10 @@ export default function Home() {
           loggedIn={!!user}
           onLoginRequest={() => setAuthOpen(true)}
           above={
-            zoneMode === "sky" ? (
-              <SkyLegend loading={grid.loading} error={grid.error} />
+            zoneMode === "cloud" ? (
+              <CloudLegend loading={grid.loading} error={grid.error} />
+            ) : zoneMode === "rain" ? (
+              <RainLegend loading={grid.loading} error={grid.error} />
             ) : zoneMode === "wind" ? (
               <WindLegend loading={grid.loading} error={grid.error} />
             ) : (

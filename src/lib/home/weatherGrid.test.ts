@@ -11,10 +11,12 @@ import {
   hoursFrom,
   packSeries,
   unpackSeries,
-  renderSkyPixels,
+  cloudPixel,
+  rainPixel,
+  renderCloudPixels,
+  renderRainPixels,
   renderWindPixels,
   sampleGrid,
-  skyPixel,
   windArrowFeatures,
   windPixel,
   GRID_LATS,
@@ -52,31 +54,55 @@ describe("sampleGrid", () => {
   });
 });
 
-describe("skyPixel", () => {
-  it("cielo sereno e asciutto = trasparente", () => {
-    expect(skyPixel(0, 0)[3]).toBe(0);
+describe("cloudPixel", () => {
+  it("cielo sereno = trasparente, coperto = velo pieno", () => {
+    expect(cloudPixel(0)[3]).toBe(0);
+    expect(cloudPixel(100)[3]).toBe(Math.round(0.62 * 255));
   });
-  it("più nuvole = velo più opaco", () => {
-    expect(skyPixel(100, 0)[3]).toBeGreaterThan(skyPixel(30, 0)[3]);
+  it("più nuvole = velo più opaco, bianco sempre", () => {
+    expect(cloudPixel(100)[3]).toBeGreaterThan(cloudPixel(30)[3]);
+    expect(cloudPixel(30).slice(0, 3)).toEqual(cloudPixel(100).slice(0, 3));
   });
-  it("sotto 0.1 mm la pioggia non si disegna", () => {
-    expect(skyPixel(0, 0.05)).toEqual(skyPixel(0, 0));
-  });
-  it("pioggia forte più opaca e più viola di quella leggera", () => {
-    const light = skyPixel(0, 0.2);
-    const heavy = skyPixel(0, 15);
-    expect(heavy[3]).toBeGreaterThan(light[3]);
-    expect(heavy[1]).toBeLessThan(light[1] - 80); // molto meno verde: da azzurro a viola
+  it("valori fuori scala vengono tagliati a 0–100", () => {
+    expect(cloudPixel(-20)).toEqual(cloudPixel(0));
+    expect(cloudPixel(140)).toEqual(cloudPixel(100));
   });
 });
 
-describe("renderSkyPixels", () => {
-  it("produce un'immagine RGBA della larghezza chiesta, con bordo sfumato", () => {
+describe("rainPixel", () => {
+  it("asciutto o sotto 0.1 mm = trasparente, anche con NaN", () => {
+    expect(rainPixel(0)[3]).toBe(0);
+    expect(rainPixel(0.05)[3]).toBe(0);
+    expect(rainPixel(NaN)[3]).toBe(0);
+  });
+  it("pioggia forte più opaca e più viola di quella leggera", () => {
+    const light = rainPixel(0.2);
+    const heavy = rainPixel(15);
+    expect(light[3]).toBeGreaterThan(0);
+    expect(heavy[3]).toBeGreaterThan(light[3]);
+    expect(heavy[1]).toBeLessThan(light[1] - 80); // molto meno verde: da azzurro a viola
+  });
+  it("la pioggia non dipende dalle nuvole: niente velo bianco mescolato", () => {
+    expect(rainPixel(1).slice(0, 3)).toEqual([74, 163, 240]);
+  });
+});
+
+describe("renderCloudPixels / renderRainPixels", () => {
+  it("nuvole: immagine RGBA della larghezza chiesta, con bordo sfumato", () => {
     const g = makeGrid(() => 100, () => 0);
-    const { data, height } = renderSkyPixels(g, 0, 40);
+    const { data, height } = renderCloudPixels(g, 0, 40);
     expect(data.length).toBe(40 * height * 4);
     const centre = ((Math.floor(height / 2) * 40 + 20) * 4) + 3;
     expect(data[3]).toBeLessThan(data[centre]); // angolo sfumato, centro pieno
+  });
+  it("pioggia: ignora le nuvole, disegna solo i mm", () => {
+    const g = makeGrid(() => 100, () => 0);
+    const dry = renderRainPixels(g, 0, 40);
+    expect(Array.from(dry.data).every((v) => v === 0)).toBe(true);
+    const wet = makeGrid(() => 0, () => 5);
+    const { data, height } = renderRainPixels(wet, 0, 40);
+    const centre = ((Math.floor(height / 2) * 40 + 20) * 4) + 3;
+    expect(data[centre]).toBeGreaterThan(0);
   });
 });
 
