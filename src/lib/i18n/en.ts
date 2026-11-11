@@ -141,6 +141,9 @@ export const en: Messages = {
   "geo.allow": "Allow",
   "geo.dismiss": "No thanks",
   "slider.open": "Open the hour slider",
+  "slider.dragHint": "Drag to pick day and hour",
+  "slider.backToNow": "Back to now",
+  "slider.nowChip": "Now",
   "slider.forecast": "Forecast",
   "slider.aria": "Forecast hour",
 

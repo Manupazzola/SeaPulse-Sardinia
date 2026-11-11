@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { dayStartOffsets, FORECAST_HOURS, formatHourLabel } from "@/lib/home/hourOffset";
+import { formatHourLabel } from "@/lib/home/hourOffset";
 import { t } from "@/lib/i18n/t";
+import { HOUR_OFFSET_MAX, HOUR_OFFSET_MIN, HourRange } from "./HourRange";
+import { NowChip } from "./NowChip";
+
+export { HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "./HourRange";
 
 type Props = {
   hourOffset: number;
@@ -12,10 +16,8 @@ type Props = {
   onExpandedChange?: (expanded: boolean) => void;
 };
 
-const MIN = 0;
-const MAX = FORECAST_HOURS;
-export const HOUR_OFFSET_MIN = MIN;
-export const HOUR_OFFSET_MAX = MAX;
+const MIN = HOUR_OFFSET_MIN;
+const MAX = HOUR_OFFSET_MAX;
 /** Dopo tanto silenzio la pillola si richiude da sola: non deve restare
  * aperta a coprire la mappa se l'utente si dimentica di chiuderla. */
 const AUTO_COLLAPSE_MS = 3500;
@@ -73,13 +75,12 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
     latest.current = hourOffset;
   }, [hourOffset]);
 
-  const step = (delta: number) => {
-    latest.current = Math.min(MAX, Math.max(MIN, latest.current + delta));
+  const step = (delta: number) => jump(latest.current + delta);
+  const jump = (h: number) => {
+    latest.current = Math.min(MAX, Math.max(MIN, h));
     onChange(latest.current);
     scheduleCollapse();
   };
-
-  const progress = ((hourOffset - MIN) / (MAX - MIN)) * 100;
 
   return (
     <div ref={rootRef} className="mx-auto flex items-center justify-center">
@@ -115,41 +116,26 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
             </StepButton>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2 px-0.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
                 <span className="type-overline font-medium text-ink-3">{t("slider.forecast")}</span>
-                <span className="tabular text-caption font-semibold text-ink">
-                  {formatHourLabel(hourOffset)}
-                  {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">{t("common.now")}</span>}
+                <span className="flex items-center gap-1.5">
+                  <span className="tabular text-caption font-semibold text-ink">
+                    {formatHourLabel(hourOffset)}
+                    {hourOffset === 0 && <span className="pl-1 font-normal text-ink-3">{t("common.now")}</span>}
+                  </span>
+                  {/* Tap per tornare ad adesso (S4): compare solo quando serve. */}
+                  <NowChip hourOffset={hourOffset} onClick={() => jump(0)} size="sm" />
                 </span>
               </div>
-              {/* Tacche a ogni cambio di giorno: con 7 giorni un'ora è ~1,5px di
-                  barra sul telefono, così si vede almeno dove inizia ogni giornata.
-                  Posizione = centro del pallino (18px) a quell'ora. */}
-              <div className="relative">
-                {dayStartOffsets(MAX).map((h) => (
-                  <span
-                    key={h}
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-ink-3/60"
-                    style={{ left: `calc(9px + ${(h - MIN) / (MAX - MIN)} * (100% - 18px))` }}
-                  />
-                ))}
-                <input
-                  type="range"
-                  min={MIN}
-                  max={MAX}
-                  step={1}
-                  value={hourOffset}
-                  onChange={(e) => {
-                    onChange(Number(e.target.value));
-                    scheduleCollapse();
-                  }}
-                  onPointerDown={expand}
-                  className="sp-range w-full"
-                  style={{ "--sp-progress": `${progress}%` } as React.CSSProperties}
-                  aria-label={t("slider.aria")}
-                />
-              </div>
+              <HourRange
+                value={hourOffset}
+                onChange={(h) => {
+                  latest.current = h;
+                  onChange(h);
+                  scheduleCollapse();
+                }}
+                onPointerDown={expand}
+              />
             </div>
 
             <StepButton label={t("common.hourNext")} disabled={hourOffset >= MAX} onClick={() => step(1)}>

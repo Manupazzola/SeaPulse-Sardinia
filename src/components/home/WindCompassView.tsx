@@ -21,9 +21,10 @@ type Props = {
    *  la pillola fluttuante coprirebbe i dati (page.tsx la nasconde). */
   hourOffset: number;
   onHourStep: (delta: number) => void;
+  onHourChange: (hourOffset: number) => void;
 };
 
-export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hourOffset, onHourStep }: Props) {
+export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hourOffset, onHourStep, onHourChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
 
@@ -110,7 +111,12 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
             </div>
 
             {variant === "sheet" && (
-              <HourStepper hourOffset={hourOffset} onStep={onHourStep} className="border-t border-line px-2 py-2" />
+              <HourStepper
+                hourOffset={hourOffset}
+                onStep={onHourStep}
+                onChange={onHourChange}
+                className="border-t border-line px-2 py-2"
+              />
             )}
           </div>
         </div>

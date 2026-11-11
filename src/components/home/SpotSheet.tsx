@@ -109,8 +109,10 @@ type Props = {
   /** Avvisato a ogni cambio di vista (e "main" alla chiusura): nel dettaglio
    *  orario la pagina nasconde lo slider, lì non serve. */
   onViewChange?: (view: SheetView) => void;
-  /** − / + dell'ora dentro la vista vento (solo telefono, vedi WindCompassView). */
+  /** − / + dell'ora dentro la scheda e la vista vento (solo telefono). */
   onHourStep: (delta: number) => void;
+  /** Salto diretto a un'ora: barra trascinabile e "Adesso" (solo telefono). */
+  onHourChange: (hourOffset: number) => void;
 };
 
 export function SpotSheet({
@@ -125,6 +127,7 @@ export function SpotSheet({
   session,
   onViewChange,
   onHourStep,
+  onHourChange,
 }: Props) {
   const [view, setView] = useState<SheetView>("main");
   // punto (lat,lng) la cui tessera di dettaglio (zoom 16) manca: si ripiega sullo zoom 15
@@ -178,6 +181,7 @@ export function SpotSheet({
         variant={variant}
         hourOffset={hourOffset}
         onHourStep={onHourStep}
+        onHourChange={onHourChange}
       />
     );
   }
@@ -207,6 +211,7 @@ export function SpotSheet({
         <HourStepper
           hourOffset={hourOffset}
           onStep={onHourStep}
+          onChange={onHourChange}
           className="mx-4 mt-3 rounded-xl border border-line bg-card/70 px-1.5 py-1.5"
         />
       )}

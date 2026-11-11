@@ -35,6 +35,28 @@ export function dayStartOffsets(max: number = FORECAST_HOURS, now: Date = new Da
   return out;
 }
 
+/** Giorno di calendario sotto lo slider: da `start` (compreso) a `end` (escluso), con l'etichetta breve. */
+export type DaySegment = { start: number; end: number; label: string };
+
+/**
+ * I giorni coperti dallo slider (ora italiana), per scrivere "Oggi gio ven…"
+ * sotto la traccia: ogni segmento va da una mezzanotte all'altra, il primo
+ * parte da adesso e l'ultimo finisce a `max`. Etichette: "Oggi", poi il
+ * giorno della settimana breve. Un pezzo di giorno più corto di `minHours`
+ * resta senza etichetta (non ci starebbe).
+ */
+export function daySegments(max: number = FORECAST_HOURS, now: Date = new Date(), minHours = 6): DaySegment[] {
+  const starts = [0, ...dayStartOffsets(max, now), max];
+  const out: DaySegment[] = [];
+  for (let i = 0; i < starts.length - 1; i++) {
+    const start = starts[i];
+    const end = starts[i + 1];
+    const label = end - start >= minHours ? formatDayLabel(start, now) : "";
+    out.push({ start, end, label });
+  }
+  return out;
+}
+
 /** Inizio dell'ora UTC corrente (i dati in cache sono su timestamp orari esatti). */
 export function currentHourStart(now: Date = new Date()): Date {
   const d = new Date(now);

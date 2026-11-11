@@ -143,6 +143,7 @@ export default function Home() {
           session={user ? session : undefined}
           onViewChange={setSheetView}
           onHourStep={stepHour}
+          onHourChange={setHourOffset}
         />
       )}
 

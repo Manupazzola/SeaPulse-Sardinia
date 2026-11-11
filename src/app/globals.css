@@ -306,10 +306,12 @@ body {
 }
 
 /* --- Slider orario: traccia sottile, thumb da strumento -------------------- */
+/* Area di tocco alta 28px e pollice da 22px (S4, 11/11): si trascina col
+   pollice senza mancarlo; THUMB_PX in HourRange.tsx deve restare uguale. */
 .sp-range {
   appearance: none;
   width: 100%;
-  height: 20px;
+  height: 28px;
   background: transparent;
 }
 
@@ -339,9 +341,9 @@ body {
 
 .sp-range::-webkit-slider-thumb {
   appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
   border-radius: 999px;
   background: var(--sp-panel);
   border: 3px solid var(--sp-accent);
@@ -350,8 +352,8 @@ body {
 }
 
 .sp-range::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: var(--sp-panel);
   border: 3px solid var(--sp-accent);

@@ -149,6 +149,9 @@ export const it = {
   "geo.allow": "Consenti",
   "geo.dismiss": "No grazie",
   "slider.open": "Apri lo slider dell'ora",
+  "slider.dragHint": "Trascina per scegliere giorno e ora",
+  "slider.backToNow": "Torna ad adesso",
+  "slider.nowChip": "Adesso",
   "slider.forecast": "Previsione",
   "slider.aria": "Ora della previsione",
 
