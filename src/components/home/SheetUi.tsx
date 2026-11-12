@@ -22,9 +22,11 @@ export function SheetShell({
   scroll?: boolean;
   variant?: "sheet" | "panel";
 }) {
+  // 88dvh (era 78, S3 "5 secondi" 12/11/2026): nel primo schermo della scheda spot devono
+  // stare semafori, frase, affidabilità e le quattro metriche; in cima resta una striscia di mappa.
   const shell =
     variant === "sheet"
-      ? "absolute inset-x-0 bottom-0 z-20 max-h-[78dvh] rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]"
+      ? "absolute inset-x-0 bottom-0 z-20 max-h-[88dvh] rounded-t-2xl border-t border-line bg-panel shadow-[0_-12px_40px_rgb(0_0_0/0.55)]"
       : "absolute inset-y-0 left-0 z-20 w-[400px] border-r border-line bg-panel shadow-[12px_0_40px_rgb(0_0_0/0.35)]";
   // Con una scheda "sheet" aperta la pillola dell'ora è nascosta (page.tsx:
   // l'ora si cambia dentro la scheda), quindi in fondo non serve più

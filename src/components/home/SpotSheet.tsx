@@ -343,21 +343,56 @@ export function SpotSheet({
             )}
           </div>
 
+          {/* Affidabilità in alto (S3 "5 secondi", 12/11/2026): insieme a semafori e frase
+              dice quanto fidarsi, quindi sta nel primo schermo e non in fondo. Solo
+              informativa, testo neutro: non usa i colori del rischio e non cambia i semafori.
+              Orizzonte + accordo sul vento (S2). Le onde (Copernicus vs WAM) hanno uno scarto
+              fisso da capire prima con le prove sul campo (decisione dell'autore 24/10); i
+              dati restano nel DB. Aperta a tutti: mai dietro SoftLock (spotSheetOpen.test.ts). */}
+          <Card padded={false} className="px-3 py-2">
+            <WithInfo term="affidabilita">
+              {(infoButton) => (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 type-eyebrow text-ink-3">
+                    {t("sheet.reliability")}
+                    {infoButton}
+                  </span>
+                  <span
+                    className="flex items-center gap-2"
+                    aria-label={t("sheet.reliability.aria", { level: t(`reliability.${data.reliability}`) })}
+                  >
+                    <span className="flex gap-0.5" aria-hidden>
+                      {[1, 2, 3].map((i) => (
+                        <span
+                          key={i}
+                          className={`h-1 w-3.5 rounded-full ${
+                            i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
+                          }`}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-small font-semibold text-ink" aria-hidden>
+                      {t(`reliability.${data.reliability}`)}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </WithInfo>
+            <WithInfo term="accordo">
+              {(infoButton) => (
+                <p className="mt-1 flex items-center gap-1.5 text-caption leading-snug text-ink-2">
+                  {forecastConfidence(data.agreement.wind, data.reliability).text}
+                  {infoButton}
+                </p>
+              )}
+            </WithInfo>
+          </Card>
+
           {data.thunder && <ThunderAlertCard alert={data.thunder} hourOffset={hourOffset} />}
           {data.rain ? (
             <RainAlertCard alert={data.rain} hourOffset={hourOffset} />
           ) : (
             data.lightRain && <RainAlertCard alert={data.lightRain} hourOffset={hourOffset} />
-          )}
-
-          {daySun && (
-            <p className="tabular flex items-center justify-center gap-3 text-caption text-ink-2">
-              <span>{t("common.sunrise", { time: daySun.sunrise })}</span>
-              <span className="text-ink-3" aria-hidden>
-                ·
-              </span>
-              <span>{t("common.sunset", { time: daySun.sunset })}</span>
-            </p>
           )}
 
           {/* Dati principali: label → valore → unità → contesto */}
@@ -407,6 +442,16 @@ export function SpotSheet({
               />
             </SoftLock>
           </section>
+
+          {daySun && (
+            <p className="tabular flex items-center justify-center gap-3 text-caption text-ink-2">
+              <span>{t("common.sunrise", { time: daySun.sunrise })}</span>
+              <span className="text-ink-3" aria-hidden>
+                ·
+              </span>
+              <span>{t("common.sunset", { time: daySun.sunset })}</span>
+            </p>
+          )}
 
           {data.seaCondition && (
             <Card padded={false} className="px-3 py-2">
@@ -464,41 +509,7 @@ export function SpotSheet({
           )}
 
           <div className="border-t border-line pt-3">
-            <WithInfo term="affidabilita">
-              {(infoButton) => (
-                <footer className="flex items-center justify-between text-label text-ink-3">
-                  <span className="flex items-center gap-1.5">
-                    {t("sheet.reliability")}
-                    {infoButton}
-                    <span
-                      className="flex gap-0.5"
-                      aria-label={t("sheet.reliability.aria", { level: t(`reliability.${data.reliability}`) })}
-                    >
-                      {[1, 2, 3].map((i) => (
-                        <span
-                          key={i}
-                          className={`h-1 w-3.5 rounded-full ${
-                            i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
-                          }`}
-                        />
-                      ))}
-                    </span>
-                  </span>
-                  {modelStatus.updatedAgo && <span className="tabular">{modelStatus.updatedAgo}</span>}
-                </footer>
-              )}
-            </WithInfo>
-            {/* solo informativo, testo neutro: non usa i colori del rischio e non cambia i semafori.
-                Orizzonte + accordo sul vento (S2). Le onde (Copernicus vs WAM) hanno uno scarto fisso
-                da capire prima con le prove sul campo (decisione dell'autore 24/10); i dati restano nel DB. */}
-            <WithInfo term="accordo">
-              {(infoButton) => (
-                <p className="mt-1.5 flex items-center gap-1.5 text-label text-ink-2">
-                  {forecastConfidence(data.agreement.wind, data.reliability).text}
-                  {infoButton}
-                </p>
-              )}
-            </WithInfo>
+            {modelStatus.updatedAgo && <p className="tabular text-label text-ink-3">{modelStatus.updatedAgo}</p>}
             {/* citazione obbligatoria delle fonti dati (CC BY 4.0 / dati aperti), vedi credits.ts */}
             <p className="mt-2 text-micro leading-snug text-ink-3">
               {t("sheet.credits.prefix")}{" "}
