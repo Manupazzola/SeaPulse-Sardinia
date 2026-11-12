@@ -100,10 +100,17 @@ const FEATHER_LAYERS: StyleSpecification["layers"] = Array.from({ length: FEATHE
   paint: { "fill-color": LAND, "fill-opacity": FEATHER_OPACITY, "fill-antialias": false },
 }));
 
+/**
+ * Licenza dell'ortofoto letta alla fonte il 12/11/2026: la scheda di metadati della Regione
+ * (R_SARDEG:62acc7a3-be56-4123-a90e-d41f28d6787f, "Mosaico delle Ortofoto del Rilievo Aereo
+ * costiero Anno 2022") indica CC BY 4.0. La CC BY chiede paternità, link alla licenza e
+ * l'indicazione delle modifiche: per questo la dicitura dice "ritagliata e ricompressa".
+ * NON è l'ortofoto AGEA 2022 (livello Mosaico_2022_GB): quella è solo per fini istituzionali.
+ */
 const SENTINEL_ATTRIBUTION =
   'Contains modified <a href="https://sentinels.copernicus.eu/" target="_blank" rel="noopener">Copernicus Sentinel</a> data 2025-2026';
 const ORTHO_ATTRIBUTION =
-  'Ortofoto costa 2022 © <a href="https://www.sardegnageoportale.it/" target="_blank" rel="noopener">Regione Autonoma della Sardegna</a> (CC BY 4.0)';
+  'Ortofoto costa 2022 © <a href="https://www.sardegnageoportale.it/" target="_blank" rel="noopener">Regione Autonoma della Sardegna</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener">CC BY 4.0</a>, ritagliata e ricompressa)';
 
 const HALO = { "text-halo-color": "rgba(6, 16, 24, 0.75)", "text-halo-width": 1.4, "text-halo-blur": 0.3 } as const;
 const NAME: ExpressionSpecification = ["coalesce", ["get", "name:it"], ["get", "name"]];
