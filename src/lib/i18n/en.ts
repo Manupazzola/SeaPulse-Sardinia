@@ -173,6 +173,7 @@ export const en: Messages = {
   "sheet.reliability": "Reliability",
   "sheet.reliability.aria": "Reliability {level}",
   "sheet.credits.prefix": "Weather and sea data:",
+  "sheet.credits.link": "Sources and licences",
   "sheet.howWeCalculate": "How we calculate the traffic light →",
   "sheet.session.alreadyActive": "You already have a session in progress at {spot}.",
   "sheet.session.start": "I'm going in the water",

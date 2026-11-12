@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ui/Logo";
-import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS } from "@/lib/home/credits";
+import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS, SOURCES_PATH } from "@/lib/home/credits";
 import { ASINARA_SHIELDING_BANDS, ASINARA_UNSHIELDED_FACTOR } from "@/lib/engine/shielding";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
 import { WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
@@ -129,7 +129,10 @@ export default function ComeCalcoliamoPage() {
                 </a>
               </span>
             ))}
-            . {DATA_LICENSE_TEXT}
+            . {DATA_LICENSE_TEXT}{" "}
+            <Link href={SOURCES_PATH} className="underline">
+              Elenco completo e licenze
+            </Link>
           </p>
         </Section>
 

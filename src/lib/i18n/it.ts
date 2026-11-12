@@ -181,6 +181,7 @@ export const it = {
   "sheet.reliability": "Affidabilità",
   "sheet.reliability.aria": "Affidabilità {level}",
   "sheet.credits.prefix": "Dati meteo e mare:",
+  "sheet.credits.link": "Fonti e licenze",
   "sheet.howWeCalculate": "Come calcoliamo il semaforo →",
   "sheet.session.alreadyActive": "Hai già una sessione in corso a {spot}.",
   "sheet.session.start": "Sto entrando in acqua",

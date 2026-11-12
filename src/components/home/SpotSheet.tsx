@@ -28,7 +28,7 @@ import { HourStepper } from "./HourStepper";
 import { RainAlertCard } from "./RainAlertCard";
 import { ThunderAlertCard } from "./ThunderAlertCard";
 import { WithInfo } from "./InfoTip";
-import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT } from "@/lib/home/credits";
+import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import { useModelStatus } from "@/lib/home/useModelStatus";
@@ -510,18 +510,13 @@ export function SpotSheet({
 
           <div className="border-t border-line pt-3">
             {modelStatus.updatedAgo && <p className="tabular text-label text-ink-3">{modelStatus.updatedAgo}</p>}
-            {/* citazione obbligatoria delle fonti dati (CC BY 4.0 / dati aperti), vedi credits.ts */}
+            {/* Fonti in forma corta (12/11/2026): le diciture complete richieste dalle licenze sono
+                nell'attribuzione della mappa e nella pagina /fonti, vedi credits.ts */}
             <p className="mt-2 text-micro leading-snug text-ink-3">
-              {t("sheet.credits.prefix")}{" "}
-              {DATA_CREDITS.map((c, i) => (
-                <span key={c.label}>
-                  {i > 0 && ", "}
-                  <a href={c.url} target="_blank" rel="noopener" className="underline hover:text-ink-2">
-                    {c.label}
-                  </a>
-                </span>
-              ))}
-              . {DATA_LICENSE_TEXT} {MODEL_HORIZONS_TEXT}
+              {t("sheet.credits.prefix")} {DATA_CREDITS_SHORT}.{" "}
+              <Link href={SOURCES_PATH} className="underline hover:text-ink-2">
+                {t("sheet.credits.link")}
+              </Link>
             </p>
             <Link href="/come-calcoliamo" className="mt-2 inline-block text-caption font-medium text-accent hover:underline">
               {t("sheet.howWeCalculate")}
