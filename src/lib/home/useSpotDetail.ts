@@ -13,6 +13,7 @@ import { RAIN_LOOKAHEAD_HOURS, lightRainNotice, rainAlert, type RainAlert } from
 import { THUNDER_LOOKAHEAD_HOURS, thunderAlert, type ThunderAlert } from "@/lib/engine/thunderstorm";
 import { evaluateThreshold } from "@/lib/engine/thresholds";
 import { capReason } from "@/lib/engine/spotLevelCap";
+import { redWindReason } from "./redReason";
 import { nothingToSurfReason, type NothingToSurfReason } from "@/lib/engine/computeSurfRisk";
 import type { MessageKey } from "@/lib/i18n/t";
 import { isFeatureUnlocked } from "./featureGates";
@@ -58,6 +59,8 @@ export type LevelVerdict = {
   vetoTriggered: boolean;
   capReason: MessageKey | null;
   nothingToSurf: NothingToSurfReason | null;
+  /** Rosso con vento rosso: etichetta del vento (redReason.ts), null = nessuna. */
+  windReason: MessageKey | null;
 };
 
 export type SpotDetailState = {
@@ -193,24 +196,33 @@ export function useSpotDetail(
         (_, i) => mmByTime.get(new Date(hourOffsetToTimestamp(hourOffset + i)).getTime()) ?? null,
       );
 
+      // Colore del vento dalle soglie del DB: serve alla frase e all'etichetta del rosso.
+      const windColor =
+        windSpeedKt !== null && windClassification !== null
+          ? computeWindColor(thresholdsRes.data ?? [], windClassification, windSpeedKt)
+          : null;
+
       const riskRows = riskRes.data ?? [];
       const verdicts = Object.fromEntries(
         SURF_LEVELS.map((level) => {
           const row = riskRows.find((r) => r.level_code === level);
+          if (!row || row.is_missing || !row.color) return [level, null];
+          const color = row.color as RiskColor;
+          const nothingToSurf = color === "rosso" ? nothingToSurfReason(row.veto_reason) : null;
+          // stesso vento della riga di rischio (cron): il tetto si riconosce da qui
+          const cap =
+            windSpeedKt !== null && windDirectionDeg !== null && color === "rosso"
+              ? capReason(spotRes.data.slug, level, { speedKt: windSpeedKt, directionDeg: windDirectionDeg })
+              : null;
           return [
             level,
-            row && !row.is_missing && row.color
-              ? {
-                  color: row.color as RiskColor,
-                  vetoTriggered: row.veto_triggered ?? false,
-                  nothingToSurf: row.color === "rosso" ? nothingToSurfReason(row.veto_reason) : null,
-                  // stesso vento della riga di rischio (cron): il tetto si riconosce da qui
-                  capReason:
-                    windSpeedKt !== null && windDirectionDeg !== null && row.color === "rosso"
-                      ? capReason(spotRes.data.slug, level, { speedKt: windSpeedKt, directionDeg: windDirectionDeg })
-                      : null,
-                }
-              : null,
+            {
+              color,
+              vetoTriggered: row.veto_triggered ?? false,
+              nothingToSurf,
+              capReason: cap,
+              windReason: redWindReason({ color, nothingToSurf, capReason: cap, windColor, windClassification }),
+            },
           ];
         }),
       ) as ByLevel<LevelVerdict | null>;
@@ -227,9 +239,9 @@ export function useSpotDetail(
         seaCondition !== null &&
         waveHeightM !== null &&
         windSpeedKt !== null &&
-        windClassification !== null
+        windClassification !== null &&
+        windColor !== null
       ) {
-        const windColor = computeWindColor(thresholdsRes.data ?? [], windClassification, windSpeedKt);
         const skyUnlocked = isFeatureUnlocked("cloudsRain", loggedIn);
         summaryPhrase = buildSummaryPhrase({
           seaCondition,

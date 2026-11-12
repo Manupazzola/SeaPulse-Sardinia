@@ -264,6 +264,7 @@ export function SpotSheet({
                                 {verdict.vetoTriggered && <Tag tone="danger">{t("risk.veto")}</Tag>}
                                 {verdict.nothingToSurf && <Tag>{t(`risk.nothing.${verdict.nothingToSurf}`)}</Tag>}
                                 {verdict.capReason && <Tag tone="danger">{t(verdict.capReason)}</Tag>}
+                                {verdict.windReason && <Tag tone="danger">{t(verdict.windReason)}</Tag>}
                               </>
                             ) : (
                               <span className="text-caption text-ink-3">—</span>

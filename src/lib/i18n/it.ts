@@ -28,6 +28,10 @@ export const it = {
   "risk.nothing.mare_piatto": "mare piatto",
   "risk.nothing.periodo_corto": "periodo troppo corto",
   "risk.cap.correnteForte": "corrente estremamente forte", // testo dell'autore, 29/10/2026
+  // perché il rosso, quando è il vento: testi approvati dall'autore, 12/11/2026
+  "risk.reason.windOnshore": "vento forte da mare",
+  "risk.reason.windOffshore": "vento forte da terra: ti porta al largo",
+  "risk.reason.windCrossShore": "vento forte laterale",
 
   // Frase riassuntiva: descrive il mare, il giudizio sta nel semaforo
   "summary.flatGlassy": "Mare piatto e a specchio.",
