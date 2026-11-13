@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { SURF_LEVELS, type ByLevel } from "./surfLevel";
 import { classifyWind } from "@/lib/engine/wind";
@@ -89,7 +89,7 @@ export function useSpotDetail(
     if (spotId === null) return;
 
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
     const forecastTime = hourOffsetToTimestamp(hourOffset);
 
     (async () => {

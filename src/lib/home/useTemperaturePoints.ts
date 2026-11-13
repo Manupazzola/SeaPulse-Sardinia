@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { INPUT_LIMITS } from "@/lib/engine/inputValidity";
 import type { TemperatureMeasure } from "@/lib/supabase/enums";
@@ -43,7 +43,7 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const supabase = createClient();
+      const supabase = createPublicClient();
       const { data } = await supabase
         .from("temperature_points")
         .select("id, slug, name, lat, lng, grid_cell_id, measure");
@@ -69,7 +69,7 @@ export function useTemperaturePoints(hourOffset: number): TemperaturePoint[] | n
     if (!pointsBase || pointsBase.length === 0) return;
     let cancelled = false;
     (async () => {
-      const supabase = createClient();
+      const supabase = createPublicClient();
       const forecastTime = hourOffsetToTimestamp(hourOffset);
       const waterCellIds = [
         ...new Set(pointsBase.filter((p) => p.measure === "acqua").map((p) => p.gridCellId)),

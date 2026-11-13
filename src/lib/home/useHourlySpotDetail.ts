@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { classifyWind } from "@/lib/engine/wind";
 import { computeTrend, type Trend } from "./trend";
@@ -54,7 +54,7 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
   useEffect(() => {
     if (spotId === null) return;
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
 
     const offsets: number[] = [];
     for (let h = 0; h <= WINDOW_HOURS; h += STEP_HOURS) offsets.push(h);

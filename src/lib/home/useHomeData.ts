@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { isThunderstorm } from "@/lib/engine/thunderstorm";
 import type { SpotVisibility } from "@/lib/supabase/enums";
@@ -67,7 +67,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
 
     (async () => {
       const [spotsRes, zonesRes] = await Promise.all([
@@ -124,7 +124,7 @@ export function useHomeData(hourOffset: number): HomeDataState {
   useEffect(() => {
     if (!zonesBase || zonesBase.length === 0) return;
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
     const forecastTime = hourOffsetToTimestamp(hourOffset);
     const gridCellIds = [...new Set(zonesBase.map((z) => z.gridCellId))];
 
@@ -153,6 +153,9 @@ export function useHomeData(hourOffset: number): HomeDataState {
         setError(marineRes.error.message);
         return;
       }
+
+      // richiesta riuscita: un errore di un'ora precedente non deve restare a schermo
+      setError(null);
 
       const windRowByCell = new Map(windRes.data.map((r) => [r.grid_cell_id, r]));
       const nextWind = new Map<

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import type { RiskColor } from "@/lib/supabase/enums";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
 import { WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
@@ -67,7 +67,7 @@ function loadLiveData(): Promise<State> {
 }
 
 async function fetchLiveData(): Promise<State> {
-  const supabase = createClient();
+  const supabase = createPublicClient();
   const [b, w, s] = await Promise.all([
         supabase
           .from("thresholds")

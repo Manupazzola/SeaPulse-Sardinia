@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
 import { SURF_LEVELS } from "./surfLevel";
 import { rankTopSpotsCombined, TOP_SPOTS_LOOKAHEAD_HOURS, type CombinedTopSpot } from "@/lib/engine/topSpots";
@@ -31,7 +31,7 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
     const times = Array.from({ length: TOP_SPOTS_LOOKAHEAD_HOURS + 1 }, (_, i) =>
       new Date(hourOffsetToTimestamp(hourOffset + i)).getTime(),
     );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
 
 export type WindNowData = {
@@ -34,7 +34,7 @@ export function useWindNow(spotId: number | null, hourOffset: number): WindNowSt
   useEffect(() => {
     if (spotId === null) return;
     let cancelled = false;
-    const supabase = createClient();
+    const supabase = createPublicClient();
     const forecastTime = hourOffsetToTimestamp(hourOffset);
 
     (async () => {
