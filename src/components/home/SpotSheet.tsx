@@ -31,7 +31,10 @@ import { WithInfo } from "./InfoTip";
 import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
-import { useModelStatus } from "@/lib/home/useModelStatus";
+import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
+import { useOfflineNotice } from "@/lib/home/useOnline";
+import { RiskDot } from "@/components/ui/RiskDot";
+import { LoadError, Notice } from "@/components/ui/Notice";
 import { formatFixed, t, tParts, type MessageKey } from "@/lib/i18n/t";
 
 export type SheetView = "main" | "hourly" | "satellite" | "reviews";
@@ -64,10 +67,10 @@ function withViewTransition(update: () => void) {
 
 /** Status palette: il colore non è mai solo — porta sempre simbolo + etichetta
  *  + significato ("condizioni adatte", mai "sicuro": decisione dell'autore, 31/10/2026). */
-const SEMAFORO: Record<RiskColor, { color: string; symbol: string; label: MessageKey; meaning: MessageKey }> = {
-  verde: { color: "var(--color-risk-green)", symbol: "✓", label: "risk.verde", meaning: "risk.verde.meaning" },
-  giallo: { color: "var(--color-risk-amber)", symbol: "!", label: "risk.giallo", meaning: "risk.giallo.meaning" },
-  rosso: { color: "var(--color-risk-red)", symbol: "✕", label: "risk.rosso", meaning: "risk.rosso.meaning" },
+const SEMAFORO: Record<RiskColor, { label: MessageKey; meaning: MessageKey }> = {
+  verde: { label: "risk.verde", meaning: "risk.verde.meaning" },
+  giallo: { label: "risk.giallo", meaning: "risk.giallo.meaning" },
+  rosso: { label: "risk.rosso", meaning: "risk.rosso.meaning" },
 };
 
 const RELIABILITY_DOTS: Record<ForecastReliability, number> = { alta: 3, media: 2, bassa: 1 };
@@ -94,6 +97,8 @@ type Props = {
   spotId: number;
   spotName: string;
   detail: SpotDetailState;
+  /** Stato dell'ultimo giro della pipeline (bollettino, dati fermi, ripiego): letto una volta sola in page.tsx. */
+  modelStatus: ModelStatusInfo;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
   /** Determina il gate freemium (vedi featureGates.ts): nuvole/pioggia solo
@@ -119,6 +124,7 @@ export function SpotSheet({
   spotId,
   spotName,
   detail,
+  modelStatus,
   hourOffset,
   loggedIn,
   onLoginRequest,
@@ -149,7 +155,9 @@ export function SpotSheet({
   const bestWindow = useBestWindow(spotId);
   // alba e tramonto del giorno guardato sullo slider (calcolati, ora italiana)
   const daySun = windNow.data ? daySunLabels(windNow.data.lat, windNow.data.lng, hourOffset) : null;
-  const modelStatus = useModelStatus();
+  const offlineNotice = useOfflineNotice();
+  // senza rete conta quello: non sappiamo più nemmeno se i dati sono vecchi
+  const statusNotice = offlineNotice ?? modelStatus.staleNotice;
   // anteprima: le 2 più recenti; la vista completa carica a pagine solo quando aperta
   const reviewsPreview = useSpotReviews(spotId, 2);
   const reviewsAll = useSpotReviews(view === "reviews" ? spotId : null, 20);
@@ -218,7 +226,14 @@ export function SpotSheet({
 
       {/* con dati già a schermo (stesso spot, altra ora) niente "Carico…": restano finché arrivano i nuovi */}
       {loading && !data && <p className="px-4 py-6 text-body text-ink-3">{t("common.loadingData")}</p>}
-      {error && <p className="px-4 py-6 text-body text-risk-red-ink">{t("common.dataUnavailable", { error })}</p>}
+      {error && (
+        <LoadError className="px-4 py-6" title={t("common.dataUnavailable")} detail={error} note={t("error.noLight")} />
+      )}
+
+      {/* Offline o dati fermi: in alto, sopra i semafori a cui si riferisce. Solo informativo:
+          i semafori non cambiano. Neutro, non usa i colori del rischio. Con un errore di
+          caricamento tace: lo dice già il messaggio sopra. */}
+      {statusNotice && !error && <Notice kind={offlineNotice ? "offline" : "stale"} text={statusNotice} className="mx-4 mt-3" />}
 
       {!error && data?.isMissing && (
         <p className="mx-4 my-4 rounded-xl border border-risk-amber/35 bg-risk-amber/10 px-4 py-3 text-body text-ink-2">
@@ -250,13 +265,7 @@ export function SpotSheet({
                             </span>
                             {verdict ? (
                               <>
-                                <span
-                                  aria-hidden
-                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-label font-bold text-on-risk"
-                                  style={{ backgroundColor: SEMAFORO[verdict.color].color }}
-                                >
-                                  {SEMAFORO[verdict.color].symbol}
-                                </span>
+                                <RiskDot color={verdict.color} />
                                 <span className="text-small font-semibold uppercase tracking-[0.08em] text-ink">
                                   {t(SEMAFORO[verdict.color].label)}
                                 </span>
@@ -267,7 +276,7 @@ export function SpotSheet({
                                 {verdict.windReason && <Tag tone="danger">{t(verdict.windReason)}</Tag>}
                               </>
                             ) : (
-                              <span className="text-caption text-ink-3">—</span>
+                              <span className="text-caption text-ink-3">— {t("common.noData")}</span>
                             )}
                           </li>
                         );
@@ -492,13 +501,6 @@ export function SpotSheet({
           {modelStatus.fallbackNotice && (
             <p role="status" className="rounded-xl border border-line px-3 py-2 text-caption leading-snug text-ink-2">
               <span className="font-semibold text-ink">{t("sheet.fallback.title")}</span> {modelStatus.fallbackNotice}
-            </p>
-          )}
-          {/* dati fermi: solo informativo, i semafori non cambiano. Neutro, non usa i colori del rischio. */}
-          {modelStatus.staleNotice && (
-            <p role="status" className="rounded-xl border border-line px-3 py-2 text-caption leading-snug text-ink-2">
-              <span className="font-semibold text-ink">{modelStatus.staleNotice.split(":")[0]}</span>:
-              {modelStatus.staleNotice.slice(modelStatus.staleNotice.indexOf(":") + 1)}
             </p>
           )}
           {(modelStatus.bulletin || modelStatus.processed) && (

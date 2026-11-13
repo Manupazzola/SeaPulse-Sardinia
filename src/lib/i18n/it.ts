@@ -106,7 +106,18 @@ export const it = {
   // Comuni
   "common.loading": "Carico…",
   "common.loadingData": "Carico i dati…",
-  "common.dataUnavailable": "Dati non disponibili: {error}",
+  "common.dataUnavailable": "Dati non disponibili",
+  "common.noData": "dato non disponibile",
+
+  // Stati di errore e di rete (design S4, 13/11/2026). Il titolo dice cosa manca,
+  // queste frasi dicono perché e cosa fare. Mai il testo tecnico dell'errore.
+  "error.online": "Non siamo riusciti a caricarli: riprova tra poco.",
+  "error.offline": "Sei offline: torna in rete e riprova.",
+  "error.retry": "Riprova",
+  "error.noLight": "Senza dati non mostriamo nessun semaforo.",
+  "offline.since":
+    "Sei offline dalle {time}: quello che vedi è stato caricato prima e non si aggiorna finché non torni in rete.",
+  "offline.unknown": "Sei offline: quello che vedi è stato caricato prima e non si aggiorna finché non torni in rete.",
   "common.wait": "Un attimo…",
   "common.close": "Chiudi",
   "common.cancel": "Annulla",
@@ -132,7 +143,6 @@ export const it = {
 
   // Pagina principale e mappa
   "home.error.title": "Dati non disponibili",
-  "home.error.body": "non riesco a caricare il meteo-mare al momento: {error}",
   "map.loading": "Carico la mappa…",
   "map.layer.wind": "Vento",
   "map.layer.wave": "Mare",
@@ -147,7 +157,7 @@ export const it = {
   "legend.wind": "Vento kt",
   "legend.wave": "Onda m",
   "legend.loading": "Carico il meteo…",
-  "legend.error": "Meteo non disponibile: {error}",
+  "legend.error": "Meteo non disponibile",
   "theme.toggle": "Tema chiaro/scuro: segue il sole, la tua scelta vale fino alla prossima alba o al prossimo tramonto",
   "account.button.user": "Il tuo account",
   "account.button.guest": "Accedi o registrati",
@@ -164,7 +174,7 @@ export const it = {
   // Top spot
   "topSpots.title": "Top spot",
   "topSpots.loading": "Cerco gli spot migliori…",
-  "topSpots.error": "Classifica non disponibile: {error}",
+  "topSpots.error": "Classifica non disponibile",
   "topSpots.expertsOnly": "· esperti",
   "topSpots.lastsFor": "Resta così per",
   "topSpots.hours": "{hours}h",
@@ -174,7 +184,8 @@ export const it = {
   "sheet.kind.surf": "Spot surf",
   "sheet.close": "Chiudi scheda spot",
   "sheet.back": "Torna alla scheda spot",
-  "sheet.missingHour": "Dato non disponibile per quest'ora.",
+  "sheet.missingHour":
+    "Per quest'ora manca un dato del modello: niente semaforo, per non mostrarne uno inventato. Prova un'ora vicina.",
   "sheet.windPhoto.aria": "Apri la vista satellitare del vento",
   "sheet.windPhoto.title": "Vento — apri la vista satellitare",
   "sheet.seaCondition": "Condizione mare",
@@ -286,7 +297,7 @@ export const it = {
   "reviews.loading": "Carico le recensioni…",
   "reviews.empty": "Ancora nessuna recensione: lasciane una quando chiudi la tua sessione qui.",
   "reviews.subtitle": "Recensioni · {count} in totale",
-  "reviews.error": "Recensioni non disponibili: {error}",
+  "reviews.error": "Recensioni non disponibili",
   "reviews.loadMore": "Carica altre recensioni",
   "reviews.you": "(tu)",
   "reviews.sessions.one": "1 sessione",

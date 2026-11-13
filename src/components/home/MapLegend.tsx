@@ -2,12 +2,13 @@
 
 import { CLOUD_MAX_ALPHA, CLOUD_RGB, RAIN_STOPS, WIND_STOPS } from "@/lib/home/weatherGrid";
 import { WAVE_BANDS } from "@/lib/home/waveLayer";
+import { LoadError } from "@/components/ui/Notice";
 import { formatNumber, t } from "@/lib/i18n/t";
 
 type Props = { loading: boolean; error: string | null };
 
 function Status({ loading, error }: Props) {
-  if (error) return <p className="text-risk-red-ink">{t("legend.error", { error })}</p>;
+  if (error) return <LoadError compact title={t("legend.error")} detail={error} />;
   if (loading) return <p>{t("legend.loading")}</p>;
   return null;
 }

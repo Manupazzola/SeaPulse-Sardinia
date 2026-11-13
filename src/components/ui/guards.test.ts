@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { RISK_SYMBOL } from "./RiskDot";
 
 /**
  * Guardie del design S2 sui componenti dell'interfaccia (home + componenti
@@ -50,6 +51,20 @@ function hardcodedTexts(file: string): string[] {
 describe("testi dell'interfaccia nel catalogo", () => {
   it.each(FILES)("%s non scrive testi a mano", (file) => {
     expect(hardcodedTexts(file)).toEqual([]);
+  });
+});
+
+describe("semaforo: mai il colore da solo (design S4)", () => {
+  // Il colore del rischio come fondo pieno vive solo in RiskDot, che ci mette sopra ✓ ! ✕.
+  // Restano liberi: le tinte (`bg-risk-red/15`), i bordi, i testi `-ink` e il giallo del
+  // fulmine sulla mappa, che ha già la sua icona.
+  it.each(FILES.filter((f) => !f.endsWith("RiskDot.tsx")))("%s non usa verde o rosso pieni senza simbolo", (file) => {
+    const code = readFileSync(join(ROOT, file), "utf8");
+    expect(code.match(/var\(--color-risk-(green|red)\)|\bbg-risk-(green|amber|red)\b(?!\/)/g) ?? []).toEqual([]);
+  });
+
+  it("RiskDot ha un simbolo diverso per ogni colore", () => {
+    expect(new Set(Object.values(RISK_SYMBOL)).size).toBe(3);
   });
 });
 

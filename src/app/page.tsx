@@ -5,6 +5,9 @@ import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { TopSpotsPill } from "@/components/home/TopSpotsPill";
+import { StatusBanner } from "@/components/home/StatusBanner";
+import { LoadError } from "@/components/ui/Notice";
+import { useModelStatus } from "@/lib/home/useModelStatus";
 import { HourSlider, HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "@/components/home/HourSlider";
 import { isSkyMode, ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { CloudLegend, RainLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
@@ -53,6 +56,8 @@ export default function Home() {
   const session = useSession(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
+  // stato dell'ultimo giro della pipeline: una richiesta sola, usata dall'avviso sulla mappa e dalla scheda spot
+  const modelStatus = useModelStatus();
   // Pillola dell'ora nascosta con una scheda spot aperta:
   // - nel dettaglio orario (copre già i 7 giorni da adesso, l'ora scelta lì non conta)
   //   e nelle recensioni (non dipendono dall'ora);
@@ -123,10 +128,18 @@ export default function Home() {
         </div>
       )}
 
+      {/* Offline o dati fermi: sotto la fascia dei bottoni (più giù finché c'è la domanda sulla posizione).
+          Con una scheda spot aperta tace: lo stesso avviso è dentro la scheda, sopra i semafori. */}
+      {!selectedSpot && (
+        <StatusBanner
+          staleNotice={modelStatus.staleNotice}
+          className={`absolute inset-x-3 z-10 mx-auto max-w-md ${geo.status === "idle" ? "top-32" : "top-14"}`}
+        />
+      )}
+
       {error && (
-        <div className="absolute inset-x-3 bottom-3 z-10 rounded-xl border border-risk-red/40 bg-panel/95 px-4 py-3 text-body text-ink-2 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
-          <span className="font-semibold text-risk-red-ink">{t("home.error.title")}</span> —{" "}
-          {t("home.error.body", { error })}
+        <div className="absolute inset-x-3 bottom-24 z-10 mx-auto max-w-md rounded-xl border border-line bg-panel/95 px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.45)] backdrop-blur">
+          <LoadError title={t("home.error.title")} detail={error} note={t("error.noLight")} />
         </div>
       )}
 
@@ -135,6 +148,7 @@ export default function Home() {
           spotId={selectedSpot.id}
           spotName={selectedSpot.name}
           detail={spotDetail}
+          modelStatus={modelStatus}
           hourOffset={hourOffset}
           loggedIn={!!user}
           onLoginRequest={() => setAuthOpen(true)}

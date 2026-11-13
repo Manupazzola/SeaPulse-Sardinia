@@ -5,6 +5,7 @@ import { formatDayLabel, formatTimeLabel } from "@/lib/home/hourOffset";
 import { isHeavyEnergy } from "@/lib/engine/energy";
 import { SheetShell, SheetHeader } from "./SheetUi";
 import { LightningIcon } from "./ThunderAlertCard";
+import { LoadError } from "@/components/ui/Notice";
 import { formatFixed, t } from "@/lib/i18n/t";
 
 /**
@@ -46,7 +47,7 @@ export function HourlyDetailView({ spotName, detail, onBack, variant = "sheet" }
 
       {detail.loading && <p className="px-4 pb-6 text-body text-ink-3">{t("common.loadingData")}</p>}
       {detail.error && (
-        <p className="px-4 pb-6 text-body text-risk-red-ink">{t("common.dataUnavailable", { error: detail.error })}</p>
+        <LoadError className="px-4 pb-6" title={t("common.dataUnavailable")} detail={detail.error} />
       )}
 
       {!detail.loading && !detail.error && (

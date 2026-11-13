@@ -4,6 +4,7 @@ import { useState } from "react";
 import { APP_TIME_ZONE } from "@/lib/home/hourOffset";
 import { crowdLevelLabel } from "@/lib/home/crowdLevel";
 import type { ReportReason, SpotReview, SpotReviewsState } from "@/lib/home/useSpotReviews";
+import { LoadError } from "@/components/ui/Notice";
 import { intlLocale, t, type MessageKey } from "@/lib/i18n/t";
 import { Card, SectionTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -215,7 +216,7 @@ export function ReviewsView({
         onBack={onBack}
       />
       <div className="sp-scroll min-h-0 overflow-y-auto px-4 pb-4">
-        {state.error && <p className="py-4 text-body text-risk-red-ink">{t("reviews.error", { error: state.error })}</p>}
+        {state.error && <LoadError className="py-4" title={t("reviews.error")} detail={state.error} />}
         <ul className="flex flex-col gap-4 pt-1">
           {state.reviews.map((r) => (
             <ReviewItem key={r.id} review={r} onReport={loggedIn ? state.report : undefined} />

@@ -5,12 +5,9 @@ import type { HomeSpot } from "@/lib/home/useHomeData";
 import { formatHourLabel } from "@/lib/home/hourOffset";
 import { useTopSpots } from "@/lib/home/useTopSpots";
 import { TOP_SPOTS_LOOKAHEAD_HOURS } from "@/lib/engine/topSpots";
+import { RiskDot } from "@/components/ui/RiskDot";
+import { LoadError } from "@/components/ui/Notice";
 import { formatFixed, t } from "@/lib/i18n/t";
-
-const DOT: Record<"verde" | "giallo", string> = {
-  verde: "var(--color-risk-green)",
-  giallo: "var(--color-risk-amber)",
-};
 
 type Props = {
   spots: HomeSpot[] | null;
@@ -76,7 +73,7 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot }: Props) {
           {loading ? (
             <p className="px-1 py-3 text-caption text-ink-3">{t("topSpots.loading")}</p>
           ) : error ? (
-            <p className="px-1 py-3 text-caption text-risk-red-ink">{t("topSpots.error", { error })}</p>
+            <LoadError className="px-1 py-3" title={t("topSpots.error")} detail={error} />
           ) : entries.length === 0 ? (
             <p className="px-1 py-3 text-small leading-snug text-ink-2">{t("topSpots.none")}</p>
           ) : (
@@ -99,11 +96,7 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot }: Props) {
                       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-card-2"
                     >
                       <span className="tabular w-3 text-small font-semibold text-ink-3">{i + 1}</span>
-                      <span
-                        aria-label={t(`risk.${entry.color}`)}
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: DOT[entry.color] }}
-                      />
+                      <RiskDot color={entry.color} size="sm" labelled />
                       <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
                         {spot.name}
                         {/* buono solo per chi ha esperienza: non deve sembrare adatto a chi comincia */}

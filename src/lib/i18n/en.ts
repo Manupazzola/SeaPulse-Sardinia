@@ -98,7 +98,16 @@ export const en: Messages = {
   // Common
   "common.loading": "Loading…",
   "common.loadingData": "Loading data…",
-  "common.dataUnavailable": "Data unavailable: {error}",
+  "common.dataUnavailable": "Data unavailable",
+  "common.noData": "no data",
+
+  "error.online": "We couldn't load it: try again shortly.",
+  "error.offline": "You're offline: get back online and try again.",
+  "error.retry": "Try again",
+  "error.noLight": "Without data we don't show any traffic light.",
+  "offline.since":
+    "You've been offline since {time}: what you see was loaded earlier and won't update until you're back online.",
+  "offline.unknown": "You're offline: what you see was loaded earlier and won't update until you're back online.",
   "common.wait": "Just a moment…",
   "common.close": "Close",
   "common.cancel": "Cancel",
@@ -123,7 +132,6 @@ export const en: Messages = {
 
   // Home and map
   "home.error.title": "Data unavailable",
-  "home.error.body": "I can't load the weather and sea data right now: {error}",
   "map.loading": "Loading the map…",
   "map.layer.wind": "Wind",
   "map.layer.wave": "Sea",
@@ -138,7 +146,7 @@ export const en: Messages = {
   "legend.wind": "Wind kt",
   "legend.wave": "Waves m",
   "legend.loading": "Loading the weather…",
-  "legend.error": "Weather unavailable: {error}",
+  "legend.error": "Weather unavailable",
   "theme.toggle": "Light/dark theme: follows the sun, your choice lasts until the next sunrise or sunset",
   "account.button.user": "Your account",
   "account.button.guest": "Sign in or sign up",
@@ -155,7 +163,7 @@ export const en: Messages = {
   // Top spots
   "topSpots.title": "Top spots",
   "topSpots.loading": "Looking for the best spots…",
-  "topSpots.error": "Ranking unavailable: {error}",
+  "topSpots.error": "Ranking unavailable",
   "topSpots.expertsOnly": "· experts",
   "topSpots.lastsFor": "Stays like this for",
   "topSpots.hours": "{hours}h",
@@ -165,7 +173,8 @@ export const en: Messages = {
   "sheet.kind.surf": "Surf spot",
   "sheet.close": "Close spot card",
   "sheet.back": "Back to the spot card",
-  "sheet.missingHour": "No data for this hour.",
+  "sheet.missingHour":
+    "The model is missing a value for this hour: no traffic light, rather than a made-up one. Try a nearby hour.",
   "sheet.windPhoto.aria": "Open the satellite wind view",
   "sheet.windPhoto.title": "Wind — open the satellite view",
   "sheet.seaCondition": "Sea state",
@@ -277,7 +286,7 @@ export const en: Messages = {
   "reviews.loading": "Loading reviews…",
   "reviews.empty": "No reviews yet: leave one when you end your session here.",
   "reviews.subtitle": "Reviews · {count} in total",
-  "reviews.error": "Reviews unavailable: {error}",
+  "reviews.error": "Reviews unavailable",
   "reviews.loadMore": "Load more reviews",
   "reviews.you": "(you)",
   "reviews.sessions.one": "1 session",

@@ -2,6 +2,7 @@
 
 import { useInfoTip } from "@/components/home/InfoTip";
 import type { GlossaryKey } from "@/lib/home/glossary";
+import { t } from "@/lib/i18n/t";
 
 /**
  * Tile dato: etichetta → valore → unità → contesto, con il valore come unico
@@ -34,7 +35,13 @@ export function Metric({
         {info && tip.button}
       </span>
       <span className="mt-1 flex items-baseline gap-1">
-        <span className="text-value font-semibold text-ink">{value}</span>
+        {/* "—" = dato mancante: lo dice anche al lettore di schermo e al passaggio del mouse */}
+        <span
+          className="text-value font-semibold text-ink"
+          {...(value === "—" ? { "aria-label": t("common.noData"), title: t("common.noData") } : {})}
+        >
+          {value}
+        </span>
         <span className="text-small leading-none text-ink-2">{unit}</span>
       </span>
       {context && (
