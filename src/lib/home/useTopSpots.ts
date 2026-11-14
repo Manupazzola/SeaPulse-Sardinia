@@ -39,31 +39,35 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
 
     (async () => {
       setState((s) => ({ ...s, loading: true, error: null }));
-      const [riskRes, waveRes] = await Promise.all([
-        supabase
-          .from("forecast_risk")
-          .select("spot_id, level_code, forecast_time, color, score")
-          .eq("sport_id", "surf")
-          .eq("is_missing", false)
-          .not("spot_id", "is", null)
-          .in("level_code", [...SURF_LEVELS])
-          .gte("forecast_time", hourOffsetToTimestamp(hourOffset))
-          .lte("forecast_time", hourOffsetToTimestamp(hourOffset + TOP_SPOTS_LOOKAHEAD_HOURS)),
+      // Una richiesta per ora: PostgREST taglia le risposte a 1000 righe senza dirlo, e
+      // 7 ore × 2 livelli × 70+ spot le superano (classifica sbagliata in silenzio).
+      const [waveRes, ...riskResults] = await Promise.all([
         supabase
           .from("spot_forecast_derived")
           .select("spot_id, swell_effective_height_m")
           .eq("forecast_time", hourOffsetToTimestamp(hourOffset)),
+        ...times.map((_, i) =>
+          supabase
+            .from("forecast_risk")
+            .select("spot_id, level_code, forecast_time, color, score")
+            .eq("sport_id", "surf")
+            .eq("is_missing", false)
+            .not("spot_id", "is", null)
+            .in("level_code", [...SURF_LEVELS])
+            .eq("forecast_time", hourOffsetToTimestamp(hourOffset + i)),
+        ),
       ]);
       if (cancelled) return;
-      const error = riskRes.error?.message ?? waveRes.error?.message ?? null;
+      const error = riskResults.find((r) => r.error)?.error?.message ?? waveRes.error?.message ?? null;
       if (error) {
         setState({ loading: false, error, top: null, key: hourOffset });
         return;
       }
+      const riskRows = riskResults.flatMap((r) => r.data ?? []);
 
       const waveBySpot = new Map((waveRes.data ?? []).map((r) => [r.spot_id, r.swell_effective_height_m]));
       const rowsFor = (level: string) =>
-        (riskRes.data ?? [])
+        riskRows
           .filter((r) => r.level_code === level && r.spot_id !== null)
           .map((r) => ({
             spotId: r.spot_id as number,

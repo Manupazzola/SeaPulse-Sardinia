@@ -6,6 +6,7 @@ import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
 import { windSeaExposure } from "@/lib/engine/windSea";
+import { swellCoverageOrNull } from "@/lib/engine/swellCoverage";
 import { capRiskColor } from "@/lib/engine/spotLevelCap";
 import { computeSurfHour, type SurfSpotConfig } from "@/lib/engine/computeSurfRisk";
 import { validSurfInput, waveRiseTooFast } from "@/lib/engine/inputValidity";
@@ -57,7 +58,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
       const spotRes = await supabase
         .from("spots")
         .select(
-          "slug, lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, grid_cell_id",
+          "slug, lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage, grid_cell_id",
         )
         .eq("id", spotId)
         .single();
@@ -112,6 +113,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
         swellWindowWraps: spot.swell_window_wraps,
         bottomType: spot.bottom_type,
         hasAsinaraShielding: spot.has_asinara_shielding,
+        swellCoverage: swellCoverageOrNull(spot.swell_coverage),
         windSeaExposure: windSeaExposure(spot.slug),
       };
       const thresholdRows: ThresholdRow[] = (thresholdsRes.data ?? []).map((r) => ({

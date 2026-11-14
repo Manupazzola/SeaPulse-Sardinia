@@ -798,6 +798,7 @@ export type Database = {
           name: string
           notes: string | null
           slug: string
+          swell_coverage: Json | null
           swell_window_label: string
           swell_window_max_deg: number
           swell_window_min_deg: number
@@ -818,6 +819,7 @@ export type Database = {
           name: string
           notes?: string | null
           slug: string
+          swell_coverage?: Json | null
           swell_window_label: string
           swell_window_max_deg: number
           swell_window_min_deg: number
@@ -838,6 +840,7 @@ export type Database = {
           name?: string
           notes?: string | null
           slug?: string
+          swell_coverage?: Json | null
           swell_window_label?: string
           swell_window_max_deg?: number
           swell_window_min_deg?: number

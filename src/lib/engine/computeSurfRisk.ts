@@ -1,5 +1,6 @@
 import { classifyWind } from "./wind";
 import { effectiveSwellHeight } from "./shielding";
+import { swellCoverageFactor } from "./swellCoverage";
 import { perceivedWaveHeight } from "./bottomMultiplier";
 import { waveEnergyKj } from "./energy";
 import { seaCondition } from "./seaCondition";
@@ -31,6 +32,8 @@ export type SurfSpotConfig = {
   swellWindowWraps: boolean;
   bottomType: string;
   hasAsinaraShielding: boolean;
+  /** Copertura per direzione (72 fattori, vedi swellCoverage.ts). Se c'è, sostituisce la tabella dell'Asinara. */
+  swellCoverage?: readonly number[] | null;
   /** Quota di mare di vento che arriva a riva (0/assente = solo swell). Vedi windSea.ts. */
   windSeaExposure?: number;
 };
@@ -112,11 +115,9 @@ export function computeSurfHour(
   );
   const swellForSpot = withinWindow ? input.swellWaveHeightM : 0;
 
-  const swellEffectiveHeightM = effectiveSwellHeight(
-    swellForSpot,
-    input.swellWaveDirectionDeg,
-    config.hasAsinaraShielding,
-  );
+  const swellEffectiveHeightM = config.swellCoverage
+    ? swellForSpot * swellCoverageFactor(config.swellCoverage, input.swellWaveDirectionDeg)
+    : effectiveSwellHeight(swellForSpot, input.swellWaveDirectionDeg, config.hasAsinaraShielding);
   // Mare di vento (solo spot con esposizione tarata): somma in energia allo swell.
   // L'altezza mostrata, la soglia onda e il piatto usano il totale; energia e
   // rapporto di qualità restano sul solo swell.

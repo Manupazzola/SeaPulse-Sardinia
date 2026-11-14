@@ -1,4 +1,5 @@
 import "server-only";
+import { swellCoverageOrNull } from "@/lib/engine/swellCoverage";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ThresholdRow } from "./thresholdLookup";
@@ -17,6 +18,7 @@ export type SpotConfigRow = {
   swellWindowWraps: boolean;
   bottomType: string;
   hasAsinaraShielding: boolean;
+  swellCoverage: number[] | null;
 };
 
 export type KayakZoneConfigRow = {
@@ -83,7 +85,7 @@ export function createSupabaseForecastRepository(client: Client): ForecastReposi
       const { data, error } = await client
         .from("spots")
         .select(
-          "id, slug, grid_cell_id, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding",
+          "id, slug, grid_cell_id, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage",
         );
       if (error) throw new Error(`fetchSpots: ${error.message}`);
       return data
@@ -98,6 +100,7 @@ export function createSupabaseForecastRepository(client: Client): ForecastReposi
           swellWindowWraps: r.swell_window_wraps,
           bottomType: r.bottom_type,
           hasAsinaraShielding: r.has_asinara_shielding,
+          swellCoverage: swellCoverageOrNull(r.swell_coverage),
         }));
     },
 

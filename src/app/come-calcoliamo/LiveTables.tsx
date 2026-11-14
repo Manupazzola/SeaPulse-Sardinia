@@ -32,6 +32,7 @@ type Spot = {
   swell_window_max_deg: number;
   bottom_type: string;
   has_asinara_shielding: boolean;
+  has_swell_coverage: boolean;
 };
 
 type State =
@@ -68,7 +69,7 @@ function loadLiveData(): Promise<State> {
 
 async function fetchLiveData(): Promise<State> {
   const supabase = createPublicClient();
-  const [b, w, s] = await Promise.all([
+  const [b, w, s, c] = await Promise.all([
         supabase
           .from("thresholds")
           .select("level_code, variable_code, color, min_value, min_inclusive, max_value, max_inclusive, is_veto")
@@ -81,9 +82,13 @@ async function fetchLiveData(): Promise<State> {
           )
           .eq("visibility", "pubblico")
           .order("name"),
+        // solo quali spot hanno la copertura: i 72 fattori per spot qui non servono
+        supabase.from("spots").select("slug").not("swell_coverage", "is", null),
   ]);
-  if (b.error || w.error || s.error || !b.data?.length || !w.data?.length) return { status: "error" };
-  return { status: "ok", bands: b.data as Band[], weights: w.data, spots: (s.data ?? []) as Spot[] };
+  if (b.error || w.error || s.error || c.error || !b.data?.length || !w.data?.length) return { status: "error" };
+  const covered = new Set((c.data ?? []).map((r) => r.slug));
+  const spots = (s.data ?? []).map((r) => ({ ...r, has_swell_coverage: covered.has(r.slug) }));
+  return { status: "ok", bands: b.data as Band[], weights: w.data, spots };
 }
 
 function useLiveData(): State {
@@ -245,7 +250,7 @@ export function SpotTable() {
             const mult = BOTTOM_MULTIPLIERS[s.bottom_type.trim().toLowerCase()];
             const windSea = WIND_SEA_EXPOSURE_BY_SLUG[s.slug];
             const notes = [
-              s.has_asinara_shielding ? "schermatura Asinara" : null,
+              s.has_swell_coverage ? "copertura per direzione" : s.has_asinara_shielding ? "schermatura Asinara" : null,
               windSea ? `mare di vento ${percent(windSea)}` : null,
             ].filter(Boolean);
             return (

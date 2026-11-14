@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ui/Logo";
 import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS, SOURCES_PATH } from "@/lib/home/credits";
 import { ASINARA_SHIELDING_BANDS, ASINARA_UNSHIELDED_FACTOR } from "@/lib/engine/shielding";
+import { COVERAGE_POINTS, COVERAGE_STEP_DEG } from "@/lib/engine/swellCoverage";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
 import { WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
 import { CROSS_SHORE_MAX_ANGLE_DEG, ONSHORE_MAX_ANGLE_DEG } from "@/lib/engine/wind";
@@ -159,6 +160,15 @@ export default function ComeCalcoliamoPage() {
             </ul>
             <span className="mt-2 block text-xs text-ink-3">
               Fattori provvisori, a gradini: li stiamo verificando in acqua spot per spot.
+            </span>
+            <span className="mt-2 block">
+              Sugli spot con «copertura per direzione» in tabella, al posto di questi gradini usiamo {COVERAGE_POINTS} fattori
+              calcolati dalla linea di costa, uno ogni {COVERAGE_STEP_DEG}° di direzione dello swell: dicono quanta parte
+              dell’onda del largo supera punte e isole davanti allo spot (tra due direzioni si prende il valore intermedio).
+            </span>
+            <span className="mt-2 block text-xs text-ink-3">
+              È una stima geometrica, senza i fondali: può sbagliare di 10–15 punti percentuali e la stiamo confrontando col
+              mare vero.
             </span>
           </Step>
           {windSea.length > 0 && (

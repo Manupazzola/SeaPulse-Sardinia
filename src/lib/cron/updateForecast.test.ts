@@ -78,6 +78,7 @@ const spot: SpotConfigRow = {
   swellWindowWraps: false,
   bottomType: "sabbia",
   hasAsinaraShielding: false,
+  swellCoverage: null,
 };
 
 const zone: KayakZoneConfigRow = {

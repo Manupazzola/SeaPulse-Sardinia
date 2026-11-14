@@ -154,6 +154,7 @@ export async function runForecastUpdate(
       swellWindowWraps: spot.swellWindowWraps,
       bottomType: spot.bottomType,
       hasAsinaraShielding: spot.hasAsinaraShielding,
+      swellCoverage: spot.swellCoverage,
       windSeaExposure: windSeaExposure(spot.slug),
     };
 

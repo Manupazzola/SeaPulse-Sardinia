@@ -217,3 +217,37 @@ describe("computeSurfHour", () => {
     expect(nothingToSurfReason(null)).toBeNull();
   });
 });
+
+describe("copertura per direzione (swellCoverage)", () => {
+  const input = {
+    windSpeedKt: 8,
+    windDirectionDeg: 20,
+    swellWaveHeightM: 1.0,
+    swellWaveDirectionDeg: 20,
+    swellWavePeriodS: 10,
+    windWaveHeightM: 0.2,
+  };
+  const half = Array.from({ length: 72 }, () => 0.5);
+
+  it("se c'è, sostituisce la tabella dell'Asinara (0,5 invece di 0,75)", () => {
+    const withAsinara = computeSurfHour(platamona, input, thresholds, weights);
+    const withCoverage = computeSurfHour({ ...platamona, swellCoverage: half }, input, thresholds, weights);
+    expect(withAsinara.derived.swellEffectiveHeightM).toBeCloseTo(0.75);
+    expect(withCoverage.derived.swellEffectiveHeightM).toBeCloseTo(0.5);
+  });
+
+  it("null = come prima", () => {
+    const result = computeSurfHour({ ...platamona, swellCoverage: null }, input, thresholds, weights);
+    expect(result.derived.swellEffectiveHeightM).toBeCloseTo(0.75);
+  });
+
+  it("fuori dal settore swell l'onda resta zero, qualunque sia la copertura", () => {
+    const result = computeSurfHour(
+      { ...platamona, swellCoverage: half },
+      { ...input, swellWaveDirectionDeg: 270 },
+      thresholds,
+      weights,
+    );
+    expect(result.derived.swellEffectiveHeightM).toBe(0);
+  });
+});
