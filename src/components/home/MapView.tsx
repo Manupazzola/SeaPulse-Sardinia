@@ -41,7 +41,6 @@ import {
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
 import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM, MAP_OPEN_ZOOM } from "@/lib/home/basemap";
 import { formatFixed, intlLocale, t } from "@/lib/i18n/t";
-import { zoneGlyph, zoneIconSpec } from "@/lib/home/zoneIcon";
 
 const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
@@ -417,81 +416,35 @@ export function MapView({
     mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 10 });
   }, [userLocation]);
 
-  // Versanti (S3, 11/11): UNA iconcina per versante al largo, sopra le
-  // macchie, che segue il livello scelto: vento = freccia + nodi, mare =
-  // cresta + metri, nuvole/pioggia = niente. Dondolio lento (CSS, sul div
-  // figlio). Dato mancante ⇒ nessuna icona. Colore = intensità, mai rischio.
-  // L'AVVISO DI TEMPORALE all'ora scelta (fulmine ambra) resta in tutti i
-  // livelli: come badge sull'icona quando c'è, da solo quando non c'è. Solo
-  // avviso: non cambia semafori né colori.
+  // Versanti: sulla mappa resta solo l'AVVISO DI TEMPORALE all'ora scelta (fulmine
+  // ambra al largo del versante), in tutti i livelli. Solo avviso: non cambia
+  // semafori né colori. Le iconcine di vento e mare per versante (S3, 11/11) sono
+  // state tolte il 15/11 su richiesta dell'autore: non erano omogenee con la mappa.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const lightning = (size: number) =>
-      `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3 9h4.1L6.3 15 13 6.6H8.8L9.2 1Z"/></svg>`;
-
     zoneMarkersRef.current.forEach(({ marker }) => marker.remove());
     zoneMarkersRef.current = zones.flatMap((zone) => {
-      const spec = zoneIconSpec(zoneMode, zone);
-      if (!spec && !zone.thunder) return [];
+      if (!zone.thunder) return [];
 
       const el = document.createElement("div");
       el.setAttribute("role", "img");
-      el.style.display = "flex";
-      el.style.pointerEvents = "none";
-
-      if (spec) {
-        const dataTitle = t(spec.kind === "wind" ? "zone.icon.wind" : "zone.icon.wave", {
-          zone: zone.name,
-          label: spec.label,
-        });
-        el.title = zone.thunder ? `${dataTitle} · ${t("thunder.what")}` : dataTitle;
-        el.style.cssText += `flex-direction: column; align-items: center; gap: 0; position: relative;`;
-        const sway = document.createElement("div");
-        sway.className = "sp-zone-sway";
-        sway.innerHTML = `<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
-            <g transform="rotate(${spec.rotationDeg} 24 24)" fill="none" stroke="${spec.color}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"
-               style="filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .7))">
-              ${zoneGlyph(spec.kind)}
-            </g>
-          </svg>`;
-        const label = document.createElement("span");
-        label.textContent = spec.label;
-        label.style.cssText = `
-          margin-top: -4px; padding: 1px 6px; border-radius: 999px;
-          font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
-          color: #fff; background: color-mix(in srgb, ${SURFACE} 78%, transparent);
-          border: 1px solid color-mix(in srgb, ${spec.color} 70%, transparent);
-        `;
-        el.append(sway, label);
-        if (zone.thunder) {
-          const badge = document.createElement("span");
-          badge.style.cssText = `
-            position: absolute; top: -2px; right: -8px; width: 18px; height: 18px; border-radius: 999px;
-            display: flex; align-items: center; justify-content: center;
-            background: var(--color-risk-amber); color: var(--color-on-risk);
-            border: 1.5px solid ${SURFACE}; box-shadow: 0 1px 4px rgb(0 0 0 / .4);
-          `;
-          badge.innerHTML = lightning(10);
-          el.append(badge);
-        }
-      } else {
-        el.title = `${zone.name}: ${t("thunder.what")}`;
-        el.style.cssText += `
-          width: 26px; height: 26px; border-radius: 999px;
-          align-items: center; justify-content: center;
-          background: var(--color-risk-amber); color: var(--color-on-risk);
-          border: 2px solid ${SURFACE}; box-shadow: 0 1px 6px rgb(0 0 0 / .4);
-        `;
-        el.innerHTML = lightning(14);
-      }
+      el.title = `${zone.name}: ${t("thunder.what")}`;
+      el.style.cssText = `
+        display: flex; pointer-events: none;
+        width: 26px; height: 26px; border-radius: 999px;
+        align-items: center; justify-content: center;
+        background: var(--color-risk-amber); color: var(--color-on-risk);
+        border: 2px solid ${SURFACE}; box-shadow: 0 1px 6px rgb(0 0 0 / .4);
+      `;
+      el.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3 9h4.1L6.3 15 13 6.6H8.8L9.2 1Z"/></svg>`;
       el.setAttribute("aria-label", el.title);
       if (map.getZoom() < ZONE_MIN_ZOOM) el.style.display = "none";
       const marker = new Marker({ element: el }).setLngLat(offshoreLngLat(map, zone)).addTo(map);
       return [{ marker, zone }];
     });
-  }, [zones, zoneMode]);
+  }, [zones]);
 
   const isLand = useMemo(() => (coastline ? landTester(coastline) : null), [coastline]);
   // Posizioni valide dei simboli onda (in mare, senza toccare la costa né

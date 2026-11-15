@@ -366,30 +366,6 @@ body {
   outline-offset: 2px;
 }
 
-/* --- Iconcine dei versanti (S3, 11/11): dondolio lento di pochi gradi.
-   Sul div FIGLIO del marker, mai sulla radice (MapLibre ci mette il suo
-   transform di posizionamento). Via con "riduci movimento". ---------------- */
-@keyframes sp-zone-sway {
-  0%,
-  100% {
-    transform: rotate(-4deg);
-  }
-  50% {
-    transform: rotate(4deg);
-  }
-}
-
-.sp-zone-sway {
-  animation: sp-zone-sway 2.8s ease-in-out infinite;
-  transform-origin: 50% 60%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sp-zone-sway {
-    animation: none;
-  }
-}
-
 /* --- Toggle tema: mostra l'icona coerente col tema risolto, senza stato JS - */
 .theme-toggle .icon-sun {
   display: none;
