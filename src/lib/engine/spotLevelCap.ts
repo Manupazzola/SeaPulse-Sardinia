@@ -24,7 +24,20 @@ type WindCap = {
  *   Soglia 15 kt scelta dall'autore. Settore NW 292,5°–337,5° PROVVISORIO: scelto
  *   da Claude attorno al caso del 24/10 (vento 296–310°), l'autore non ha dato i
  *   gradi. Il Surfer non cambia.
+ * - scivu / principiante e praticante (15/11/2026, scheda dello spot): col maestrale
+ *   si formano correnti di risacca ⇒ rosso per tutti e due. Soglia 15 kt: nessuna
+ *   fonte dà i nodi, l'ha proposta Claude in chat su richiesta dell'autore (motivo
+ *   nel commento della scheda) e l'autore l'ha consegnata così. Settore NW
+ *   292,5°–337,5°: lo stesso della Torretta, la scheda dice solo "maestrale (NW)".
  */
+const SCIVU_MAESTRALE: WindCap = {
+  color: "rosso",
+  windFromMinDeg: 292.5,
+  windFromMaxDeg: 337.5,
+  minWindKt: 15,
+  reason: "risk.cap.correntiRisacca",
+};
+
 const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
   "platamona-torretta": {
     principiante: {
@@ -34,6 +47,10 @@ const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
       minWindKt: 15,
       reason: "risk.cap.correnteForte",
     },
+  },
+  scivu: {
+    principiante: SCIVU_MAESTRALE,
+    praticante: SCIVU_MAESTRALE,
   },
 };
 

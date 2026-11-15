@@ -5,7 +5,10 @@
  * la pipeline la prende da sola al giro successivo.
  *
  * Scrive anche la copertura per direzione (`spots.swell_coverage`, migrazione 0027) dal CSV
- * `COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv`, abbinata per codice.
+ * `COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv`, abbinata per codice; per gli spot
+ * della seconda consegna (15/11) valgono i fattori v2 di `_copertura_spot_v2_nuovi.csv`, e
+ * dove `_punti_dati_onda_nuovi.csv` dice "cambia_nodo: sì" la cella dello spot è quel nodo
+ * (vedi `src/lib/spots/dataPointCsv.ts`) invece dell'arrotondamento a 0,1°.
  *
  * Senza --scrivi controlla soltanto (non serve il DB):
  *   npx tsx scripts/add-spot.mts                       tutte le schede
@@ -19,7 +22,8 @@ import { basename, join } from "path";
 import { createClient } from "@supabase/supabase-js";
 import { assertSafeTarget } from "./lib/supabaseTarget";
 import { gridCellFor, parseSpotSheet, type SpotSheetRow } from "../src/lib/spots/spotSheet";
-import { COVERAGE_CSV_PATH, parseCoverageCsv } from "../src/lib/spots/coverageCsv";
+import { COVERAGE_CSV_PATH, COVERAGE_V2_CSV_PATH, parseCoverageCsv } from "../src/lib/spots/coverageCsv";
+import { DATA_POINT_CSV_PATH, parseDataPointCsv, type DataPoint } from "../src/lib/spots/dataPointCsv";
 
 const SHEETS_DIR = "COSE DA UMANO/Schede spot";
 
@@ -40,6 +44,21 @@ if (sheets.length === 0) throw new Error(`Nessuna scheda in "${SHEETS_DIR}".`);
 const coverage = existsSync(COVERAGE_CSV_PATH) ? parseCoverageCsv(readFileSync(COVERAGE_CSV_PATH, "utf8")) : null;
 if (!coverage) console.error(`Manca "${COVERAGE_CSV_PATH}": la copertura degli spot non viene scritta.`);
 
+// Seconda consegna: fattori v2 (riferiti al punto dati) e nodi da usare. I due file vanno
+// insieme: un fattore v2 applicato a un nodo diverso dal suo darebbe un'onda sbagliata.
+const coverageV2 = existsSync(COVERAGE_V2_CSV_PATH) ? parseCoverageCsv(readFileSync(COVERAGE_V2_CSV_PATH, "utf8")) : null;
+const dataPoints: Map<string, DataPoint> = existsSync(DATA_POINT_CSV_PATH)
+  ? parseDataPointCsv(readFileSync(DATA_POINT_CSV_PATH, "utf8"))
+  : new Map();
+if (coverage && coverageV2) for (const [slug, factors] of coverageV2.bySlug) coverage.bySlug.set(slug, factors);
+for (const [slug, point] of dataPoints) {
+  const node = coverageV2?.nodeBySlug.get(slug);
+  if (!node || node.lat !== point.lat || node.lng !== point.lng) {
+    throw new Error(`${slug}: il nodo dei punti dati (${point.lat}, ${point.lng}) non è quello della copertura v2.`);
+  }
+}
+const cellFor = (row: SpotSheetRow) => dataPoints.get(row.slug) ?? gridCellFor(row.lat, row.lng);
+
 const valid: SpotSheetRow[] = [];
 let failed = 0;
 for (const file of sheets) {
@@ -49,9 +68,10 @@ for (const file of sheets) {
     console.error(`✗ ${basename(file)}\n${result.errors.map((e) => `   - ${e}`).join("\n")}`);
     continue;
   }
-  const cell = gridCellFor(result.row.lat, result.row.lng);
+  const cell = cellFor(result.row);
   const covered = coverage?.bySlug.has(result.row.slug) ? "con copertura" : "senza copertura";
-  console.log(`✓ ${basename(file)} → ${result.row.slug}, cella ${cell.lat} / ${cell.lng}, ${covered}`);
+  const where = dataPoints.has(result.row.slug) ? "punto dati dell'autore" : "cella";
+  console.log(`✓ ${basename(file)} → ${result.row.slug}, ${where} ${cell.lat} / ${cell.lng}, ${covered}`);
   console.log(JSON.stringify(result.row, null, 2));
   valid.push(result.row);
 }
@@ -73,7 +93,7 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 for (const row of valid) {
   const cell = await supabase
     .from("grid_cells")
-    .upsert(gridCellFor(row.lat, row.lng), { onConflict: "lat,lng" })
+    .upsert(cellFor(row), { onConflict: "lat,lng" })
     .select("id")
     .single();
   if (cell.error || !cell.data) throw new Error(`cella di ${row.slug}: ${cell.error?.message}`);

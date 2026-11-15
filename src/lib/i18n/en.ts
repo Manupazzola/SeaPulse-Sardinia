@@ -26,6 +26,7 @@ export const en: Messages = {
   "risk.nothing.mare_piatto": "flat sea",
   "risk.nothing.periodo_corto": "period too short",
   "risk.cap.correnteForte": "extremely strong current",
+  "risk.cap.correntiRisacca": "Rip currents form with the mistral",
   "risk.reason.windOnshore": "strong onshore wind",
   "risk.reason.windOffshore": "strong offshore wind: it carries you out to sea",
   "risk.reason.windCrossShore": "strong cross-shore wind",

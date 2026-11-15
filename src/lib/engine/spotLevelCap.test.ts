@@ -49,3 +49,21 @@ describe("capRiskColor", () => {
     expect(capRiskColor("porto-ferro", "principiante", "verde", wind)).toBe("verde");
   });
 });
+
+describe("Scivu: correnti di risacca col maestrale (scheda del 15/11/2026)", () => {
+  const maestrale = { speedKt: 15, directionDeg: 315 };
+
+  it("rosso per Beginner e Surfer da 15 kt, con la frase della scheda", () => {
+    for (const level of ["principiante", "praticante"]) {
+      expect(capRiskColor("scivu", level, "verde", maestrale)).toBe("rosso");
+      expect(capRiskColor("scivu", level, "giallo", maestrale)).toBe("rosso");
+      expect(capReason("scivu", level, maestrale)).toBe("risk.cap.correntiRisacca");
+    }
+  });
+
+  it("sotto i 15 kt o fuori dal maestrale il colore non cambia", () => {
+    expect(capRiskColor("scivu", "principiante", "verde", { speedKt: 14.9, directionDeg: 315 })).toBe("verde");
+    expect(capRiskColor("scivu", "praticante", "giallo", { speedKt: 25, directionDeg: 270 })).toBe("giallo");
+    expect(capReason("scivu", "principiante", { speedKt: 25, directionDeg: 90 })).toBeNull();
+  });
+});
