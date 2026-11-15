@@ -7,9 +7,11 @@ import { splitCsvLine } from "./coverageCsv";
  * prende i dati nel nodo indicato. Qui escono solo gli spot che cambiano nodo: per gli
  * altri resta la cella a 0,1° (`gridCellFor`), condivisa con gli spot vicini.
  *
- * Nessuna colonna nuova nel DB: il nodo diventa una riga di `grid_cells` con le sue
- * coordinate esatte, e la pipeline prende lì vento e mare (il punto di mare più vicino a
- * un nodo è il nodo stesso). Una riga strana ferma tutto: mai un punto di ripiego.
+ * Il nodo diventa una riga di `grid_cells` con le sue coordinate esatte (il punto di mare
+ * più vicino a un nodo è il nodo stesso) e lo spot la usa solo per il MARE
+ * (`spots.wave_grid_cell_id`, migrazione 0028). Il vento resta sulla cella a 0,1° dello
+ * spot: il nodo può stare lontano (Li Putzi: 17 km; decisione dell'autore, 15/11/2026).
+ * Una riga strana ferma tutto: mai un punto di ripiego.
  */
 export const DATA_POINT_CSV_PATH =
   "COSE DA UMANO/Schede spot/SeaPulse_schede_complete_15nov/_punti_dati_onda_nuovi.csv";

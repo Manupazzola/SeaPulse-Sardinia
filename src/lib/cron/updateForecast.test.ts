@@ -72,6 +72,7 @@ const spot: SpotConfigRow = {
   id: 100,
   slug: "test-spot",
   gridCellId: 1, // cella A
+  waveGridCellId: 1,
   bearingDeg: 20,
   swellWindowMinDeg: 0,
   swellWindowMaxDeg: 45,
@@ -336,5 +337,44 @@ describe("runForecastUpdate", () => {
 
     // La zona è sulla cella 2 (riuscita): scrive comunque.
     expect(repo.riskWrites.some((r) => r.kayak_zone_id === 200)).toBe(true);
+  });
+});
+
+describe("mare da un'altra cella (spots.wave_grid_cell_id)", () => {
+  it("lo spot prende il mare dalla sua cella del mare e il vento dalla cella vicina", async () => {
+    const repo = makeFakeRepo();
+    repo.fetchSpots = async () => [{ ...spot, waveGridCellId: 2 }];
+    const marine = (swellWaveHeightM: number): MarineHourlyRecord => ({
+      time: HOUR_1,
+      waveHeightM: swellWaveHeightM,
+      waveDirectionDeg: 20,
+      swellWaveHeightM,
+      swellWaveDirectionDeg: 20,
+      swellWavePeriodS: 10,
+      windWaveHeightM: 0,
+      windWaveDirectionDeg: 20,
+      oceanCurrentVelocityKmh: 0.5,
+      oceanCurrentDirectionDeg: 90,
+      seaWaterTemperatureC: 20,
+    });
+    // cella A (40.8, vento dello spot): mare 0,4 m; cella B (40.9, mare dello spot): 1,2 m
+    const fetchMarine = vi.fn(async ({ latitude }: { latitude: number }) => [marine(latitude === 40.8 ? 0.4 : 1.2)]);
+    const fetchWind = vi.fn(async ({ latitude }: { latitude: number }) => [
+      {
+        time: HOUR_1,
+        windSpeed10mKt: latitude === 40.8 ? 5 : 30,
+        windDirection10mDeg: 20,
+        cloudCoverPct: 10,
+        precipitationMm: 0,
+        precipitationProbabilityPct: 5,
+        airTemperature2mC: 21,
+        weatherCode: 0,
+      } satisfies WindHourlyRecord,
+    ]);
+
+    await runForecastUpdate(repo, { forecastDays: 1, fetchMarine, fetchWind });
+
+    expect(repo.derivedWrites).toHaveLength(1);
+    expect(repo.derivedWrites[0].swell_effective_height_m).toBeCloseTo(1.2, 5);
   });
 });

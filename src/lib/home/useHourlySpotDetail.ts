@@ -67,7 +67,7 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
 
       const spotRes = await supabase
         .from("spots")
-        .select("bearing_deg, grid_cell_id")
+        .select("bearing_deg, grid_cell_id, wave_grid_cell_id")
         .eq("id", spotId)
         .single();
       if (cancelled) return;
@@ -76,6 +76,7 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
         return;
       }
       const { bearing_deg: bearingDeg, grid_cell_id: gridCellId } = spotRes.data;
+      const waveCellId = spotRes.data.wave_grid_cell_id ?? gridCellId;
 
       const [windRes, marineRes, derivedRes] = await Promise.all([
         supabase
@@ -87,7 +88,7 @@ export function useHourlySpotDetail(spotId: number | null): HourlySpotDetailStat
         supabase
           .from("forecast_cache_marine")
           .select("forecast_time, swell_wave_period_s, is_missing")
-          .eq("grid_cell_id", gridCellId)
+          .eq("grid_cell_id", waveCellId)
           .gte("forecast_time", startTime)
           .lte("forecast_time", endTime),
         supabase

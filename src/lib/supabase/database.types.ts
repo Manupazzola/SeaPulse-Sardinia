@@ -805,6 +805,7 @@ export type Database = {
           swell_window_wraps: boolean
           visibility: string
           webcam_fonte: string | null
+          wave_grid_cell_id: number | null
           webcam_url: string | null
         }
         Insert: {
@@ -826,6 +827,7 @@ export type Database = {
           swell_window_wraps?: boolean
           visibility: string
           webcam_fonte?: string | null
+          wave_grid_cell_id?: number | null
           webcam_url?: string | null
         }
         Update: {
@@ -847,6 +849,7 @@ export type Database = {
           swell_window_wraps?: boolean
           visibility?: string
           webcam_fonte?: string | null
+          wave_grid_cell_id?: number | null
           webcam_url?: string | null
         }
         Relationships: [

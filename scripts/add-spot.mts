@@ -7,8 +7,9 @@
  * Scrive anche la copertura per direzione (`spots.swell_coverage`, migrazione 0027) dal CSV
  * `COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv`, abbinata per codice; per gli spot
  * della seconda consegna (15/11) valgono i fattori v2 di `_copertura_spot_v2_nuovi.csv`, e
- * dove `_punti_dati_onda_nuovi.csv` dice "cambia_nodo: sì" la cella dello spot è quel nodo
- * (vedi `src/lib/spots/dataPointCsv.ts`) invece dell'arrotondamento a 0,1°.
+ * dove `_punti_dati_onda_nuovi.csv` dice "cambia_nodo: sì" lo spot legge il MARE da quel nodo
+ * (`spots.wave_grid_cell_id`, migrazione 0028; vedi `src/lib/spots/dataPointCsv.ts`). Il vento
+ * resta sempre sulla cella a 0,1° dello spot.
  *
  * Senza --scrivi controlla soltanto (non serve il DB):
  *   npx tsx scripts/add-spot.mts                       tutte le schede
@@ -57,7 +58,6 @@ for (const [slug, point] of dataPoints) {
     throw new Error(`${slug}: il nodo dei punti dati (${point.lat}, ${point.lng}) non è quello della copertura v2.`);
   }
 }
-const cellFor = (row: SpotSheetRow) => dataPoints.get(row.slug) ?? gridCellFor(row.lat, row.lng);
 
 const valid: SpotSheetRow[] = [];
 let failed = 0;
@@ -68,10 +68,11 @@ for (const file of sheets) {
     console.error(`✗ ${basename(file)}\n${result.errors.map((e) => `   - ${e}`).join("\n")}`);
     continue;
   }
-  const cell = cellFor(result.row);
+  const cell = gridCellFor(result.row.lat, result.row.lng);
+  const wave = dataPoints.get(result.row.slug);
   const covered = coverage?.bySlug.has(result.row.slug) ? "con copertura" : "senza copertura";
-  const where = dataPoints.has(result.row.slug) ? "punto dati dell'autore" : "cella";
-  console.log(`✓ ${basename(file)} → ${result.row.slug}, ${where} ${cell.lat} / ${cell.lng}, ${covered}`);
+  const sea = wave ? `, mare dal punto dati dell'autore ${wave.lat} / ${wave.lng}` : "";
+  console.log(`✓ ${basename(file)} → ${result.row.slug}, cella ${cell.lat} / ${cell.lng}${sea}, ${covered}`);
   console.log(JSON.stringify(result.row, null, 2));
   valid.push(result.row);
 }
@@ -90,25 +91,30 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+const cellId = async (slug: string, point: DataPoint): Promise<number> => {
+  const cell = await supabase.from("grid_cells").upsert(point, { onConflict: "lat,lng" }).select("id").single();
+  if (cell.error || !cell.data) throw new Error(`cella di ${slug}: ${cell.error?.message}`);
+  return cell.data.id;
+};
+
 for (const row of valid) {
-  const cell = await supabase
-    .from("grid_cells")
-    .upsert(cellFor(row), { onConflict: "lat,lng" })
-    .select("id")
-    .single();
-  if (cell.error || !cell.data) throw new Error(`cella di ${row.slug}: ${cell.error?.message}`);
+  const windCellId = await cellId(row.slug, gridCellFor(row.lat, row.lng));
+  // mare da un altro nodo solo dove lo dice l'autore; altrimenti null = la cella del vento
+  const wave = dataPoints.get(row.slug);
+  const waveCellId = wave ? await cellId(row.slug, wave) : null;
 
   const spot = await supabase
     .from("spots")
     .upsert(
       {
         ...row,
-        grid_cell_id: cell.data.id,
+        grid_cell_id: windCellId,
+        wave_grid_cell_id: waveCellId,
         ...(coverage && { swell_coverage: coverage.bySlug.get(row.slug) ?? null }),
       },
       { onConflict: "slug" },
     )
-    .select("id, slug, grid_cell_id")
+    .select("id, slug, grid_cell_id, wave_grid_cell_id")
     .single();
   if (spot.error) throw new Error(`spot ${row.slug}: ${spot.error.message}`);
   console.log("scritto", spot.data);

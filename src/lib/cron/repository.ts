@@ -12,6 +12,8 @@ export type SpotConfigRow = {
   id: number;
   slug: string;
   gridCellId: number;
+  /** Cella da cui lo spot legge il mare: `wave_grid_cell_id` (0028) se c'è, altrimenti quella del vento. */
+  waveGridCellId: number;
   bearingDeg: number;
   swellWindowMinDeg: number;
   swellWindowMaxDeg: number;
@@ -85,7 +87,7 @@ export function createSupabaseForecastRepository(client: Client): ForecastReposi
       const { data, error } = await client
         .from("spots")
         .select(
-          "id, slug, grid_cell_id, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage",
+          "id, slug, grid_cell_id, wave_grid_cell_id, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage",
         );
       if (error) throw new Error(`fetchSpots: ${error.message}`);
       return data
@@ -94,6 +96,7 @@ export function createSupabaseForecastRepository(client: Client): ForecastReposi
           id: r.id,
           slug: r.slug,
           gridCellId: r.grid_cell_id,
+          waveGridCellId: r.wave_grid_cell_id ?? r.grid_cell_id,
           bearingDeg: r.bearing_deg,
           swellWindowMinDeg: r.swell_window_min_deg,
           swellWindowMaxDeg: r.swell_window_max_deg,

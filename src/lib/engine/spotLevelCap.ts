@@ -28,7 +28,7 @@ type WindCap = {
  *   si formano correnti di risacca ⇒ rosso per tutti e due. Soglia 15 kt: nessuna
  *   fonte dà i nodi, l'ha proposta Claude in chat su richiesta dell'autore (motivo
  *   nel commento della scheda) e l'autore l'ha consegnata così. Settore NW
- *   292,5°–337,5°: lo stesso della Torretta, la scheda dice solo "maestrale (NW)".
+ *   292,5°–337,5°, lo stesso della Torretta: confermato dall'autore il 15/11/2026.
  */
 const SCIVU_MAESTRALE: WindCap = {
   color: "rosso",

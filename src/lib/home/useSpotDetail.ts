@@ -98,7 +98,7 @@ export function useSpotDetail(
       dataSpot.current = spotId;
       const spotRes = await supabase
         .from("spots")
-        .select("bearing_deg, grid_cell_id, slug")
+        .select("bearing_deg, grid_cell_id, wave_grid_cell_id, slug")
         .eq("id", spotId)
         .single();
       if (cancelled) return;
@@ -107,6 +107,8 @@ export function useSpotDetail(
         return;
       }
       const { bearing_deg: bearingDeg, grid_cell_id: gridCellId } = spotRes.data;
+      // il mare può venire da un'altra cella (punto dati dell'autore, 0028); il vento mai
+      const waveCellId = spotRes.data.wave_grid_cell_id ?? gridCellId;
 
       const [windRes, marineRes, derivedRes, riskRes, thresholdsRes, codesRes] = await Promise.all([
         supabase
@@ -120,7 +122,7 @@ export function useSpotDetail(
         supabase
           .from("forecast_cache_marine")
           .select("sea_water_temperature_c, swell_wave_period_s, is_missing, wave_height_cmems_m, wave_height_wam_m")
-          .eq("grid_cell_id", gridCellId)
+          .eq("grid_cell_id", waveCellId)
           .eq("forecast_time", forecastTime)
           .maybeSingle(),
         supabase

@@ -58,7 +58,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
       const spotRes = await supabase
         .from("spots")
         .select(
-          "slug, lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage, grid_cell_id",
+          "slug, lat, lng, bearing_deg, swell_window_min_deg, swell_window_max_deg, swell_window_wraps, bottom_type, has_asinara_shielding, swell_coverage, grid_cell_id, wave_grid_cell_id",
         )
         .eq("id", spotId)
         .single();
@@ -69,6 +69,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
       }
       const spot = spotRes.data;
       const gridCellId = spot.grid_cell_id as number;
+      const waveCellId = spot.wave_grid_cell_id ?? gridCellId;
 
       const [windRes, marineRes, thresholdsRes, weightsRes] = await Promise.all([
         supabase
@@ -82,7 +83,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
           .select(
             "forecast_time, wave_height_cmems_m, swell_wave_height_m, swell_wave_direction_deg, swell_wave_period_s, wind_wave_height_m, is_missing",
           )
-          .eq("grid_cell_id", gridCellId)
+          .eq("grid_cell_id", waveCellId)
           .gte("forecast_time", startTime)
           .lte("forecast_time", endTime),
         supabase

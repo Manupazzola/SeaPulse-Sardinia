@@ -227,7 +227,7 @@ export default function ComeCalcoliamoPage() {
                   {slugName(slug)}, {(levelCode === "principiante" || levelCode === "praticante" ? surfLevelLabel(levelCode as SurfLevel) : levelCode)}
                 </strong>
                 : con vento da {sectorText(cap.windFromMinDeg, cap.windFromMaxDeg)} di almeno {fmt(cap.minWindKt)} kt il semaforo è{" "}
-                {cap.color} ({t(cap.reason)}). È un pericolo che il modello non misura, segnalato dall’istruttore.
+                {cap.color} ({t(cap.reason)}). È un pericolo noto di questo spot che il modello non misura.
               </Li>
             ))}
           </ul>

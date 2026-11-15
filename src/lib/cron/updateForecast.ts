@@ -143,7 +143,7 @@ export async function runForecastUpdate(
   let spotHoursComputed = 0;
 
   for (const spot of spots) {
-    const marineMap = marineByCell.get(spot.gridCellId);
+    const marineMap = marineByCell.get(spot.waveGridCellId);
     const windMap = windByCell.get(spot.gridCellId);
     if (!marineMap || !windMap) continue; // cella fallita: nessun dato nuovo, cache vecchia resta valida
 
