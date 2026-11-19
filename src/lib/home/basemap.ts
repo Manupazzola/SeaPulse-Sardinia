@@ -36,7 +36,8 @@ export const COAST_MIN_ZOOM = 14;
 export const SAT_COVERAGE_BOUNDS: [number, number, number, number] = [7.95, 38.75, 9.98, 41.47];
 
 /** Fondo mare: tono medio del mare al largo nel mosaico (~rgb 31,41,66), così il raccordo non si nota. */
-const SEA = "#1f2942";
+export const MAP_SEA_COLOR = "#1f2942";
+const SEA = MAP_SEA_COLOR;
 /** Terra fuori dalla foto: la foto sfuma in questo tono, il mare vettoriale ci sta sopra. */
 const LAND = "#5a6450";
 /** Mare stilizzato (zoom bassi): il blu scuro scelto dall'autore (stesso tono del mare al largo nel mosaico). */
@@ -59,6 +60,37 @@ const LABEL_AREA: ExpressionSpecification = [
 export const MAP_MAX_BOUNDS: [number, number, number, number] = [-2.5, 34.0, 18.5, 45.5];
 /** Zoom di apertura: l'isola intera sta nello schermo di un telefono in verticale (iPhone 13). */
 export const MAP_OPEN_ZOOM = 7.1;
+/** Centro di apertura [lng, lat]. */
+export const MAP_OPEN_CENTER: [number, number] = [9.0, 40.05];
+
+/** Foto statica dell'isola mostrata nello scheletro mentre la mappa carica (scripts/build-skeleton-photo.mts). */
+export const SKELETON_PHOTO_SRC = "/skeleton-sardegna.webp";
+
+/** Mercatore normalizzato 0–1 (come MapLibre). */
+const mercX = (lng: number) => (lng + 180) / 360;
+const mercY = (lat: number) =>
+  (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
+
+/**
+ * Posizione in pixel CSS di un'immagine che copre `bounds` [o, s, e, n], rispetto al
+ * centro dello schermo, quando la mappa è centrata su `center` a `zoom` (mondo di
+ * 512 px a zoom 0, come MapLibre). Lo scheletro mette la foto esattamente dove la
+ * mappa disegnerà l'isola: quando la mappa arriva, l'isola non si sposta.
+ */
+export function photoPlacement(
+  bounds: [number, number, number, number],
+  center: [number, number] = MAP_OPEN_CENTER,
+  zoom: number = MAP_OPEN_ZOOM,
+): { left: number; top: number; width: number; height: number } {
+  const world = 512 * 2 ** zoom;
+  const [w, s, e, n] = bounds;
+  return {
+    left: (mercX(w) - mercX(center[0])) * world,
+    top: (mercY(n) - mercY(center[1])) * world,
+    width: (mercX(e) - mercX(w)) * world,
+    height: (mercY(s) - mercY(n)) * world,
+  };
+}
 /** Zoom minimo: dalle Baleari al Tirreno su uno schermo largo; su un telefono in verticale circa
  *  metà dell'area per volta. */
 export const MAP_MIN_ZOOM = 5.5;

@@ -39,10 +39,9 @@ import {
   type WaveGrid,
 } from "@/lib/home/waveLayer";
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
-import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM, MAP_OPEN_ZOOM } from "@/lib/home/basemap";
+import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM, MAP_OPEN_CENTER, MAP_OPEN_ZOOM } from "@/lib/home/basemap";
 import { formatFixed, intlLocale, t } from "@/lib/i18n/t";
 
-const SARDEGNA_CENTER: [number, number] = [9.0, 40.05];
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
 const SECRET_SPOT_MIN_ZOOM = 11;
 /** Sotto questo zoom gli avvisi di temporale dei versanti spariscono: da così
@@ -332,7 +331,7 @@ export function MapView({
       // non ha.
       // foto satellitare nostra + ortofoto costa + etichette OpenFreeMap: vedi basemap.ts
       style: BASEMAP_STYLE,
-      center: SARDEGNA_CENTER,
+      center: MAP_OPEN_CENTER,
       zoom: MAP_OPEN_ZOOM,
       // si apre sull'isola; zoomando fuori si arriva a tutta l'area delle macchie (basemap.ts)
       minZoom: MAP_MIN_ZOOM,
@@ -351,20 +350,18 @@ export function MapView({
     map.keyboard.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-    // MapLibre apre da solo il testo dell'attribuzione la prima volta che ha
-    // qualcosa da mostrare (compliance verso il fornitore dati, non un
-    // bug) — su schermi stretti quel testo esteso va a sbattere contro la
-    // pillola dell'ora, ancorata al centro proprio sopra (segnalato
-    // dall'utente). Si richiude solo quella primissima apertura automatica,
-    // una volta sola: un tap successivo dell'utente sul bottone "i" resta
-    // libero di aprirla (l'observer si disconnette subito dopo).
-    const attribEl = containerRef.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    // MapLibre apre da solo il testo dell'attribuzione su schermi stretti
+    // (≤ 640 px), e lo fa dentro il costruttore: su telefono quel testo esteso
+    // va a sbattere contro la pillola dell'ora (segnalato dall'utente) e, per
+    // Lighthouse, era l'elemento più grande della pagina (LCP a ~7 s). Si
+    // richiude qui, subito dopo il costruttore. "Chiusa" per MapLibre vuol dire
+    // senza `open` E senza la classe compact-show: così il primo tap sulla "i"
+    // la apre. (Il MutationObserver di prima arrivava dopo il costruttore: non
+    // vedeva l'apertura automatica e richiudeva invece il primo tap dell'utente.)
+    const attribEl = containerRef.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib.maplibregl-compact");
     if (attribEl) {
-      const closeFirstAutoOpen = new MutationObserver(() => {
-        attribEl.removeAttribute("open");
-        closeFirstAutoOpen.disconnect();
-      });
-      closeFirstAutoOpen.observe(attribEl, { attributes: true, attributeFilter: ["open"] });
+      attribEl.removeAttribute("open");
+      attribEl.classList.remove("maplibregl-compact-show");
     }
 
     const applySecretSpotVisibility = () => {

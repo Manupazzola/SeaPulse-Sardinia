@@ -208,7 +208,12 @@ function interpolateStops(stops: [number, Rgb][], v: number): Rgb {
     const [v0, c0] = stops[i - 1];
     if (v <= v1) {
       const t = (v - v0) / (v1 - v0);
-      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * t)) as Rgb;
+      // scritto per esteso (niente .map): gira per ogni pixel delle macchie, ~200 mila volte a immagine
+      return [
+        Math.round(c0[0] + (c1[0] - c0[0]) * t),
+        Math.round(c0[1] + (c1[1] - c0[1]) * t),
+        Math.round(c0[2] + (c1[2] - c0[2]) * t),
+      ];
     }
   }
   return stops[stops.length - 1][1];

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatHourLabel } from "@/lib/home/hourOffset";
+import { useIsClient } from "@/lib/home/useIsClient";
 import { t } from "@/lib/i18n/t";
 import { HOUR_OFFSET_MAX, HOUR_OFFSET_MIN, HourRange } from "./HourRange";
 import { NowChip } from "./NowChip";
@@ -31,6 +32,8 @@ const AUTO_COLLAPSE_MS = 3500;
  */
 export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
   const [expanded, setExpanded] = useState(false);
+  // L'HTML della home è generato alla build: l'ora si scrive solo nel browser (v. useIsClient).
+  const isClient = useIsClient();
   const rootRef = useRef<HTMLDivElement>(null);
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -107,7 +110,7 @@ export function HourSlider({ hourOffset, onChange, onExpandedChange }: Props) {
             className="flex h-full w-full items-center justify-center gap-1.5 text-small font-medium text-ink"
           >
             <ClockIcon />
-            <span className="tabular">{formatHourLabel(hourOffset)}</span>
+            <span className="tabular">{isClient ? formatHourLabel(hourOffset) : "—"}</span>
           </button>
         ) : (
           <>
