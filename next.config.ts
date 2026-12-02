@@ -11,6 +11,20 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Umami (analytics) passa dal nostro dominio: i blocca-pubblicità
   // scartano le chiamate dirette a umami.is. Script e invio eventi.
+  // Service worker delle notifiche (public/sw.js): mai in cache, così una
+  // correzione arriva subito a tutti i telefoni iscritti.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/stats/script.js", destination: "https://cloud.umami.is/script.js" },

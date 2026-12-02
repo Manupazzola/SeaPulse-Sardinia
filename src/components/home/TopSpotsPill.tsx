@@ -17,6 +17,8 @@ type Props = {
   onSelectSpot: (spot: HomeSpot) => void;
   /** Spot preferiti; null = ospite (niente sezione "I tuoi spot"). */
   favoriteIds: ReadonlySet<number> | null;
+  /** Avvisi sui preferiti: già attivi su questo dispositivo, e come aprire le impostazioni (finestra account). */
+  alerts?: { on: boolean; onOpen: () => void };
 };
 
 /**
@@ -27,7 +29,7 @@ type Props = {
  * Per i registrati, sopra, "I tuoi spot": tutti i preferiti coi due semafori
  * all'ora dello slider, anche rossi o senza dati (vedi rankFavorites).
  */
-export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds }: Props) {
+export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds, alerts }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { top, colorsNow, waveNow, loading, error } = useTopSpots(hourOffset, open);
@@ -93,6 +95,15 @@ export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds }: P
                   empty={favoriteIds.size === 0}
                   waveNow={waveNow}
                   onSelect={select}
+                  alerts={
+                    alerts && {
+                      on: alerts.on,
+                      onOpen: () => {
+                        setOpen(false);
+                        alerts.onOpen();
+                      },
+                    }
+                  }
                 />
               )}
               {favoriteIds && (
@@ -154,11 +165,13 @@ function FavoritesSection({
   empty,
   waveNow,
   onSelect,
+  alerts,
 }: {
   rows: { spot: HomeSpot; colors: LevelColors }[];
   empty: boolean;
   waveNow: ReadonlyMap<number, number | null> | null;
   onSelect: (spot: HomeSpot) => void;
+  alerts?: { on: boolean; onOpen: () => void };
 }) {
   return (
     <section className="mt-1">
@@ -211,6 +224,31 @@ function FavoritesSection({
           })}
         </ul>
       )}
+      {/* Ingresso agli avvisi dove servono: sotto i propri spot. Apre la finestra account. */}
+      {!empty && alerts && (
+        <button
+          type="button"
+          onClick={alerts.onOpen}
+          className="mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-caption font-medium text-accent transition-colors hover:bg-card-2"
+        >
+          <BellIcon />
+          {alerts.on ? t("topSpots.alertsOn") : t("topSpots.alertsCta")}
+        </button>
+      )}
     </section>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path
+        d="M10 3a4.5 4.5 0 0 0-4.5 4.5v2.6L4 13h12l-1.5-2.9V7.5A4.5 4.5 0 0 0 10 3zM8.2 15.5a1.9 1.9 0 0 0 3.6 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

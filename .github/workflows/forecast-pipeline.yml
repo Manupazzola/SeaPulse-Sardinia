@@ -82,6 +82,7 @@ jobs:
           COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
           COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
       - name: Motore + griglie mappa
+        id: engine
         run: npx tsx scripts/forecast/run.mts weather.json marine.json
         env:
           NODE_OPTIONS: --conditions=react-server
@@ -101,6 +102,16 @@ jobs:
       - name: Riepilogo giornaliero e pulizia
         id: prune
         run: npx tsx scripts/forecast/prune.mts
+
+      # Notifiche push sugli spot preferiti (verde o giallo, annullamenti): scripts/forecast/notify.mts.
+      # Comodità, non sicurezza: se fallisce resta un avviso giallo, il giro non diventa rosso e il
+      # ping non cambia. Gira se il motore ha scritto i semafori, anche se la pulizia è fallita.
+      - name: Notifiche sui preferiti
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        continue-on-error: true
+        run: npx tsx scripts/forecast/notify.mts
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
 
       # Errori di previsione contro osservazioni vere (METAR di Alghero, Olbia, Cagliari; boa
       # Copernicus di Bonifacio): scripts/forecast/verify.mts. È un extra, solo informativo:

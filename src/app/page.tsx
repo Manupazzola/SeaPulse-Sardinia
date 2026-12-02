@@ -23,8 +23,11 @@ import { useAuth } from "@/lib/home/useAuth";
 import { useProfile } from "@/lib/home/useProfile";
 import { useSession } from "@/lib/home/useSession";
 import { useFavorites } from "@/lib/home/useFavorites";
+import { usePushAlerts } from "@/lib/push/usePushAlerts";
+import { SPOT_PARAM, spotFromSearch } from "@/lib/home/spotLink";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
+import { useIsClient } from "@/lib/home/useIsClient";
 import { useWeatherGrid } from "@/lib/home/useWeatherGrid";
 import { useWaveLayer } from "@/lib/home/useWaveLayer";
 import { hourOffsetToTimestamp } from "@/lib/home/hourOffset";
@@ -57,6 +60,8 @@ export default function Home() {
   const session = useSession(user);
   // "I tuoi spot": stella nella scheda, sezione in cima a Top spot, pallino con la stella sulla mappa
   const favorites = useFavorites(user);
+  // avvisi sui preferiti (notifiche push) su questo dispositivo
+  const pushAlerts = usePushAlerts(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
   // stato dell'ultimo giro della pipeline: una richiesta sola, usata dall'avviso sulla mappa e dalla scheda spot
@@ -79,6 +84,31 @@ export default function Home() {
     setSelectedSpot(spot);
     trackEvent("spot_open", { spot: spot.name });
   }, []);
+
+  // Link diretto `/?spot=<slug>` (tocco su una notifica): apre la scheda appena
+  // ci sono gli spot, una volta sola. Scelta in render, come il livello mappa
+  // sopra; l'indirizzo si legge solo nel browser (home statica, errore #418).
+  const isClient = useIsClient();
+  const [linkChecked, setLinkChecked] = useState(false);
+  const [linkedSpot, setLinkedSpot] = useState<HomeSpot | null>(null);
+  if (isClient && spots && !linkChecked) {
+    setLinkChecked(true);
+    const linked = spotFromSearch(window.location.search, spots);
+    if (linked) {
+      setLinkedSpot(linked);
+      setSelectedSpot(linked);
+    }
+  }
+  // poi via il parametro dall'indirizzo (un ricaricamento non riapre la scheda) e conteggio dell'apertura
+  useEffect(() => {
+    if (!linkChecked) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has(SPOT_PARAM)) {
+      url.searchParams.delete(SPOT_PARAM);
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    if (linkedSpot) trackEvent("spot_open", { spot: linkedSpot.name });
+  }, [linkChecked, linkedSpot]);
 
   // Analytics: solo quando cambia il giorno guardato, non a ogni ora dello slider.
   const day = dayIndexFromNow(hourOffset);
@@ -133,6 +163,7 @@ export default function Home() {
             hourOffset={hourOffset}
             onSelectSpot={handleSpotClick}
             favoriteIds={user && favorites.ready ? favorites.ids : null}
+            alerts={user ? { on: pushAlerts.subscribed, onOpen: () => setAuthOpen(true) } : undefined}
           />
         </div>
       )}
@@ -238,6 +269,8 @@ export default function Home() {
         onClose={() => setAuthOpen(false)}
         user={user}
         profile={profileState}
+        pushAlerts={pushAlerts}
+        favoritesCount={favorites.ids.size}
       />
     </div>
   );

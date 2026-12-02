@@ -554,6 +554,83 @@ export type Database = {
           },
         ]
       }
+      push_alerts_sent: {
+        Row: {
+          closed_at: string | null
+          color: Database["public"]["Enums"]["risk_color"]
+          end_at: string
+          id: number
+          notified_at: string
+          spot_id: number
+          start_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          color: Database["public"]["Enums"]["risk_color"]
+          end_at: string
+          id?: never
+          notified_at?: string
+          spot_id: number
+          start_at: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          color?: Database["public"]["Enums"]["risk_color"]
+          end_at?: string
+          id?: never
+          notified_at?: string
+          spot_id?: number
+          start_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_alerts_sent_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          failures: number
+          id: number
+          last_sent_at: string | null
+          p256dh: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          failures?: number
+          id?: never
+          last_sent_at?: string | null
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          failures?: number
+          id?: never
+          last_sent_at?: string | null
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           anonymous_reviews: boolean
@@ -1048,6 +1125,14 @@ export type Database = {
           already_reported: boolean
           total_count: number
         }[]
+      }
+      register_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string }
+        Returns: undefined
+      }
+      unregister_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
       }
       my_hidden_review_ids: {
         Args: Record<string, never>

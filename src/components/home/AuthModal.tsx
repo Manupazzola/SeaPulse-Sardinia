@@ -15,6 +15,8 @@ import { trackEvent } from "@/lib/analytics/analytics";
 import { useIsCalibrationAdmin } from "@/lib/calibration/useIsCalibrationAdmin";
 import { Avatar } from "./Avatar";
 import { DISPLAY_NAME_MAX, type ProfileState } from "@/lib/home/useProfile";
+import { unregisterThisDevice, type PushAlertsState } from "@/lib/push/usePushAlerts";
+import { PushAlertsCard } from "./PushAlertsCard";
 
 type Mode = "login" | "signup";
 
@@ -49,6 +51,9 @@ type Props = {
   user: User | null;
   /** Profilo pubblico (nome visibile, recensioni anonime): vedi useProfile.ts. */
   profile: ProfileState;
+  /** Avvisi sui preferiti su questo dispositivo (vedi usePushAlerts.ts). */
+  pushAlerts: PushAlertsState;
+  favoritesCount: number;
 };
 
 /**
@@ -59,7 +64,7 @@ type Props = {
  * solo tab switcher in un angolo — stesso linguaggio "instrument panel" del
  * resto dell'app (accento ciano, sfondo con blur, card arrotondate).
  */
-export function AuthModal({ open, onClose, user, profile }: Props) {
+export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesCount }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -134,6 +139,8 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
 
   const handleLogout = async () => {
     setLoading(true);
+    // prima del logout (serve la sessione): chi entra dopo su questo telefono non riceve gli avvisi di questo account
+    await unregisterThisDevice();
     await createClient().auth.signOut();
     setLoading(false);
     resetAndClose();
@@ -334,6 +341,7 @@ export function AuthModal({ open, onClose, user, profile }: Props) {
                   {t("account.diary")}
                 </Link>
               )}
+              <PushAlertsCard state={pushAlerts} favoritesCount={favoritesCount} />
               {profile.profile && <PublicProfileCard state={profile} />}
 
               <Card>
