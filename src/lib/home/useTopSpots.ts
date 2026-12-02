@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPublicClient } from "@/lib/supabase/publicClient";
 import { hourOffsetToTimestamp } from "./hourOffset";
-import { SURF_LEVELS } from "./surfLevel";
+import { SURF_LEVELS, type SurfLevel } from "./surfLevel";
+import type { LevelColors } from "./favorites";
 import { rankTopSpotsCombined, TOP_SPOTS_LOOKAHEAD_HOURS, type CombinedTopSpot } from "@/lib/engine/topSpots";
 import type { RiskColor } from "@/lib/supabase/enums";
 
@@ -13,6 +14,10 @@ export type TopSpotsState = {
   loading: boolean;
   error: string | null;
   top: TopSpotEntry[] | null;
+  /** Semafori di ogni spot all'ora scelta (per "I tuoi spot"); uno spot o un livello senza dati manca. */
+  colorsNow: ReadonlyMap<number, Partial<LevelColors>> | null;
+  /** Altezza dell'onda di ogni spot all'ora scelta. */
+  waveNow: ReadonlyMap<number, number | null> | null;
 };
 
 /**
@@ -25,6 +30,8 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
     loading: false,
     error: null,
     top: null,
+    colorsNow: null,
+    waveNow: null,
     key: null,
   });
 
@@ -60,7 +67,7 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
       if (cancelled) return;
       const error = riskResults.find((r) => r.error)?.error?.message ?? waveRes.error?.message ?? null;
       if (error) {
-        setState({ loading: false, error, top: null, key: hourOffset });
+        setState({ loading: false, error, top: null, colorsNow: null, waveNow: null, key: hourOffset });
         return;
       }
       const riskRows = riskResults.flatMap((r) => r.data ?? []);
@@ -81,7 +88,15 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
         ...t,
         waveHeightM: waveBySpot.get(t.spotId) ?? null,
       }));
-      setState({ loading: false, error: null, top, key: hourOffset });
+      // stesse righe della classifica, solo l'ora scelta: nessuna richiesta in più per i preferiti
+      const colorsNow = new Map<number, Partial<LevelColors>>();
+      for (const r of riskRows) {
+        if (r.spot_id === null || new Date(r.forecast_time).getTime() !== times[0]) continue;
+        const entry = colorsNow.get(r.spot_id) ?? {};
+        entry[r.level_code as SurfLevel] = r.color as RiskColor;
+        colorsNow.set(r.spot_id, entry);
+      }
+      setState({ loading: false, error: null, top, colorsNow, waveNow: waveBySpot, key: hourOffset });
     })();
 
     return () => {
@@ -91,5 +106,11 @@ export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState
 
   // dati di un'altra ora: meglio "carico" che una classifica sbagliata
   const fresh = state.key === hourOffset;
-  return { loading: state.loading || !fresh, error: fresh ? state.error : null, top: fresh ? state.top : null };
+  return {
+    loading: state.loading || !fresh,
+    error: fresh ? state.error : null,
+    top: fresh ? state.top : null,
+    colorsNow: fresh ? state.colorsNow : null,
+    waveNow: fresh ? state.waveNow : null,
+  };
 }

@@ -167,10 +167,19 @@ export const en: Messages = {
   "topSpots.lastsFor": "Stays like this for",
   "topSpots.hours": "{hours}h",
   "topSpots.hoursPlus": "{hours}h+",
+  "topSpots.favorites": "Your spots",
+  "topSpots.favoritesEmpty": "Tap the star on a spot card to find it here.",
+  "topSpots.allIsland": "Best on the island",
+  "topSpots.favoriteAria": "{spot}: {levels}",
+  "topSpots.levelColor": "{level} {color}",
 
   // Spot card
   "sheet.kind.surf": "Surf spot",
   "sheet.close": "Close spot card",
+  "favorites.add": "Add to your spots",
+  "favorites.remove": "Remove from your spots",
+  "favorites.login": "Log in to save your spots",
+  "favorites.error": "Couldn't save it: try again.",
   "sheet.back": "Back to the spot card",
   "sheet.missingHour":
     "The model is missing a value for this hour: no traffic light, rather than a made-up one. Try a nearby hour.",

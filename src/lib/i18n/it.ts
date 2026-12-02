@@ -178,10 +178,19 @@ export const it = {
   "topSpots.lastsFor": "Resta così per",
   "topSpots.hours": "{hours}h",
   "topSpots.hoursPlus": "{hours}h+",
+  "topSpots.favorites": "I tuoi spot",
+  "topSpots.favoritesEmpty": "Tocca la stella nella scheda di uno spot per ritrovarlo qui.",
+  "topSpots.allIsland": "I migliori dell'isola",
+  "topSpots.favoriteAria": "{spot}: {levels}",
+  "topSpots.levelColor": "{level} {color}",
 
   // Scheda spot
   "sheet.kind.surf": "Spot surf",
   "sheet.close": "Chiudi scheda spot",
+  "favorites.add": "Aggiungi ai tuoi spot",
+  "favorites.remove": "Togli dai tuoi spot",
+  "favorites.login": "Accedi per salvare i tuoi spot",
+  "favorites.error": "Non sono riuscito a salvarlo: riprova.",
   "sheet.back": "Torna alla scheda spot",
   "sheet.missingHour":
     "Per quest'ora manca un dato del modello: niente semaforo, per non mostrarne uno inventato. Prova un'ora vicina.",

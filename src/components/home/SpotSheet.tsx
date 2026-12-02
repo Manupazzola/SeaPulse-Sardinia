@@ -34,6 +34,7 @@ import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
 import { useOfflineNotice } from "@/lib/home/useOnline";
 import { RiskDot } from "@/components/ui/RiskDot";
+import { StarIcon } from "@/components/ui/StarIcon";
 import { LoadError, Notice } from "@/components/ui/Notice";
 import { formatFixed, t, tParts, type MessageKey } from "@/lib/i18n/t";
 
@@ -118,6 +119,17 @@ type Props = {
   onHourStep: (delta: number) => void;
   /** Salto diretto a un'ora: barra trascinabile e "Adesso" (solo telefono). */
   onHourChange: (hourOffset: number) => void;
+  /** Stella "i tuoi spot" (solo registrati, vedi useFavorites). undefined = ospite: la stella apre il login. */
+  favorite?: FavoriteToggle;
+};
+
+export type FavoriteToggle = {
+  active: boolean;
+  /** false finché i preferiti non sono caricati: stella non toccabile. */
+  ready: boolean;
+  /** L'ultimo salvataggio di questo spot non è riuscito (la stella è già tornata com'era). */
+  failed: boolean;
+  onToggle: () => void;
 };
 
 export function SpotSheet({
@@ -134,6 +146,7 @@ export function SpotSheet({
   onViewChange,
   onHourStep,
   onHourChange,
+  favorite,
 }: Props) {
   const [view, setView] = useState<SheetView>("main");
   // punto (lat,lng) la cui tessera di dettaglio (zoom 16) manca: si ripiega sullo zoom 15
@@ -201,17 +214,26 @@ export function SpotSheet({
           <h2 className="truncate text-heading font-semibold text-ink">{spotName}</h2>
           <p className="mt-0.5 type-eyebrow text-ink-3">{t("sheet.kind.surf")}</p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("sheet.close")}
-          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-            <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-          </svg>
-        </button>
+        <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+          <FavoriteStar favorite={favorite} onLoginRequest={onLoginRequest} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("sheet.close")}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-card-2 hover:text-ink"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       </header>
+      {/* neutro, non rosso: è un salvataggio mancato, non un rischio */}
+      {favorite?.failed && (
+        <p role="status" className="px-4 pt-1 text-right text-caption text-ink-2">
+          {t("favorites.error")}
+        </p>
+      )}
 
       {/* Telefono: l'ora si cambia qui, sopra i semafori a cui si riferisce,
           invece che con la pillola fluttuante che copriva la scheda. */}
@@ -528,6 +550,32 @@ export function SpotSheet({
         </div>
       )}
     </SheetShell>
+  );
+}
+
+/**
+ * Stella "i tuoi spot" accanto alla X. Colore dell'accento, MAI ambra: una
+ * stella gialla si confonderebbe col semaforo giallo. All'ospite la stella è
+ * vuota e apre il login (i preferiti servono a SeaPulse per ricordarsi di
+ * lui): niente lucchetto, la scheda resta tutta aperta.
+ */
+function FavoriteStar({ favorite, onLoginRequest }: { favorite?: FavoriteToggle; onLoginRequest: () => void }) {
+  const active = favorite?.active ?? false;
+  const label = !favorite ? t("favorites.login") : active ? t("favorites.remove") : t("favorites.add");
+  return (
+    <button
+      type="button"
+      onClick={favorite ? favorite.onToggle : onLoginRequest}
+      disabled={favorite ? !favorite.ready : false}
+      aria-label={label}
+      aria-pressed={favorite ? active : undefined}
+      title={label}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-card-2 disabled:opacity-40 ${
+        active ? "text-accent" : "text-ink-3 hover:text-ink"
+      }`}
+    >
+      <StarIcon filled={active} />
+    </button>
   );
 }
 

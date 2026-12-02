@@ -57,6 +57,23 @@ const TEMPERATURE_MIN_ZOOM = 8.5;
 
 /** Fondo fisso dei marker sopra la foto satellitare (blu notte del logo). */
 const SURFACE = "#10262f";
+
+/** Stella dentro il pallino di uno spot preferito: stesso disegno di StarIcon, nel blu del fondo sul ciano. */
+const FAVORITE_STAR_SVG = `<svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true" style="position:absolute;inset:0;margin:auto"><path d="M10 2.6l2.27 4.6 5.08.74-3.68 3.58.87 5.06L10 14.2l-4.54 2.38.87-5.06L2.65 7.94l5.08-.74L10 2.6z" fill="${SURFACE}"/></svg>`;
+
+/**
+ * Pallino di uno spot: un preferito è più grande, con la stella dentro e sopra
+ * agli altri. Stesso ciano per tutti: il colore dei pallini non è mai il
+ * rischio, e la stella non è mai ambra (si confonderebbe col giallo).
+ * Non tocca `display`, che decide la visibilità degli spot nascosti.
+ */
+function paintSpotMarker(el: HTMLElement, favorite: boolean) {
+  const size = favorite ? 22 : 14;
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.zIndex = favorite ? "1" : "";
+  el.innerHTML = favorite ? FAVORITE_STAR_SVG : "";
+}
 /** Dato mancante: grigio ardesia, fuori da ogni scala e dal semaforo. */
 const NO_DATA = "#6b7f88";
 /** Badge temperatura (acqua e aria) NEUTRI (design S1, 06/11, decisione
@@ -290,6 +307,7 @@ export function MapView({
   gridHour,
   userLocation,
   onSpotClick,
+  favoriteSpotIds,
 }: {
   spots: HomeSpot[];
   zones: HomeZone[];
@@ -306,12 +324,15 @@ export function MapView({
   gridHour: string;
   userLocation: { lat: number; lng: number } | null;
   onSpotClick: (spot: HomeSpot) => void;
+  /** Spot preferiti dell'utente (vuoto per l'ospite): pallino con la stella. */
+  favoriteSpotIds: ReadonlySet<number>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   // Iconcine e avvisi di temporale dei versanti: seguono lo zoom (vedi offshoreLngLat).
   const zoneMarkersRef = useRef<{ marker: Marker; zone: HomeZone }[]>([]);
-  const spotMarkersRef = useRef<{ marker: Marker; visibility: HomeSpot["visibility"] }[]>([]);
+  const spotMarkersRef = useRef<{ marker: Marker; spotId: number; visibility: HomeSpot["visibility"] }[]>([]);
+  const favoriteSpotIdsRef = useRef(favoriteSpotIds);
   const temperatureMarkersRef = useRef<Marker[]>([]);
   const onSpotClickRef = useRef(onSpotClick);
   useEffect(() => {
@@ -790,12 +811,13 @@ export function MapView({
       // Anello nel colore della superficie (mark spec dataviz): il punto resta
       // leggibile anche quando due spot vicini si sovrappongono.
       el.style.cssText = `
-        width: 14px; height: 14px; border-radius: 999px; cursor: pointer;
+        border-radius: 999px; cursor: pointer;
         background: #2fbedc;
         border: 2px solid ${SURFACE};
         box-shadow: 0 0 0 1px color-mix(in srgb, #7de4f5 55%, transparent),
                     0 0 10px color-mix(in srgb, #2fbedc 55%, transparent);
       `;
+      paintSpotMarker(el, favoriteSpotIdsRef.current.has(spot.id));
       el.style.display = spot.visibility === "nascosto" ? "none" : "";
       el.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -804,7 +826,7 @@ export function MapView({
 
       const marker = new Marker({ element: el }).setLngLat([spot.lng, spot.lat]).addTo(map);
 
-      return { marker, visibility: spot.visibility };
+      return { marker, spotId: spot.id, visibility: spot.visibility };
     });
 
     if (map.loaded()) {
@@ -816,6 +838,14 @@ export function MapView({
       }
     }
   }, [spots]);
+
+  // Preferiti messi o tolti: si ridisegnano solo i pallini, senza ricreare i marker.
+  useEffect(() => {
+    favoriteSpotIdsRef.current = favoriteSpotIds;
+    for (const { marker, spotId } of spotMarkersRef.current) {
+      paintSpotMarker(marker.getElement(), favoriteSpotIds.has(spotId));
+    }
+  }, [favoriteSpotIds]);
 
   // Badge "solo temperatura mare": pillola con icona termometro (design
   // diverso dai cerchi vento/onde, apposta — sono punti puramente

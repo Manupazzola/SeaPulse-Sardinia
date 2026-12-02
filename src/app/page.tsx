@@ -22,6 +22,7 @@ import { useUserLocation } from "@/lib/home/useUserLocation";
 import { useAuth } from "@/lib/home/useAuth";
 import { useProfile } from "@/lib/home/useProfile";
 import { useSession } from "@/lib/home/useSession";
+import { useFavorites } from "@/lib/home/useFavorites";
 import { useSpotDetail } from "@/lib/home/useSpotDetail";
 import { useIsDesktop } from "@/lib/home/useIsDesktop";
 import { useWeatherGrid } from "@/lib/home/useWeatherGrid";
@@ -54,6 +55,8 @@ export default function Home() {
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
   const profileState = useProfile(user);
   const session = useSession(user);
+  // "I tuoi spot": stella nella scheda, sezione in cima a Top spot, pallino con la stella sulla mappa
+  const favorites = useFavorites(user);
   const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
   const isDesktop = useIsDesktop();
   // stato dell'ultimo giro della pipeline: una richiesta sola, usata dall'avviso sulla mappa e dalla scheda spot
@@ -110,6 +113,7 @@ export default function Home() {
           gridHour={hourOffsetToTimestamp(hourOffset).slice(0, 13)}
           userLocation={geo.location}
           onSpotClick={handleSpotClick}
+          favoriteSpotIds={favorites.ids}
         />
       )}
 
@@ -124,7 +128,12 @@ export default function Home() {
           nascosta mentre c'è il banner della posizione, che occupa la stessa fascia. */}
       {geo.status !== "idle" && (
         <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2">
-          <TopSpotsPill spots={spots} hourOffset={hourOffset} onSelectSpot={handleSpotClick} />
+          <TopSpotsPill
+            spots={spots}
+            hourOffset={hourOffset}
+            onSelectSpot={handleSpotClick}
+            favoriteIds={user && favorites.ready ? favorites.ids : null}
+          />
         </div>
       )}
 
@@ -155,6 +164,16 @@ export default function Home() {
           onClose={() => setSelectedSpot(null)}
           variant={isDesktop ? "panel" : "sheet"}
           session={user ? session : undefined}
+          favorite={
+            user
+              ? {
+                  active: favorites.ids.has(selectedSpot.id),
+                  ready: favorites.ready,
+                  failed: favorites.failedSpotId === selectedSpot.id,
+                  onToggle: () => void favorites.toggle(selectedSpot.id),
+                }
+              : undefined
+          }
           onViewChange={setSheetView}
           onHourStep={stepHour}
           onHourChange={setHourOffset}
