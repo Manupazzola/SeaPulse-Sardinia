@@ -110,8 +110,8 @@ The engine also computes wave energy (15 × H² × T, warning from 1000 kJ), sea
 ### Run the app
 
 ```bash
-git clone https://github.com/Manupazzola/SeaPulse.git
-cd SeaPulse
+git clone https://github.com/Manupazzola/SeaPulse-Sardinia.git
+cd SeaPulse-Sardinia
 npm ci
 cp .env.example .env.local   # then fill in the Supabase URL and keys
 npm run dev                  # http://localhost:3000
