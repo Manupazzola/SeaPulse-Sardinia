@@ -4,6 +4,8 @@ SeaPulse tells surfers in Sardinia whether it is worth going in the water: for 8
 
 It is a map-based web app (PWA) with the interface in Italian.
 
+**Live demo:** [sea-pulse.vercel.app](https://sea-pulse.vercel.app) (still in testing, interface in Italian)
+
 ![Map of Sardinia: the surf spots and the forecast wave height offshore](docs/screenshot-map.jpg)
 
 ![Spot detail for Poetto: Beginner and Surfer ratings, wave, wind, energy, water temperature and best windows](docs/screenshot-spot.jpg)
@@ -169,6 +171,19 @@ Map grids older than 36 hours count as stale, so the pipeline has to run regular
 - Show the kayak and SUP ratings (best window, time to return to shore).
 - Webcam links for each spot.
 - Privacy policy and legal disclaimer before the public launch, then an English interface.
+
+## How I built it
+
+I built SeaPulse with Claude Code, Anthropic's AI coding assistant, as a pair programmer. Most commits are co-authored with it, and GitHub shows this on each commit.
+
+My part:
+
+- **Product and safety rules.** I decide what the app does and what it must never do. Safety information is never behind a login, and a missing value is shown as "—", never as a colour. The wind, wave and period thresholds come from my experience as an instructor, and every constant that affects safety needs my approval.
+- **Spot data.** I prepared the data for each spot: position, coast orientation, swell window and bottom type. For the research I also used Claude, and I checked the results against public sources and satellite imagery.
+- **Data, licences and costs.** I chose open data that also allows commercial use and services with free plans, and I confirmed the orthophoto licence in writing with Regione Sardegna.
+- **Real-world testing.** I test the app on my phone and log my real sessions in an admin-only calibration diary, to compare what I see in the water with the forecast.
+
+Claude Code wrote most of the code, the tests and the pipeline scripts from my requirements, and proposed technical solutions that I reviewed before they went into production.
 
 ## Author
 
