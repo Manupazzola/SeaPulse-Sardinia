@@ -4,11 +4,6 @@ SeaPulse tells surfers in Sardinia whether it is worth going in the water: for 8
 
 It is a map-based web app (PWA) with the interface in Italian.
 
-<!-- Screenshots: add the files and remove this comment -->
-![Map of Sardinia with the wind layer and the surf spots](docs/screenshot-map.png)
-![Spot detail: two ratings, wave, wind, period, best windows](docs/screenshot-spot.png)
-![Moving the 7-day slider](docs/demo.gif)
-
 ## Why I built it
 
 I worked as a surf and kayak instructor and as a lifeguard. Deciding whether to go out means reading wave height, period, wind speed and direction together, and knowing how each spot reacts to them. That is hard, especially for beginners. SeaPulse does that reading for you, spot by spot. The safety thresholds come from my experience as an instructor.
