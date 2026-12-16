@@ -1,0 +1,119 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+
+1. NOME
+-------
+nome: Scogliolungo
+# Come comparirà nell'app.
+
+codice: scogliolungo
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+
+2. POSIZIONE
+------------
+latitudine: 40.839265
+longitudine: 8.408526
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: sono le coordinate della spiaggia (BeachAtlas), non un pin sul
+# >> punto esatto di entrata. Se entri da un punto diverso, sostituiscile.
+
+macro_zona: nord
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 340
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: dato non trovato online. STIMA non verificata: circa 340 alla
+# >> line up (la lingua di roccia punta a NW, oltre la punta lo spot si apre
+# >> verso NNW), circa 0 per la spiaggia. Attenzione: con 340 il maestrale (315)
+# >> è onshore, con 0 è cross-shore. Da misurare: un pin sulla punta dello
+# >> scoglio e uno dove finisce la cavalcata, poi Claude calcola il grado.
+
+swell_direzioni_etichetta: NNW-E
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 337,5
+swell_a_gradi: 90
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: STIMA non verificata: settore stretto centrato su N (NNW-NNE,
+# >> da 337,5 a 22,5). La baia è riparata a ovest dai moli del porto e a est
+# >> dagli scogli di Balai (Sardegnaturismo). Da confermare col sopralluogo.
+
+
+4. FONDALE
+----------
+fondale: roccia
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: a riva sabbia grossa e ciottoli, ma l'onda rompe sulla lingua di
+# >> roccia (fondale basso a fine scoglio, ricci): per il moltiplicatore conta
+# >> la roccia.
+
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: sì
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: è dentro il golfo come Platamona. La copertura in più da moli
+# >> (ovest) e Balai (est) la gestisce il settore swell, non questa tabella.
+
+
+6. VISIBILITÀ
+-------------
+visibilita: pubblico
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+
+
+7. NOTE E SICUREZZA
+-------------------
+note: Piccola baia cittadina riparata dai moli del porto e dagli scogli di Balai. Dalla spiaggia parte verso nord-ovest una lingua di roccia a filo d'acqua: la line up si forma oltre la sua punta. Fondale basso verso la fine dello scoglio, con ricci: occhio entrando e uscendo. Al centro della spiaggia c'è una roccia in acqua con la scultura di un delfino. D'estate spiaggia piena di bagnanti e famiglie. Dopo piogge intense meglio non entrare: il collettore fognario della zona può andare in pressione e scaricare in mare.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: tipo di onda (destra/sinistra), quanta onda tiene e venti buoni
+# >> non li ho trovati da nessuna parte: aggiungili tu se li sai.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: online non c'è niente di documentato legato al vento. L'unico
+# >> rischio trovato è l'acqua dopo piogge intense (collettore fognario,
+# >> L'Unione Sarda): l'ho messo nelle note perché qui il formato vuole vento
+# >> e nodi. Per farne un semaforo rosso servirebbe un innesco sulla pioggia.
+
+
+8. FACOLTATIVI
+--------------
+webcam_url:
+webcam_fonte:
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: cercata, nessuna webcam pubblica trovata su Scogliolungo o sul
+# >> lungomare (ottobre 2026).
+
+fonti_usate: Ricerca web Claude (ottobre 2026): Sardegnaturismo (scheda Scoglio Lungo: sabbia grossa, fondo ciottoloso, riparata da moli e scogli di Balai); Comune di Porto Torres (fondali bassi, scultura del delfino); IDESE - Ministero della Cultura (spiaggia di circa 150 m, lingua di roccia verso nord-ovest); BeachAtlas (coordinate); L'Unione Sarda (collettore fognario con piogge intense, salvamento luglio-settembre); tide-forecast.com / surf-forecast.com (nessun break documentato a Porto Torres, il più vicino è Lu Bagnu). Conoscenza locale di Emanuele: line up oltre la punta dello scoglio, fondale basso a fine scoglio con ricci. Completata da Claude il 31/10/2026 (da confermare con le prime uscite): orientamento 340° misurato sulla linea di costa OpenStreetMap del progetto (public/coastline.json; il tratto più vicino guarda a circa 320°, quello accanto a circa 5°: baia piccola tra i moli); settore swell N ±22,5° (NNW-NNE) ricavato dalla geografia, perché nessuna fonte trovata online descrive l'onda a Scoglio Lungo (solo pagine turistiche: baia riparata da moli e scogli di Balai); a ovest chiudono i moli del porto e l'Asinara, e per l'autore lo spot funziona col nord. Pericoli "nessuno" perché nessuna fonte riporta correnti o pericoli legati al vento (ricci, fondale basso e collettore fognario sono nelle note). Schermatura: stessa tabella di Platamona, ma per l'autore qui è ancora più forte, quindi l'onda calcolata può risultare più alta del vero. Punto spostato da Claude il 31/10 di circa 150 m verso il largo (direzione 340°) su richiesta dell'autore: prima 40.837999 / 8.409135, sulla spiaggia. Orientamento 340° confermato dall'autore il 31/10; schermatura da studiare sul campo. Settore swell allargato il 31/10 su indicazione dell'autore ("il NE entra"): da 337,5° a 90° (NNW-E), prima fino a 22,5°.

@@ -1,0 +1,114 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+1. NOME
+-------
+nome: Racca Point
+# Come comparirà nell'app.
+
+codice: racca-point
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+2. POSIZIONE
+------------
+latitudine: 39.196585
+longitudine: 9.328547
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: pin cercato il 15/11/2026: la punta rocciosa dove arriva Via
+#    Nettuno (OpenStreetMap), all'estremità est della caletta di Is Mortorius.
+#    Kitegeneration: dalla litoranea per Villasimius, superato Is Mortorius, a
+#    destra in Via Nettuno; onde lunghe che partono davanti al promontorio ed
+#    entrano nella piccola baia. Con mare da E-SE è la sinistra lungo la riva
+#    est della caletta descritta da Wannasurf. Le coordinate di Wannasurf
+#    (39.2054, 9.3127, segnate come approssimate) e di Surf-forecast (39.21,
+#    9.31) cadono 1,6 km più a ovest, sulla spiaggia di Capitana.
+
+macro_zona: sud
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 225
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: misurato sul satellite, perpendicolare alla riva per 150 m da una
+#    parte e dall'altra della punta: 225 (SW). Dentro la caletta, dove corre
+#    l'onda, la riva guarda a 255; fuori dalla punta a 190. Con 225 il grecale
+#    è offshore, levante e tramontana al traverso.
+
+swell_direzioni_etichetta: ESE-WSW
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 105
+swell_a_gradi: 240
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: esposizione alla punta, con la costa di OpenStreetMap: N 0%, NE
+#    5%, E 10%, SE 70%, S 100%, SW 80%, W 10%, NW 0%. Da SE a WSW arriva
+#    almeno metà della mareggiata; ho allargato il settore fino a ESE (105,
+#    dove ne arriva il 20%) perché Wannasurf indica swell anche da E e
+#    Kitegeneration dice che lavora col levante-grecale forza 6-7, cioè con
+#    mare che entra nel golfo da E-SE. Da E pieno la costa verso Villasimius
+#    copre quasi tutto. La riduzione la fa il fattore di copertura.
+
+4. FONDALE
+----------
+fondale: sabbia/roccia
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: dal tipo di fondo indicato dalle fonti (vedi fonti_usate).
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: no
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: fuori dal Golfo dell'Asinara.
+
+6. VISIBILITÀ
+-------------
+visibilita: pubblico
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+
+7. NOTE E SICUREZZA
+-------------------
+note: Sinistra lunga 150-500 m che parte davanti al promontorio roccioso ed entra in una piccola baia. Lavora con grecale-levante forza 6-7 quando il Poetto è piatto, da 1-1,5 m a 2,5 m; per Wannasurf solo con alta marea crescente. Accesso difficile; pochi in settimana, affollato nel weekend.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: riassunto in parole mie delle fonti elencate in fonti_usate.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: nessun pericolo legato al vento documentato nelle fonti: i rischi
+#    generici (scogli, correnti) sono nelle note. Qui "nessuno" vuol dire
+#    "nessuno documentato": se ne conosci uno, aggiungilo.
+
+8. FACOLTATIVI
+--------------
+webcam_url:
+webcam_fonte:
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: nessuna webcam pubblica trovata vicino allo spot.
+
+fonti_usate: Wannasurf (Racca Point: reef, sinistra 150-500 m, swell S-SE-E); Surf-forecast; Kitegeneration (posizione, grecale-levante forza 6-7); OpenStreetMap e satellite Google (pin, novembre 2026). Link: https://en.wannasurf.com/spot/Europe/Italy/Sicily_Sardinia/racca_point/index.html

@@ -3,7 +3,7 @@ import { join } from "path";
 import { describe, expect, it } from "vitest";
 import { gridCellFor, parseSpotSheet } from "./spotSheet";
 
-const TEMPLATE = readFileSync(join(__dirname, "../../../COSE DA UMANO/Schede spot/_MODELLO.txt"), "utf8");
+const TEMPLATE = readFileSync(join(__dirname, "../../../data/spots/_MODELLO.txt"), "utf8");
 
 /** Il modello con i campi compilati (valori di prova, non uno spot vero). */
 function filled(values: Record<string, string>): string {

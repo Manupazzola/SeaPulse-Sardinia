@@ -1,0 +1,111 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+1. NOME
+-------
+nome: Capo Mannu
+# Come comparirà nell'app.
+
+codice: capo-mannu
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+2. POSIZIONE
+------------
+latitudine: 40.0301
+longitudine: 8.3834
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: fonte: Wannasurf.
+
+macro_zona: ovest
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 182
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: calcolato dalla linea di costa (GSHHS, risoluzione piena):
+#    perpendicolare alla riva, verso il mare, nel tratto di ±600 m attorno al
+#    punto; precisione ~±10°. Con tratti di 300/600/1200 m: 181/182/192. Il
+#    punto è sul lato sud del capo: coerente con l'offshore da N di
+#    Surf-forecast.
+
+swell_direzioni_etichetta: S-NNW
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 180
+swell_a_gradi: 340
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: finestra geometrica S-SW (180-230): direzioni entro ±80° dalla
+#    perpendicolare con almeno 50 km di mare libero davanti, misurati da 250 m
+#    al largo (isolotti sotto 0,25 km² ignorati). Swell ideale secondo le
+#    fonti: NW, N, SW. Il punto è sul lato sud del capo: ho esteso a mano fino
+#    a NNW (340) perché Wannasurf indica swell da NW-N, che gira attorno al
+#    capo (Kitegeneration: fino a 4 m col maestrale). Il nord pieno non l'ho
+#    incluso: dovrebbe girare di quasi 180 gradi.
+
+4. FONDALE
+----------
+fondale: roccia
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: dal tipo di fondo indicato dalle fonti (vedi fonti_usate).
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: no
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: fuori dal Golfo dell'Asinara.
+
+6. VISIBILITÀ
+-------------
+visibilita: pubblico
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+# >> Claude: le fonti segnalano localismo, ma è lo spot più famoso dell'isola:
+#    nasconderlo serve a poco. Decidi tu.
+
+7. NOTE E SICUREZZA
+-------------------
+note: Lo spot più famoso dell'isola: destra su lastroni lungo il capo, più un secondo picco, per esperti. Lavora da 1-1,5 m a oltre 3 m con tutte le maree; col maestrale forte arriva a 4 m. Pochi in settimana, strapieno nel weekend. Scogli, localismo e furti segnalati. Ogni anno ospita la gara Capo del Capo.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: riassunto in parole mie delle fonti elencate in fonti_usate.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: nessun pericolo legato al vento documentato nelle fonti: i rischi
+#    generici (scogli, correnti) sono nelle note. Qui "nessuno" vuol dire
+#    "nessuno documentato": se ne conosci uno, aggiungilo.
+
+8. FACOLTATIVI
+--------------
+webcam_url: https://www.whatsupcams.com/en/webcams/italy/sardinia/oristano/live-webcam-putzu-idu-beach-arco-di-sarchitteddu-oristano-livecam-sardinia-italy
+webcam_fonte: Whatsupcams (Putzu Idu, Arco di S'Architteddu)
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: inquadra la zona di Putzu Idu, sotto il capo. Solo link, come da
+#    modello: controlla che sia attiva prima di pubblicarla.
+
+fonti_usate: Wannasurf (Capo Mannu e secondo picco); Surf-forecast (swell SW, offshore N); Kitegeneration (esposto a SW, fino a 4 m col maestrale); Italia.it (gara Capo del Capo). Link: https://en.wannasurf.com/spot/Europe/Italy/Sicily_Sardinia/capo_mannu2/index.html https://en.wannasurf.com/spot/Europe/Italy/Sicily_Sardinia/capo_mannu1/index.html https://www.surf-forecast.com/breaks/Capo-Mannu

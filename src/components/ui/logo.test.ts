@@ -8,7 +8,7 @@ vi.mock("next/font/google", () => ({ Archivo: () => ({ className: "archivo" }) }
 import { LOGO_DOT, LOGO_WAVE_PATH } from "./Logo";
 
 const ROOT = path.resolve(__dirname, "../../..");
-const SVG_DIR = path.join(ROOT, "COSE DA UMANO", "SeaPulse logo", "SVG");
+const SVG_DIR = path.join(ROOT, "assets", "logo");
 const read = (name: string) => readFileSync(path.join(SVG_DIR, name), "utf8");
 const css = readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
 

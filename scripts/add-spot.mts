@@ -1,19 +1,19 @@
 /**
- * Inserisce o aggiorna gli spot dalle schede dell'autore (`COSE DA UMANO/Schede spot/*.txt`,
+ * Inserisce o aggiorna gli spot dalle schede dell'autore (`data/spots/*.txt`,
  * una per spot; i file che iniziano con "_" sono ignorati). Solo dati, nessuna modifica
  * allo schema; si può rilanciare (upsert per `codice`). Crea la cella della griglia se manca:
  * la pipeline la prende da sola al giro successivo.
  *
  * Scrive anche la copertura per direzione (`spots.swell_coverage`, migrazione 0027) dal CSV
- * `COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv`, abbinata per codice; per gli spot
- * della seconda consegna (15/11) valgono i fattori v2 di `_copertura_spot_v2_nuovi.csv`, e
- * dove `_punti_dati_onda_nuovi.csv` dice "cambia_nodo: sì" lo spot legge il MARE da quel nodo
+ * `data/coverage/copertura_spot.csv`, abbinata per codice; per gli spot
+ * della seconda consegna (15/11) valgono i fattori v2 di `copertura_spot_v2_nuovi.csv`, e
+ * dove `punti_dati_onda_nuovi.csv` dice "cambia_nodo: sì" lo spot legge il MARE da quel nodo
  * (`spots.wave_grid_cell_id`, migrazione 0028; vedi `src/lib/spots/dataPointCsv.ts`). Il vento
  * resta sempre sulla cella a 0,1° dello spot.
  *
  * Senza --scrivi controlla soltanto (non serve il DB):
  *   npx tsx scripts/add-spot.mts                       tutte le schede
- *   npx tsx scripts/add-spot.mts "COSE DA UMANO/Schede spot/Scheda_spot_X.txt"
+ *   npx tsx scripts/add-spot.mts "data/spots/Scheda_spot_X.txt"
  * Scrittura sul dev:
  *   npx tsx --env-file=.env.development.local scripts/add-spot.mts <scheda> --scrivi
  * Produzione: SEAPULSE_ALLOW_PROD=1 e --env-file=.env.local (vedi scripts/lib/supabaseTarget.ts).
@@ -26,7 +26,7 @@ import { gridCellFor, parseSpotSheet, type SpotSheetRow } from "../src/lib/spots
 import { COVERAGE_CSV_PATH, COVERAGE_V2_CSV_PATH, parseCoverageCsv } from "../src/lib/spots/coverageCsv";
 import { DATA_POINT_CSV_PATH, parseDataPointCsv, type DataPoint } from "../src/lib/spots/dataPointCsv";
 
-const SHEETS_DIR = "COSE DA UMANO/Schede spot";
+const SHEETS_DIR = "data/spots";
 
 const args = process.argv.slice(2);
 const write = args.includes("--scrivi");

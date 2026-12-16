@@ -1,0 +1,118 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+1. NOME
+-------
+nome: Li Putzi
+# Come comparirà nell'app.
+
+codice: li-putzi
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+2. POSIZIONE
+------------
+latitudine: 41.0028
+longitudine: 8.8738
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: pin cercato il 15/11/2026: reef della punta sud della baia della
+#    spiaggia di sassi 'di Robinson', 1,2 km a sud del porto di Isola Rossa.
+#    Wannasurf: si cammina lungo la spiaggia principale (Spiaggia Longa) e si
+#    prende il sentiero in fondo, circa 20 minuti; due picchi nella baia.
+#    Surf-forecast (41.00, 8.88, due decimali) cade dentro questa baia. Sul
+#    satellite si vedono onde da NW che girano sulla punta e corrono lungo il
+#    lato sud della baia: una sinistra, come dice Wannasurf.
+
+macro_zona: nord
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 316
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: misurato sul satellite: il lato sud della baia, dove corre
+#    l'onda, guarda a NW. Prima avevo 261, calcolato sul punto approssimato.
+#    Ora lo scirocco, il vento buono per Wannasurf, è offshore. Cosa cambia:
+#    grecale da offshore a traverso; levante da offshore a traverso; scirocco
+#    da traverso a offshore; libeccio da onshore a traverso; ponente da
+#    onshore a traverso; maestrale da traverso a onshore.
+
+swell_direzioni_etichetta: WSW-N
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 240
+swell_a_gradi: 5
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: esposizione sul reef, con la costa di OpenStreetMap: N 60%, NE
+#    15%, E 5%, SE 0%, S 0%, SW 25%, W 85%, NW 90%. Il settore va da WSW a N:
+#    le direzioni da cui arriva almeno metà della mareggiata entro 80 gradi
+#    dalla perpendicolare (finestra geometrica WNW-NW, 290-315). Rispetto al
+#    settore allargato del 15/11 (240-340) aggiunge NNW e N.
+
+4. FONDALE
+----------
+fondale: roccia
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: dal tipo di fondo indicato dalle fonti (vedi fonti_usate).
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: no
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: estremità est del golfo, come La Marinedda che non usa la
+#    tabella: no.
+
+6. VISIBILITÀ
+-------------
+visibilita: nascosto
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+# >> Claude: Wannasurf non pubblica le coordinate e chiede rispetto per i
+#    locali: l'ho messo nascosto come Marritza e Lu Bagnu Right. Decidi tu.
+
+7. NOTE E SICUREZZA
+-------------------
+note: Reef di roccia tagliente con una sinistra veloce e a gradino, solo per esperti. Si arriva a piedi in circa 20 minuti dalla spiaggia principale di Isola Rossa, col sentiero in fondo alla spiaggia. Nella baia ci sono due picchi da scegliere in base a marea e swell; lavora da 1-1,5 m a oltre 3 m, meglio dopo il maestrale e con marea bassa-media crescente. Quasi sempre vuoto: correnti, scogli, rispetto per i locali.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: riassunto in parole mie delle fonti elencate in fonti_usate.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: nessun pericolo legato al vento documentato nelle fonti: i rischi
+#    generici (scogli, correnti) sono nelle note. Qui "nessuno" vuol dire
+#    "nessuno documentato": se ne conosci uno, aggiungilo.
+
+8. FACOLTATIVI
+--------------
+webcam_url: https://www.skylinewebcams.com/webcam/italia/sardegna/sassari/isola-rossa.html
+webcam_fonte: SkylineWebcams (Isola Rossa, Spiaggia Longa e porto)
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: inquadra la Spiaggia Longa di Isola Rossa, a circa 20 minuti a
+#    piedi dallo spot. Solo link, come da modello: controlla che sia attiva
+#    prima di pubblicarla.
+
+fonti_usate: Wannasurf (Li Putzi: reef, sinistra, swell NW, vento SE, esperto, correnti, locali); Surf-forecast (coordinate a due decimali); OpenStreetMap e satellite Google (pin, novembre 2026). Link: https://en.wannasurf.com/spot/Europe/Italy/Sicily_Sardinia/li_putzi/index.html

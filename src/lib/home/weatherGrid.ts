@@ -18,8 +18,7 @@ export const SKY_BOUNDS: Area = { latMin: 38.1, latMax: 42.0, lngMin: 7.2, lngMa
 export const SKY_STEP_DEG = 0.3;
 /**
  * Area LARGA di vento e onde: Mediterraneo occidentale, dalle Baleari al
- * Tirreno (scelta dell'autore, 10/11/2026: `COSE DA UMANO/Nuova zona di
- * macchie.png`, circa 0,9–15,0 °E e 37,3–42,6 °N, più il margine per la
+ * Tirreno (scelta dell'autore, 10/11/2026, da un suo disegno: circa 0,9–15,0 °E e 37,3–42,6 °N, più il margine per la
  * sfumatura sul bordo). È SKY_BOUNDS allargata di passi interi di 0,3°: i
  * punti attorno alla Sardegna sono gli stessi di prima. 52 × 23 = 1.196 punti.
  */

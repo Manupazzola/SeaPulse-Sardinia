@@ -2,7 +2,7 @@
  * Copertura per spot (14/11/2026): quanta parte dello swell del largo arriva allo
  * spot, per direzione di provenienza. 72 fattori da 0 a 1, uno ogni 5° (indice 0 =
  * swell da nord, 1 = da 5°, … 71 = da 355°), calcolati dalla linea di costa nei
- * file dell'autore (`COSE DA UMANO/SeaPulse_copertura/`, riga "mare_lungo") e
+ * file dell'autore (`data/coverage/copertura_spot.csv`, riga "mare_lungo") e
  * salvati in `spots.swell_coverage`.
  *
  * Stessa logica della schermatura dell'Asinara (swell × fattore), ma per ogni spot

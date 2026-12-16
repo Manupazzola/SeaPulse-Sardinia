@@ -1,6 +1,6 @@
 /**
  * Genera le icone "maskable" per Android dal logo dell'autore
- * (`COSE DA UMANO/SeaPulse logo/SVG/icona-app-1024.svg`).
+ * (`assets/logo/icona-app-1024.svg`).
  *
  * Android ritaglia l'icona con una sagoma sua (cerchio, quadrato stondato…):
  * tutto ciò che conta deve stare nel cerchio centrale di raggio 40% del lato.
@@ -20,7 +20,7 @@ const MARK_SCALE = 0.8;
 const SIZES = [192, 512];
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const source = path.join(root, "COSE DA UMANO", "SeaPulse logo", "SVG", "icona-app-1024.svg");
+const source = path.join(root, "assets", "logo", "icona-app-1024.svg");
 
 const svg = await readFile(source, "utf8");
 const pick = (re, what) => {

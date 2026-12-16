@@ -32,7 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
-!.env.local.example
+!.env.example
 
 # vercel
 .vercel
@@ -40,6 +40,26 @@ yarn-error.log*
 # supabase CLI local state (project ref, pooler url, versioni bootstrap)
 supabase/.temp
 
+# forecast pipeline outputs (run locally) and generated basemap tiles
+/points.json
+/stations.json
+/weather.json
+/marine.json
+/observations.json
+/dist/
+__pycache__/
+.wrangler/
+
+# playwright / test artifacts
+/test-results/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# private notes of the author: kept locally, never published
+/COSE DA UMANO/
+/docs/STATO.md
+/docs/BUDGET.md
+/CLAUDE.md
+/AGENTS.md

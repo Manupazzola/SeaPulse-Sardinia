@@ -3,7 +3,7 @@ import { hasSpotLevelCap } from "@/lib/engine/spotLevelCap";
 
 /**
  * Schede dei nuovi spot (31/10/2026, idea dell'autore): un file di testo per spot
- * in `COSE DA UMANO/Schede spot/`, righe "campo: valore", commenti con "#".
+ * in `data/spots/`, righe "campo: valore", commenti con "#".
  * Qui la lettura e i controlli; la scrittura sul DB è in `scripts/add-spot.mts`.
  * Regola: un dato mancante o strano FERMA l'inserimento, mai un valore di ripiego.
  */

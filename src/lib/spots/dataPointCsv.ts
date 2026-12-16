@@ -1,7 +1,7 @@
 import { splitCsvLine } from "./coverageCsv";
 
 /**
- * Lettura di `_punti_dati_onda_nuovi.csv` (autore, 15/11/2026): per ogni spot il nodo del
+ * Lettura di `data/coverage/punti_dati_onda_nuovi.csv` (autore, 15/11/2026): per ogni spot il nodo del
  * modello d'onda da usare. Di solito è quello che la cella a 0,1° trova già da sola
  * ("cambia_nodo: no"); dove quel nodo sta dall'altra parte di una punta ("sì") lo spot
  * prende i dati nel nodo indicato. Qui escono solo gli spot che cambiano nodo: per gli
@@ -14,7 +14,7 @@ import { splitCsvLine } from "./coverageCsv";
  * Una riga strana ferma tutto: mai un punto di ripiego.
  */
 export const DATA_POINT_CSV_PATH =
-  "COSE DA UMANO/Schede spot/SeaPulse_schede_complete_15nov/_punti_dati_onda_nuovi.csv";
+  "data/coverage/punti_dati_onda_nuovi.csv";
 
 export type DataPoint = { lat: number; lng: number };
 

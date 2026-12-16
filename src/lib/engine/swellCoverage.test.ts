@@ -44,7 +44,7 @@ describe("isSwellCoverage / swellCoverageOrNull", () => {
   });
 });
 
-// I casi scritti dall'autore in `_copertura_per_Claude_Code.txt` (punto 6), sul suo CSV:
+// I casi scritti dall'autore nelle sue note sulla copertura (punto 6), sul suo CSV:
 // swell di 4 m al largo, altezza che arriva allo spot.
 describe("copertura dal CSV dell'autore", () => {
   const { bySlug, skipped } = parseCoverageCsv(readFileSync(COVERAGE_CSV_PATH, "utf8"));

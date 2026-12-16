@@ -1,12 +1,12 @@
 import { COVERAGE_POINTS } from "@/lib/engine/swellCoverage";
 
 /**
- * Lettura di `COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv`: per ogni spot due
+ * Lettura di `data/coverage/copertura_spot.csv`: per ogni spot due
  * righe (variante mare_lungo e mare_vivo) con 72 fattori f000…f355. Qui si prende solo
  * "mare_lungo", quella che il motore usa per lo swell. Una riga vuota (spot non
  * calcolato) o con un valore strano non dà copertura: mai un fattore di ripiego.
  */
-export const COVERAGE_CSV_PATH = "COSE DA UMANO/SeaPulse_copertura/_copertura_spot.csv";
+export const COVERAGE_CSV_PATH = "data/coverage/copertura_spot.csv";
 
 /**
  * Seconda consegna (15/11/2026), solo per gli 8 spot delle schede completate: fattori "v2",
@@ -15,7 +15,7 @@ export const COVERAGE_CSV_PATH = "COSE DA UMANO/SeaPulse_copertura/_copertura_sp
  * sostituisce la riga del primo file.
  */
 export const COVERAGE_V2_CSV_PATH =
-  "COSE DA UMANO/Schede spot/SeaPulse_schede_complete_15nov/_copertura_spot_v2_nuovi.csv";
+  "data/coverage/copertura_spot_v2_nuovi.csv";
 
 export type CoverageCsv = {
   bySlug: Map<string, number[]>;

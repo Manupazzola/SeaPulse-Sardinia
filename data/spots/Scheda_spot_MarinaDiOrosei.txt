@@ -1,0 +1,104 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+1. NOME
+-------
+nome: Marina di Orosei
+# Come comparirà nell'app.
+
+codice: marina-di-orosei
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+2. POSIZIONE
+------------
+latitudine: 40.3725
+longitudine: 9.7255
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: Verplayas (parcheggio), ~240 m dalla riva.
+
+macro_zona: est
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 139
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: calcolato dalla linea di costa (GSHHS, risoluzione piena):
+#    perpendicolare alla riva, verso il mare, nel tratto di ±600 m attorno al
+#    punto; precisione ~±10°. Con tratti di 300/600/1200 m: 141/139/139.
+
+swell_direzioni_etichetta: ENE-S
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 65
+swell_a_gradi: 175
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: finestra geometrica ENE-S (65-175): direzioni entro ±80° dalla
+#    perpendicolare con almeno 50 km di mare libero davanti, misurati da 250 m
+#    al largo (isolotti sotto 0,25 km² ignorati). Le fonti non indicano
+#    direzioni di swell.
+
+4. FONDALE
+----------
+fondale: sabbia
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: dal tipo di fondo indicato dalle fonti (vedi fonti_usate).
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: no
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: fuori dal Golfo dell'Asinara.
+
+6. VISIBILITÀ
+-------------
+visibilita: pubblico
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+
+7. NOTE E SICUREZZA
+-------------------
+note: Spiaggia di sabbia chiara mista a conchiglie e ghiaia, lunga circa 2 km alla foce del Cedrino; il fondale scende rapidamente. Spesso battuta dal vento, è indicata come meta per surfisti, ma nessuna fonte descrive l'onda.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: riassunto in parole mie delle fonti elencate in fonti_usate.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: nessun pericolo legato al vento documentato nelle fonti: i rischi
+#    generici (scogli, correnti) sono nelle note. Qui "nessuno" vuol dire
+#    "nessuno documentato": se ne conosci uno, aggiungilo.
+
+8. FACOLTATIVI
+--------------
+webcam_url: https://www.windy.com/webcams/1675622650
+webcam_fonte: Windy (Marina di Orosei)
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: solo link, come da modello: controlla che sia attiva prima di
+#    pubblicarla.
+
+fonti_usate: Sardegnaturismo (meta per surfisti, fondale che scende rapidamente); Verplayas (coordinate).

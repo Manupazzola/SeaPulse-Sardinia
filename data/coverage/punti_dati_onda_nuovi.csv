@@ -1,0 +1,9 @@
+﻿codice,nome,cella_lat,cella_lon,nodo_attuale_lat,nodo_attuale_lon,stato_nodo_attuale,nodo_da_usare_lat,nodo_da_usare_lon,cambia_nodo,distanza_spot_nodo_km,nota
+sa-tonnara,Sa Tonnara,40.1,8.4,40.10417,8.41667,"ok, ma già dentro la zona coperta (il fattore v2 ne tiene conto)",40.10417,8.41667,no,"5,7",
+racca-point,Racca Point,39.2,9.3,39.1875,9.29167,"ok, ma già dentro la zona coperta (il fattore v2 ne tiene conto)",39.1875,9.29167,no,"3,3",
+baia-azzurra,Baia Azzurra,39.2,9.3,39.1875,9.29167,"ok, ma già dentro la zona coperta (il fattore v2 ne tiene conto)",39.1875,9.29167,no,"3,1",
+la-capannina,La Capannina (Arbatax),39.9,9.7,39.89583,9.70833,dall'altra parte di una punta,39.9375,9.75,sì,"5,4",
+s-ena-e-sa-chitta,S'Ena 'e Sa Chitta,40.6,9.8,40.60417,9.79167,dall'altra parte di una punta,40.5625,9.83333,sì,"3,3",
+capicciolu,Capicciolu (Zia Culumba),41.2,9.2,41.1875,9.125,dall'altra parte di una punta (l'istmo di Capo Testa); vede meno mare dello spot,41.27083,9.16667,sì,"3,5",il nodo attuale sta oltre l'istmo di Capo Testa: nella costa GSHHS l'istmo non chiude e il test di attraversamento non se ne accorge
+scivu,Scivu,39.5,8.4,39.52083,8.41667,"ok, ma già dentro la zona coperta (il fattore v2 ne tiene conto)",39.52083,8.41667,no,"3,7",
+li-putzi,Li Putzi,41.0,8.9,41.02083,8.875,dall'altra parte di una punta,41.14583,8.79167,sì,"17,3",lontano: è il primo nodo dalla stessa parte che vede il mare come lo spot (è lo stesso del pacchetto di stamattina)

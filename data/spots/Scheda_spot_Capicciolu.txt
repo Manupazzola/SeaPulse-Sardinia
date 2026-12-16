@@ -1,0 +1,116 @@
+SCHEDA NUOVO SPOT — SeaPulse
+=============================
+
+Compila le righe "campo: valore" (scrivi dopo i due punti). Le righe che
+iniziano con # sono spiegazioni: puoi lasciarle. Se un dato non lo sai,
+scrivi "non so": meglio un buco che un numero inventato.
+Quando hai finito dimmelo: lo script scripts/add-spot.mts legge questo file,
+lo controlla (se manca qualcosa si ferma e dice quale riga correggere) e
+inserisce lo spot, prima sul database di prova, poi in produzione.
+
+Per uno spot nuovo: copia _MODELLO.txt in questa cartella, rinominalo
+(es. Scheda_spot_NomeSpot.txt) e compilalo. I file che iniziano con "_"
+vengono ignorati.
+
+1. NOME
+-------
+nome: Capicciolu (Zia Culumba)
+# Come comparirà nell'app.
+
+codice: capicciolu
+# Minuscole e trattini, senza spazi né accenti. Non si cambia più dopo.
+
+2. POSIZIONE
+------------
+latitudine: 41.239774
+longitudine: 9.158691
+# Il punto dove si entra in acqua, in gradi decimali (es. 40.819341, 8.461822).
+# Da Google Maps: tasto destro sul punto → i due numeri in alto.
+# >> Claude: pin controllato il 15/11/2026: riva della spiaggia di Zia Culumba
+#    (OpenStreetMap: spiaggia a 41.2400, 9.1583; località Capicciolu a
+#    41.2419, 9.1617, la punticina che chiude l'insenatura). Sardegnaturismo:
+#    la Rena di Levante scende fino a Capicciolu, o spiaggia di zia Colomba. È
+#    sul lato di levante dell'istmo di Capo Testa, nell'insenatura aperta a
+#    NNE che Google chiama Baia di Santa Reparata, non nella baia a sud-ovest
+#    dove sta lo spot Santa Reparata: nella prima versione della scheda
+#    l'avevo messa dalla parte sbagliata.
+
+macro_zona: nord
+# nord / sud / est / ovest (serve per raggruppare la Top spot).
+
+3. ESPOSIZIONE
+--------------
+orientamento_costa_gradi: 85
+# Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
+# 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
+# Serve a capire se il vento è onshore, offshore o al traverso.
+# >> Claude: misurato sul satellite: la spiaggia corre quasi nord-sud e guarda
+#    a est; la costa GSHHS qui è troppo grossolana (dava 99-148). Il maestrale
+#    arriva da terra e di lato: per questo la spiaggia è riparata.
+
+swell_direzioni_etichetta: NNE-ENE
+# A parole, es. "N-NW" o "NW-N".
+
+swell_da_gradi: 30
+swell_a_gradi: 70
+# Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
+# Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)
+# scrivilo così, al resto pensa Claude.
+# Lo swell fuori da questo settore per il motore non arriva allo spot.
+# >> Claude: l'insenatura si apre solo verso NNE-NE e dalla spiaggia
+#    l'imboccatura non si vede, c'è davanti la punticina di Capicciolu.
+#    L'esposizione l'ho calcolata 240 m più al largo, nel primo punto da cui
+#    si vede il mare aperto, con la costa di OpenStreetMap: N 10%, NE 55%, E
+#    15%, SE 5%, S 0%, SW 0%, W 0%, NW 0%. Sulla spiaggia arriva meno di così.
+#    Settore NNE-ENE (30-70): entra solo il mare da grecale. Nessuna fonte
+#    descrive l'onda: con questi numeri lavora di rado, solo con mareggiate da
+#    NE.
+
+4. FONDALE
+----------
+fondale: misto (sabbia prevalente)
+# sabbia / roccia / sabbia/roccia / misto (sabbia prevalente)
+# Su roccia l'onda percepita è più alta (moltiplicatore già nel motore).
+# >> Claude: sabbia dorata a grani grossi tra scogli di granito, fondali che
+#    digradano dolcemente (Sardegnaturismo, costaparadisoedintorni).
+
+5. SCHERMATURA GOLFO DELL'ASINARA
+---------------------------------
+schermatura_asinara: no
+# sì / no. Lo spot è nel Golfo dell'Asinara come Platamona.
+# "sì" = stessa riduzione dell'onda usata per Platamona (la tabella del tuo
+# file SeaPulse_schermatura_Golfo_Asinara.txt). Se lì l'onda entra in modo
+# diverso da Platamona, scrivi "no" e spiega sotto, nelle note.
+# >> Claude: fuori dalla zona schermata dall'Asinara: costa esposta
+#    direttamente a ovest e nord-ovest.
+
+6. VISIBILITÀ
+-------------
+visibilita: pubblico
+# pubblico = sempre sulla mappa; nascosto = compare solo zoomando sulla costa.
+
+7. NOTE E SICUREZZA
+-------------------
+note: Spiaggia di sabbia dorata in fondo alla Rena di Levante, sul lato est dell'istmo di Capo Testa, detta anche Zia Culumba o La Tibula. È tra le poche spiagge della zona riparate dal maestrale. bluAlghero la cita tra gli spot surf di Santa Teresa, ma nessuna fonte descrive l'onda.
+# Cosa deve sapere chi va (testo libero, finisce nella scheda dello spot):
+# tipo di onda, scogli, quanta onda tiene, affollamento, venti buoni e cattivi.
+# >> Claude: riassunto in parole mie delle fonti elencate in fonti_usate.
+
+pericoli_particolari: nessuno
+# Situazioni in cui il semaforo deve diventare rosso anche se onda e vento
+# sembrano buoni (come la corrente della Torretta col maestrale).
+# Per ognuna: livello (Beginner / Surfer), vento (direzione e nodi da cui
+# scatta), e la frase da mostrare accanto al semaforo.
+# Se non ce ne sono scrivi "nessuno".
+# >> Claude: nessun pericolo legato al vento documentato nelle fonti: i rischi
+#    generici (scogli, correnti) sono nelle note. Qui "nessuno" vuol dire
+#    "nessuno documentato": se ne conosci uno, aggiungilo.
+
+8. FACOLTATIVI
+--------------
+webcam_url:
+webcam_fonte:
+# Link a una webcam pubblica vicina (mai incorporata, solo link) e chi la gestisce.
+# >> Claude: nessuna webcam pubblica trovata vicino allo spot.
+
+fonti_usate: bluAlghero (Capicciolu tra gli spot di Santa Teresa); Sardegnaturismo (Capicciolu o spiaggia di zia Colomba); costaparadisoedintorni.com (chiude la baia di Santa Reparata, riparo col maestrale); BeachAtlas (coordinate); OpenStreetMap e satellite Google (pin, novembre 2026). Link: https://www.blualghero-sardinia.com/it/exploring/surf-in-sardegna-i-migliori-posti-dove-fare-surf/

@@ -1,6 +1,6 @@
 """
 Stima della schermatura del Golfo dell'Asinara per spot e direzione dello swell.
-Metodo (COSE DA UMANO/SeaPulse_schermatura_Golfo_Asinara.txt, punti 1 e 11):
+Metodo (note di ricerca dell'autore sulla schermatura del Golfo dell'Asinara, punti 1 e 11):
   K_H = Hs_swell(cella dello spot) / Hs_swell(punto al largo), ora per ora,
   per settore di direzione di PROVENIENZA dello swell al largo (settori da 22,5°),
   solo con Hs al largo >= MIN_REF; mediana e quartili per settore.

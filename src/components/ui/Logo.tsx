@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n/t";
 
 /**
  * Logo di SeaPulse dentro l'app. Geometria e colori ricopiati dai file
- * dell'autore (`COSE DA UMANO/SeaPulse logo/SVG/`, `segno-*.svg` e
+ * dell'autore (`assets/logo/`, `segno-*.svg` e
  * `logo-orizzontale-*.svg`): `logo.test.ts` controlla che restino uguali.
  *
  * - L'onda prende `logo-ink` (blu notte sul chiaro, "schiuma" sullo scuro).
