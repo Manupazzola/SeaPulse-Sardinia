@@ -12,12 +12,24 @@ export type Profile = {
 
 export const DISPLAY_NAME_MAX = 40;
 
-/** Nome visibile di partenza: quello di Google, altrimenti la parte prima della @. Mai l'email intera. */
-export function defaultDisplayName(user: Pick<User, "email" | "user_metadata">): string {
+/**
+ * Nome visibile di partenza: quello di Google se c'è, altrimenti "Surfista" con un numero
+ * di 4 cifre preso dall'id (stabile per l'utente). Mai niente dell'email (18/12/2026: prima
+ * era la parte prima della @, che spesso è nome e cognome). Il numero lo distingue da
+ * "Surfista" senza numero, che è l'etichetta delle recensioni anonime.
+ */
+export function defaultDisplayName(user: Pick<User, "id" | "user_metadata">): string {
   const meta = user.user_metadata ?? {};
-  const fromProvider = [meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim());
-  const name = (fromProvider as string | undefined) ?? user.email?.split("@")[0] ?? "Surfista";
-  return name.trim().slice(0, DISPLAY_NAME_MAX) || "Surfista";
+  const fromProvider = [meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim()) as
+    | string
+    | undefined;
+  return fromProvider?.trim().slice(0, DISPLAY_NAME_MAX) || `Surfista ${idNumber(user.id)}`;
+}
+
+/** 4 cifre dalle ultime cifre esadecimali dell'id (uuid). */
+function idNumber(id: string): string {
+  const hex = id.replace(/[^0-9a-f]/gi, "").slice(-6) || "0";
+  return String(parseInt(hex, 16) % 10000).padStart(4, "0");
 }
 
 export type ProfileState = {

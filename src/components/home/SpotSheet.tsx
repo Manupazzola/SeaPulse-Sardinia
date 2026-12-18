@@ -29,6 +29,7 @@ import { RainAlertCard } from "./RainAlertCard";
 import { ThunderAlertCard } from "./ThunderAlertCard";
 import { WithInfo } from "./InfoTip";
 import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
 import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
@@ -535,12 +536,23 @@ export function SpotSheet({
 
           <div className="border-t border-line pt-3">
             {modelStatus.updatedAgo && <p className="tabular text-label text-ink-3">{modelStatus.updatedAgo}</p>}
+            {/* Avvertenza (18/12/2026): il semaforo è una stima, la decisione resta di chi entra in acqua */}
+            <p className="mt-2 text-label leading-snug text-ink-2">
+              {t("sheet.legal.safety")}{" "}
+              <Link href={TERMS_PATH} className="underline hover:text-ink">
+                {t("legal.terms")}
+              </Link>
+            </p>
             {/* Fonti in forma corta (12/11/2026): le diciture complete richieste dalle licenze sono
                 nell'attribuzione della mappa e nella pagina /fonti, vedi credits.ts */}
             <p className="mt-2 text-micro leading-snug text-ink-3">
               {t("sheet.credits.prefix")} {DATA_CREDITS_SHORT}.{" "}
               <Link href={SOURCES_PATH} className="underline hover:text-ink-2">
                 {t("sheet.credits.link")}
+              </Link>
+              {" · "}
+              <Link href={PRIVACY_PATH} className="underline hover:text-ink-2">
+                {t("legal.privacy")}
               </Link>
             </p>
             <Link href="/come-calcoliamo" className="mt-2 inline-block text-caption font-medium text-accent hover:underline">

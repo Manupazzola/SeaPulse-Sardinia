@@ -58,6 +58,18 @@ async function pages<T>(query: (from: number, to: number) => PromiseLike<{ data:
 const nowMs = Date.now();
 const nowIso = new Date(nowMs).toISOString();
 
+// 0. Registro vecchio: prima di tutto, perché le uscite anticipate qui sotto (nessun
+//    dispositivo, nessun preferito) non lo lascino crescere. Il giro non legge mai finestre
+//    già finite (passo 3), quindi cancellarle non cambia gli avvisi.
+if (!dryRun) {
+  const { error: cleanError, count } = await supabase
+    .from("push_alerts_sent")
+    .delete({ count: "exact" })
+    .lt("end_at", new Date(nowMs - KEEP_SENT_DAYS * 24 * HOUR_MS).toISOString());
+  if (cleanError) throw new Error(`push_alerts_sent pulizia: ${cleanError.message}`);
+  console.log(`Registro avvisi: ${count ?? 0} righe vecchie cancellate`);
+}
+
 // 1. Dispositivi iscritti: senza nessuno, niente da fare.
 const subscriptions = await pages(
   (a, b) => supabase.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failures").order("id").range(a, b),
@@ -204,13 +216,6 @@ for (const [id, failures] of failed) {
   const { error } = await supabase.from("push_subscriptions").update({ failures }).eq("id", id);
   if (error) throw new Error(`push_subscriptions failures: ${error.message}`);
 }
-
-// 6. Registro vecchio.
-const { error: cleanError } = await supabase
-  .from("push_alerts_sent")
-  .delete()
-  .lt("end_at", new Date(nowMs - KEEP_SENT_DAYS * 24 * HOUR_MS).toISOString());
-if (cleanError) throw new Error(`push_alerts_sent pulizia: ${cleanError.message}`);
 
 console.log(
   `Notifiche: ${notified}/${toSend.length} consegnate ad almeno un dispositivo. ` +

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
 import { DATA_LICENSE_TEXT, MODEL_HORIZONS_TEXT, SOURCE_GROUPS } from "@/lib/home/credits";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
 
 /**
  * "Fonti e licenze" (12/11/2026): l'elenco completo di chi fornisce dati e mappa, con la
@@ -77,6 +78,14 @@ export default function FontiPage() {
           {DATA_LICENSE_TEXT} Come i dati diventano un semaforo:{" "}
           <Link href="/come-calcoliamo" className="underline">
             Come calcoliamo
+          </Link>
+          . Limiti delle stime:{" "}
+          <Link href={TERMS_PATH} className="underline">
+            Avvertenze
+          </Link>
+          ; dati personali:{" "}
+          <Link href={PRIVACY_PATH} className="underline">
+            Privacy e cookie
           </Link>
           .
         </p>

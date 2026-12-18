@@ -17,8 +17,11 @@ import { Avatar } from "./Avatar";
 import { DISPLAY_NAME_MAX, type ProfileState } from "@/lib/home/useProfile";
 import { unregisterThisDevice, type PushAlertsState } from "@/lib/push/usePushAlerts";
 import { PushAlertsCard } from "./PushAlertsCard";
+import { LEGAL_CONTACT, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
+import { NEW_PASSWORD_PATH } from "@/lib/supabase/redirectPath";
 
-type Mode = "login" | "signup";
+/** "reset": password dimenticata, si chiede solo l'email per il link di recupero. */
+type Mode = "login" | "signup" | "reset";
 
 /** Messaggi specifici per i casi noti — altrimenti un generico "riprova". */
 function describeSignUpError(error: AuthError): string {
@@ -72,6 +75,7 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const isCalibrationAdmin = useIsCalibrationAdmin(user);
@@ -100,6 +104,8 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
     setShowPassword(false);
     setError(null);
     setCheckEmail(false);
+    setResetSent(false);
+    if (mode === "reset") setMode("login");
     setAvatarError(null);
     setLoading(false);
     onClose();
@@ -110,6 +116,21 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
     setError(null);
     setLoading(true);
     const supabase = createClient();
+
+    if (mode === "reset") {
+      // Il link della mail torna su /auth/callback (modelli predefiniti) o /auth/confirm (i nostri),
+      // poi su /nuova-password. Stesso messaggio che l'account esista o no: non si rivela chi è iscritto.
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=${NEW_PASSWORD_PATH}`,
+      });
+      setLoading(false);
+      if (resetError) {
+        setError(t(resetError.code === "over_email_send_rate_limit" ? "auth.error.rateLimit" : "auth.error.reset"));
+        return;
+      }
+      setResetSent(true);
+      return;
+    }
 
     if (mode === "login") {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
@@ -123,7 +144,14 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
       return;
     }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
+    // Con i modelli di mail predefiniti il link di conferma riporta qui: /auth/callback scambia il
+    // codice e l'utente entra già (dallo stesso browser). Con i nostri modelli (supabase/templates/)
+    // il link va invece su /auth/confirm, che funziona da qualsiasi dispositivo.
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
     setLoading(false);
     if (signUpError) {
       setError(describeSignUpError(signUpError));
@@ -215,10 +243,20 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
   };
 
   const title = t(
-    user ? "auth.title.account" : checkEmail ? "auth.title.checkEmail" : mode === "login" ? "auth.title.login" : "auth.title.signup",
+    user
+      ? "auth.title.account"
+      : checkEmail
+        ? "auth.title.checkEmail"
+        : mode === "reset"
+          ? "auth.title.reset"
+          : mode === "login"
+            ? "auth.title.login"
+            : "auth.title.signup",
   );
   const subtitle =
-    user || checkEmail ? null : t(mode === "login" ? "auth.subtitle.login" : "auth.subtitle.signup");
+    user || checkEmail
+      ? null
+      : t(mode === "reset" ? "auth.subtitle.reset" : mode === "login" ? "auth.subtitle.login" : "auth.subtitle.signup");
 
   return (
     <div
@@ -226,7 +264,7 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
       onClick={resetAndClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_20px_60px_rgb(0_0_0/0.45)]"
+        className="sp-scroll max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-panel shadow-[0_20px_60px_rgb(0_0_0/0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative bg-gradient-to-b from-accent/[0.12] to-transparent px-5 pb-4 pt-5">
@@ -405,6 +443,19 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
               <Button variant="secondary" size="sm" onClick={handleLogout} disabled={loading} className="py-2">
                 {t("account.logout")}
               </Button>
+
+              <DeleteAccountCard onDeleted={resetAndClose} />
+
+              {/* Dove leggere come sono trattati i dati */}
+              <p className="text-center text-label text-ink-3">
+                <Link href={PRIVACY_PATH} onClick={onClose} className="underline hover:text-ink-2">
+                  {t("legal.privacy")}
+                </Link>
+                {" · "}
+                <Link href={TERMS_PATH} onClick={onClose} className="underline hover:text-ink-2">
+                  {t("legal.terms")}
+                </Link>
+              </p>
             </div>
           ) : checkEmail ? (
             <div className="flex flex-col gap-3">
@@ -423,72 +474,193 @@ export function AuthModal({ open, onClose, user, profile, pushAlerts, favoritesC
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <Button variant="secondary" onClick={handleGoogleAuth} disabled={loading} className="text-ink">
-                <GoogleIcon />
-                {t("auth.google")}
-              </Button>
+              {mode !== "reset" && (
+                <>
+                  <Button variant="secondary" onClick={handleGoogleAuth} disabled={loading} className="text-ink">
+                    <GoogleIcon />
+                    {t("auth.google")}
+                  </Button>
 
-              <div className="flex items-center gap-2 text-label text-ink-3">
-                <span className="h-px flex-1 bg-line" />
-                {t("auth.or")}
-                <span className="h-px flex-1 bg-line" />
-              </div>
-
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.email")}</span>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
-                      <MailIcon small />
-                    </span>
-                    <input
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    />
+                  <div className="flex items-center gap-2 text-label text-ink-3">
+                    <span className="h-px flex-1 bg-line" />
+                    {t("auth.or")}
+                    <span className="h-px flex-1 bg-line" />
                   </div>
-                </label>
+                </>
+              )}
 
-                <label className="flex flex-col gap-1">
-                  <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.password")}</span>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
-                      <LockIcon />
-                    </span>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      autoComplete={mode === "login" ? "current-password" : "new-password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-10 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    />
+              {mode === "reset" && resetSent ? (
+                <p className="text-small leading-snug text-ink-2">{t("auth.reset.sent", { email })}</p>
+              ) : (
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.email")}</span>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+                        <MailIcon small />
+                      </span>
+                      <input
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                      />
+                    </div>
+                  </label>
+
+                  {mode !== "reset" && (
+                    <label className="flex flex-col gap-1">
+                      <span className="type-eyebrow font-medium text-ink-3">{t("auth.field.password")}</span>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+                          <LockIcon />
+                        </span>
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={6}
+                          autoComplete={mode === "login" ? "current-password" : "new-password"}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-10 text-small text-ink outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-accent/20"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={t(showPassword ? "auth.password.hide" : "auth.password.show")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
+                        >
+                          {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                        </button>
+                      </div>
+                    </label>
+                  )}
+
+                  {mode === "login" && (
                     <button
                       type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={t(showPassword ? "auth.password.hide" : "auth.password.show")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
+                      onClick={() => {
+                        setError(null);
+                        setMode("reset");
+                      }}
+                      className="-mt-1 self-start text-label text-ink-3 underline hover:text-ink-2"
                     >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                      {t("auth.forgot")}
                     </button>
-                  </div>
-                </label>
+                  )}
 
-                {error && <p className="text-caption text-risk-red-ink">{error}</p>}
+                  {error && <p className="text-caption text-risk-red-ink">{error}</p>}
 
-                <Button type="submit" disabled={loading} className="mt-1">
-                  {loading ? t("common.wait") : t(mode === "login" ? "auth.submit.login" : "auth.submit.signup")}
-                </Button>
-              </form>
+                  <Button type="submit" disabled={loading} className="mt-1">
+                    {loading
+                      ? t("common.wait")
+                      : t(
+                          mode === "reset"
+                            ? "auth.submit.reset"
+                            : mode === "login"
+                              ? "auth.submit.login"
+                              : "auth.submit.signup",
+                        )}
+                  </Button>
+                </form>
+              )}
+
+              {mode === "reset" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setResetSent(false);
+                    setMode("login");
+                  }}
+                  className="self-center text-label text-ink-3 underline hover:text-ink-2"
+                >
+                  {t("auth.reset.back")}
+                </button>
+              )}
+
+              {/* Vale anche per Google, che crea l'account al primo accesso: per questo in entrambe le schede */}
+              <p className="text-label leading-snug text-ink-3">
+                {tParts("auth.legal", {
+                  terms: (
+                    <Link key="terms" href={TERMS_PATH} onClick={onClose} className="underline hover:text-ink-2">
+                      {t("auth.legal.terms")}
+                    </Link>
+                  ),
+                  privacy: (
+                    <Link key="privacy" href={PRIVACY_PATH} onClick={onClose} className="underline hover:text-ink-2">
+                      {t("auth.legal.privacy")}
+                    </Link>
+                  ),
+                })}
+              </p>
             </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Cancellazione dell'account (18/12/2026), in due tocchi: il primo apre la
+ * conferma, il secondo cancella. Prima si stacca questo dispositivo dagli
+ * avvisi (il browser smette di ricevere notifiche), poi `DELETE /api/account`
+ * toglie foto e utente con tutti i dati collegati; infine si chiude la sessione
+ * solo qui (`scope: "local"`: l'utente sul server non esiste più).
+ */
+function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const handleDelete = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("no session");
+      await unregisterThisDevice();
+      const res = await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`delete ${res.status}`);
+      await supabase.auth.signOut({ scope: "local" });
+      onDeleted();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  if (!confirming) {
+    return (
+      <Button variant="quiet" size="sm" onClick={() => setConfirming(true)} className="self-center">
+        {t("account.delete.open")}
+      </Button>
+    );
+  }
+
+  return (
+    <Card>
+      <p className="text-small font-semibold text-ink">{t("account.delete.title")}</p>
+      <p className="mt-1 text-caption leading-snug text-ink-2">{t("account.delete.body")}</p>
+      {failed && (
+        <p className="mt-2 text-caption text-risk-red-ink">
+          {t("account.delete.error", { email: LEGAL_CONTACT.email })}
+        </p>
+      )}
+      <div className="mt-3 flex gap-2">
+        <Button variant="secondary" size="sm" onClick={handleDelete} disabled={busy} className="flex-1">
+          {busy ? t("common.wait") : t("account.delete.confirm")}
+        </Button>
+        <Button variant="quiet" size="sm" onClick={() => setConfirming(false)} disabled={busy}>
+          {t("account.delete.cancel")}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { AVATAR_MAX_BYTES } from "@/lib/home/avatar";
+import { AVATAR_BUCKET as BUCKET, avatarPath } from "@/lib/home/avatarStorage";
+import { authenticatedUserId } from "@/lib/supabase/authenticatedUser";
 
 export const dynamic = "force-dynamic";
 
-const BUCKET = "avatars";
 const ALLOWED_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
 
 /**
@@ -14,13 +15,6 @@ const ALLOWED_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
  * Il collegamento all'account (user_metadata) lo fa poi il client con
  * auth.updateUser, così la sessione si aggiorna subito da sola.
  */
-async function authenticatedUserId(request: Request): Promise<string | null> {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-  const { data, error } = await createServiceClient().auth.getUser(token);
-  return error || !data.user ? null : data.user.id;
-}
-
 export async function POST(request: Request) {
   const userId = await authenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -32,7 +26,7 @@ export async function POST(request: Request) {
   if (file.size > AVATAR_MAX_BYTES) return NextResponse.json({ error: "File troppo grande" }, { status: 413 });
 
   const storage = createServiceClient().storage.from(BUCKET);
-  const path = `${userId}.webp`;
+  const path = avatarPath(userId);
   const { error } = await storage.upload(path, file, { contentType: file.type, upsert: true });
   if (error) {
     console.error("Upload foto profilo fallito", error);
@@ -47,7 +41,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const userId = await authenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { error } = await createServiceClient().storage.from(BUCKET).remove([`${userId}.webp`]);
+  const { error } = await createServiceClient().storage.from(BUCKET).remove([avatarPath(userId)]);
   if (error) {
     console.error("Rimozione foto profilo fallita", error);
     return NextResponse.json({ error: "Rimozione fallita" }, { status: 500 });
