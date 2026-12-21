@@ -132,6 +132,9 @@ export const en: Messages = {
   // Home and map
   "home.error.title": "Data unavailable",
   "map.loading": "Loading the map…",
+  "map.unsupported.title": "Your device can't display the map",
+  "map.unsupported.hint": "Spots and traffic lights are still available from Top spots.",
+  "map.archivedSpot": "{name} · archived (only you can see it)",
   "map.layer.wind": "Wind",
   "map.layer.wave": "Sea",
   "map.layer.cloud": "Clouds",

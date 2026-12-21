@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Map as MapLibreMap,
   Marker,
@@ -11,6 +11,7 @@ import {
   type ImageSource,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { MapSkeleton } from "./MapSkeleton";
 import type { HomeSpot, HomeZone } from "@/lib/home/useHomeData";
 import type { TemperaturePoint } from "@/lib/home/useTemperaturePoints";
 import {
@@ -74,6 +75,8 @@ function paintSpotMarker(el: HTMLElement, favorite: boolean) {
   el.style.zIndex = favorite ? "1" : "";
   el.innerHTML = favorite ? FAVORITE_STAR_SVG : "";
 }
+/** Spot archiviato (0032), visibile solo all'admin: lilla, fuori dal semaforo e dalle scale. */
+const ARCHIVED_SPOT = "#b9a3ea";
 /** Dato mancante: grigio ardesia, fuori da ogni scala e dal semaforo. */
 const NO_DATA = "#6b7f88";
 /** Badge temperatura (acqua e aria) NEUTRI (design S1, 06/11, decisione
@@ -339,34 +342,48 @@ export function MapView({
     onSpotClickRef.current = onSpotClick;
   }, [onSpotClick]);
 
+  // Browser senza WebGL (headless, accelerazione hardware spenta, telefoni vecchi):
+  // il costruttore di MapLibre lancia "Failed to initialize WebGL" e, senza questo,
+  // l'errore arrivava fino a global-error ("Qualcosa è andato storto"). Ora resta
+  // la foto dell'isola con un messaggio, e Top spot e schede continuano a funzionare.
+  const [unsupported, setUnsupported] = useState(false);
+
   // Init mappa una sola volta.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      // Immagini satellitari (stile "Google Maps satellite") invece di uno
-      // stile vettoriale: per un'app marina il tratto di costa reale, gli
-      // scogli e i bagnasciuga dicono più cose utili di una mappa stradale.
-      // L'overlay di etichette sopra ci mette i toponimi che la sola foto
-      // non ha.
-      // foto satellitare nostra + ortofoto costa + etichette OpenFreeMap: vedi basemap.ts
-      style: BASEMAP_STYLE,
-      center: MAP_OPEN_CENTER,
-      zoom: MAP_OPEN_ZOOM,
-      // si apre sull'isola; zoomando fuori si arriva a tutta l'area delle macchie (basemap.ts)
-      minZoom: MAP_MIN_ZOOM,
-      maxBounds: MAP_MAX_BOUNDS,
-      // fonti dati da citare (CC BY 4.0 / dati aperti): nei crediti "i" accanto a Esri e OSM
-      attributionControl: { compact: true, customAttribution: DATA_CREDITS_HTML },
-      // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
-      // tacche dei cerchi sono disegnate rispetto al nord, e su telefono una
-      // torsione involontaria delle dita ruotava la mappa (segnalato dall'utente).
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      maxPitch: 0,
-    });
+    let map: MapLibreMap;
+    try {
+      map = new MapLibreMap({
+        container: containerRef.current,
+        // Immagini satellitari (stile "Google Maps satellite") invece di uno
+        // stile vettoriale: per un'app marina il tratto di costa reale, gli
+        // scogli e i bagnasciuga dicono più cose utili di una mappa stradale.
+        // L'overlay di etichette sopra ci mette i toponimi che la sola foto
+        // non ha.
+        // foto satellitare nostra + ortofoto costa + etichette OpenFreeMap: vedi basemap.ts
+        style: BASEMAP_STYLE,
+        center: MAP_OPEN_CENTER,
+        zoom: MAP_OPEN_ZOOM,
+        // si apre sull'isola; zoomando fuori si arriva a tutta l'area delle macchie (basemap.ts)
+        minZoom: MAP_MIN_ZOOM,
+        maxBounds: MAP_MAX_BOUNDS,
+        // fonti dati da citare (CC BY 4.0 / dati aperti): nei crediti "i" accanto a Esri e OSM
+        attributionControl: { compact: true, customAttribution: DATA_CREDITS_HTML },
+        // Nord sempre in alto, niente inclinazione: frecce vento, creste onde e
+        // tacche dei cerchi sono disegnate rispetto al nord, e su telefono una
+        // torsione involontaria delle dita ruotava la mappa (segnalato dall'utente).
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        maxPitch: 0,
+      });
+    } catch {
+      // Non è un bug nostro: niente Sentry (consumerebbe la quota a ogni visita così).
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- l'errore si scopre solo provando a creare la mappa
+      setUnsupported(true);
+      return;
+    }
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
@@ -807,15 +824,22 @@ export function MapView({
 
     spotMarkersRef.current = spots.map((spot) => {
       const el = document.createElement("div");
-      el.title = spot.name;
+      el.title = spot.archived ? t("map.archivedSpot", { name: spot.name }) : spot.name;
       // Anello nel colore della superficie (mark spec dataviz): il punto resta
       // leggibile anche quando due spot vicini si sovrappongono.
+      // Archiviato (lo vede solo l'admin): lilla senza alone, fuori dal semaforo e
+      // dalle scale della mappa, così non si confonde con gli spot pubblici.
+      const fill = spot.archived ? ARCHIVED_SPOT : "#2fbedc";
       el.style.cssText = `
         border-radius: 999px; cursor: pointer;
-        background: #2fbedc;
+        background: ${fill};
         border: 2px solid ${SURFACE};
-        box-shadow: 0 0 0 1px color-mix(in srgb, #7de4f5 55%, transparent),
-                    0 0 10px color-mix(in srgb, #2fbedc 55%, transparent);
+        box-shadow: ${
+          spot.archived
+            ? `0 0 0 1px ${SURFACE}`
+            : `0 0 0 1px color-mix(in srgb, #7de4f5 55%, transparent),
+                    0 0 10px color-mix(in srgb, #2fbedc 55%, transparent)`
+        };
       `;
       paintSpotMarker(el, favoriteSpotIdsRef.current.has(spot.id));
       el.style.display = spot.visibility === "nascosto" ? "none" : "";
@@ -915,5 +939,6 @@ export function MapView({
   // w-full h-full invece di absolute+inset-0: MapLibre forza position:relative
   // sul container all'init, il che disattiva "inset" (ha effetto solo su
   // absolute/fixed) e lascia l'altezza a 0 se non è impostata esplicitamente.
+  if (unsupported) return <MapSkeleton unsupported />;
   return <div ref={containerRef} className="w-full h-full" />;
 }

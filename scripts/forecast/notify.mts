@@ -81,18 +81,28 @@ if (subscriptions.length === 0) process.exit(0);
 
 // 2. Preferiti di chi è iscritto, spot e semafori dall'ora in corso ai prossimi giorni.
 const userIds = [...subscribedUsers];
-const favorites = (
+const allFavorites = (
   await pages(
     (a, b) => supabase.from("favorite_spots").select("user_id, spot_id").in("user_id", userIds).order("user_id").order("spot_id").range(a, b),
     "favorite_spots",
   )
 ).map((f) => ({ userId: f.user_id, spotId: f.spot_id }));
-const spotIds = [...new Set(favorites.map((f) => f.spotId))];
-console.log(`Preferiti: ${favorites.length} su ${spotIds.length} spot`);
-if (spotIds.length === 0) process.exit(0);
+const favoriteSpotIds = [...new Set(allFavorites.map((f) => f.spotId))];
+console.log(`Preferiti: ${allFavorites.length} su ${favoriteSpotIds.length} spot`);
+if (favoriteSpotIds.length === 0) process.exit(0);
 
-const { data: spots, error: spotsError } = await supabase.from("spots").select("id, name, slug, lat, lng").in("id", spotIds);
+// Solo spot attivi: un archiviato (0032) non manda avvisi, il preferito resta nel DB.
+const { data: spots, error: spotsError } = await supabase
+  .from("spots")
+  .select("id, name, slug, lat, lng")
+  .in("id", favoriteSpotIds)
+  .is("archived_at", null);
 if (spotsError || !spots) throw new Error(`spots: ${spotsError?.message}`);
+const spotIds = spots.map((s) => s.id);
+const activeIds = new Set(spotIds);
+const favorites = allFavorites.filter((f) => activeIds.has(f.spotId));
+if (favorites.length < allFavorites.length) console.log(`Preferiti su spot archiviati, saltati: ${allFavorites.length - favorites.length}`);
+if (spotIds.length === 0) process.exit(0);
 
 const from = hourStart(nowMs);
 const to = from + ALERT_DAYS_AHEAD * 24 * HOUR_MS;

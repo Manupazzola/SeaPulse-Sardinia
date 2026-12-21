@@ -13,6 +13,8 @@ export type HomeSpot = {
   lat: number;
   lng: number;
   visibility: SpotVisibility;
+  /** Archiviato (0032): arriva solo all'admin, da useArchivedSpots; colore diverso sulla mappa. */
+  archived?: boolean;
 };
 
 type ZoneBase = {

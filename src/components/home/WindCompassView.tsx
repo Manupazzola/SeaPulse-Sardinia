@@ -38,14 +38,20 @@ export function WindCompassView({ spotName, wind, onBack, variant = "sheet", hou
   useEffect(() => {
     if (!containerRef.current || lat === undefined || lng === undefined || !showPhoto || mapRef.current) return;
 
-    mapRef.current = new MapLibreMap({
-      container: containerRef.current,
-      style: PHOTO_STYLE,
-      center: [lng, lat],
-      zoom: SATELLITE_ZOOM,
-      interactive: false,
-      attributionControl: { compact: true },
-    });
+    try {
+      mapRef.current = new MapLibreMap({
+        container: containerRef.current,
+        style: PHOTO_STYLE,
+        center: [lng, lat],
+        zoom: SATELLITE_ZOOM,
+        interactive: false,
+        attributionControl: { compact: true },
+      });
+    } catch {
+      // Browser senza WebGL: niente foto sotto la bussola (solo sfondo), la scheda resta
+      // utilizzabile invece di finire nella pagina d'errore (v. MapView).
+      return;
+    }
 
     return () => {
       mapRef.current?.remove();

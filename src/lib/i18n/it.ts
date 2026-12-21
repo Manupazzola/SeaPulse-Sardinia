@@ -143,6 +143,10 @@ export const it = {
   // Pagina principale e mappa
   "home.error.title": "Dati non disponibili",
   "map.loading": "Carico la mappa…",
+  // browser senza WebGL (headless, accelerazione spenta, telefoni vecchi): la mappa non parte, il resto sì
+  "map.unsupported.title": "Il tuo dispositivo non riesce a mostrare la mappa",
+  "map.unsupported.hint": "Gli spot e i semafori restano disponibili da Top spot.",
+  "map.archivedSpot": "{name} · archiviato (lo vedi solo tu)",
   "map.layer.wind": "Vento",
   "map.layer.wave": "Mare",
   "map.layer.cloud": "Nuvole",

@@ -890,6 +890,7 @@ export type Database = {
       }
       spots: {
         Row: {
+          archived_at: string | null
           bearing_deg: number
           bottom_type: string
           grid_cell_id: number | null
@@ -912,6 +913,7 @@ export type Database = {
           webcam_url: string | null
         }
         Insert: {
+          archived_at?: string | null
           bearing_deg: number
           bottom_type: string
           grid_cell_id?: number | null
@@ -934,6 +936,7 @@ export type Database = {
           webcam_url?: string | null
         }
         Update: {
+          archived_at?: string | null
           bearing_deg?: number
           bottom_type?: string
           grid_cell_id?: number | null

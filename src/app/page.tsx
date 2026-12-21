@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapView, type ZoneMode } from "@/components/home/MapView";
 import { MapSkeleton } from "@/components/home/MapSkeleton";
 import { GeolocationBanner } from "@/components/home/GeolocationBanner";
 import { TopSpotsPill } from "@/components/home/TopSpotsPill";
+import { useIsCalibrationAdmin } from "@/lib/calibration/useIsCalibrationAdmin";
+import { useArchivedSpots } from "@/lib/home/useArchivedSpots";
 import { StatusBanner } from "@/components/home/StatusBanner";
 import { LoadError } from "@/components/ui/Notice";
 import { useModelStatus } from "@/lib/home/useModelStatus";
@@ -45,6 +47,12 @@ export default function Home() {
   const temperaturePoints = useTemperaturePoints(hourOffset);
   const geo = useUserLocation();
   const { user } = useAuth();
+  // Spot archiviati (0032): solo l'admin li vede, sulla mappa e con un colore diverso.
+  const archivedSpots = useArchivedSpots(useIsCalibrationAdmin(user));
+  const mapSpots = useMemo(
+    () => (spots && archivedSpots.length > 0 ? [...spots, ...archivedSpots] : spots),
+    [spots, archivedSpots],
+  );
   // Appena si accede (login o sessione ritrovata all'apertura) la mappa mostra le onde
   // (scelta dell'autore 29/10); dopo resta il livello scelto. Aggiornato in render, non in un effetto.
   const userId = user?.id ?? null;
@@ -133,7 +141,7 @@ export default function Home() {
         <MapSkeleton />
       ) : (
         <MapView
-          spots={spots}
+          spots={mapSpots ?? spots}
           zones={zones}
           zoneMode={zoneMode}
           temperaturePoints={temperaturePoints ?? []}

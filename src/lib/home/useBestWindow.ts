@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPublicClient } from "@/lib/supabase/publicClient";
+import { spotDataClient } from "./spotDataClient";
 import { FORECAST_HOURS, hourOffsetToTimestamp } from "./hourOffset";
 import { sunTimes } from "@/lib/engine/sunTimes";
 import { buildSurfThresholdSet, type ThresholdRow } from "@/lib/cron/thresholdLookup";
@@ -44,7 +44,7 @@ export function useBestWindow(spotId: number | null): BestWindowState {
   useEffect(() => {
     if (spotId === null) return;
     let cancelled = false;
-    const supabase = createPublicClient();
+    const supabase = spotDataClient(spotId);
 
     const offsets: number[] = [];
     for (let h = 0; h <= WINDOW_HOURS; h++) offsets.push(h);

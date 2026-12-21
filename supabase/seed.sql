@@ -158,7 +158,7 @@ insert into spots (
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.6)
   ),
   (
-    'lu-bagnu-right', 'Lu Bagnu Right', 40.906257, 8.688134, 20,
+    'lu-bagnu-right', 'Lu Bagnu', 40.906257, 8.688134, 20,
     'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
     'sabbia/roccia', 'nascosto', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)

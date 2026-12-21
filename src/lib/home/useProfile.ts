@@ -4,33 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { avatarUrl } from "./avatar";
+import { DISPLAY_NAME_MAX, defaultDisplayName } from "@/lib/account/displayName";
 
 export type Profile = {
   displayName: string;
   anonymousReviews: boolean;
 };
 
-export const DISPLAY_NAME_MAX = 40;
-
-/**
- * Nome visibile di partenza: quello di Google se c'è, altrimenti "Surfista" con un numero
- * di 4 cifre preso dall'id (stabile per l'utente). Mai niente dell'email (18/12/2026: prima
- * era la parte prima della @, che spesso è nome e cognome). Il numero lo distingue da
- * "Surfista" senza numero, che è l'etichetta delle recensioni anonime.
- */
-export function defaultDisplayName(user: Pick<User, "id" | "user_metadata">): string {
-  const meta = user.user_metadata ?? {};
-  const fromProvider = [meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim()) as
-    | string
-    | undefined;
-  return fromProvider?.trim().slice(0, DISPLAY_NAME_MAX) || `Surfista ${idNumber(user.id)}`;
-}
-
-/** 4 cifre dalle ultime cifre esadecimali dell'id (uuid). */
-function idNumber(id: string): string {
-  const hex = id.replace(/[^0-9a-f]/gi, "").slice(-6) || "0";
-  return String(parseInt(hex, 16) % 10000).padStart(4, "0");
-}
+export { DISPLAY_NAME_MAX, defaultDisplayName };
 
 export type ProfileState = {
   profile: Profile | null;
