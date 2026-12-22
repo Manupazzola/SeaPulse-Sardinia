@@ -847,6 +847,74 @@ export type Database = {
         }
         Relationships: []
       }
+      spot_hourly_history: {
+        Row: {
+          beginner_color: string | null
+          beginner_veto: string | null
+          created_at: string
+          forecast_time: string
+          spot_id: number
+          surfer_color: string | null
+          surfer_veto: string | null
+          swell_wave_direction_deg: number | null
+          swell_wave_height_m: number | null
+          swell_wave_period_s: number | null
+          wave_at_spot_m: number | null
+          wave_height_cmems_m: number | null
+          wave_height_wam_m: number | null
+          wind_direction_deg: number | null
+          wind_speed_kt: number | null
+          wind_wave_direction_deg: number | null
+          wind_wave_height_m: number | null
+        }
+        Insert: {
+          beginner_color?: string | null
+          beginner_veto?: string | null
+          created_at?: string
+          forecast_time: string
+          spot_id: number
+          surfer_color?: string | null
+          surfer_veto?: string | null
+          swell_wave_direction_deg?: number | null
+          swell_wave_height_m?: number | null
+          swell_wave_period_s?: number | null
+          wave_at_spot_m?: number | null
+          wave_height_cmems_m?: number | null
+          wave_height_wam_m?: number | null
+          wind_direction_deg?: number | null
+          wind_speed_kt?: number | null
+          wind_wave_direction_deg?: number | null
+          wind_wave_height_m?: number | null
+        }
+        Update: {
+          beginner_color?: string | null
+          beginner_veto?: string | null
+          created_at?: string
+          forecast_time?: string
+          spot_id?: number
+          surfer_color?: string | null
+          surfer_veto?: string | null
+          swell_wave_direction_deg?: number | null
+          swell_wave_height_m?: number | null
+          swell_wave_period_s?: number | null
+          wave_at_spot_m?: number | null
+          wave_height_cmems_m?: number | null
+          wave_height_wam_m?: number | null
+          wind_direction_deg?: number | null
+          wind_speed_kt?: number | null
+          wind_wave_direction_deg?: number | null
+          wind_wave_height_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spot_hourly_history_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spot_forecast_derived: {
         Row: {
           energy_kj: number | null
