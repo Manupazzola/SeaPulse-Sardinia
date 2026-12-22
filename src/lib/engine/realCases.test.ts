@@ -8,7 +8,8 @@ import {
 import type { ThresholdBand, VariableWeight } from "@/types/engine";
 
 /**
- * Casi di regressione per spot (Porto Ferro, Badesi, Platamona Torretta).
+ * Casi di regressione per spot (Porto Ferro, Badesi, Platamona Torretta). Badesi
+ * aggiornato il 22/12/2026 (nuovo orientamento e settore) con un caso vero del 21/12.
  *
  * ATTENZIONE: le simulazioni originali fatte con l'autore sono andate perse.
  * Questi casi sono una RICOSTRUZIONE (28/10/2026): gli input sono scenari
@@ -80,11 +81,13 @@ const portoFerro: SurfSpotConfig = {
   hasAsinaraShielding: false,
 };
 
+// 22/12/2026: orientamento 20° → 320° e settore 0–45° → 250°–40° (la spiaggia guarda a NW,
+// come Li Putzi a 316°). Con il settore N-NE lo swell da NW del 21/12 veniva azzerato.
 const badesi: SurfSpotConfig = {
-  bearingDeg: 20,
-  swellWindowMinDeg: 0,
-  swellWindowMaxDeg: 45,
-  swellWindowWraps: false,
+  bearingDeg: 320,
+  swellWindowMinDeg: 250,
+  swellWindowMaxDeg: 40,
+  swellWindowWraps: true,
   bottomType: "sabbia", // ×1,0
   hasAsinaraShielding: false,
 };
@@ -179,13 +182,13 @@ describe("casi reali: Porto Ferro (baia aperta, nessuna schermatura)", () => {
   });
 });
 
-describe("casi reali: Badesi (N-NE, sabbia, foce Coghinas)", () => {
-  it("swell NE 0,9 m, periodo 7 s, vento offshore 12 kt: giallo per entrambi", () => {
-    // Vento offshore ≥ 10 kt ⇒ rosso (0,35×2 = 0,70). Periodo 7 s giallo (0,15).
+describe("casi reali: Badesi (NW, sabbia, foce Coghinas)", () => {
+  it("swell N-NE 0,9 m da 30°, periodo 7 s, vento offshore (da SE) 12 kt: giallo per entrambi", () => {
+    // Vento da 140° con spiaggia a 320° ⇒ offshore; ≥ 10 kt ⇒ rosso (0,35×2 = 0,70). Periodo 7 s giallo (0,15).
     // Beginner: onda 0,9 giallo (+0,30) ⇒ 1,15 ⇒ giallo. Surfer: onda verde ⇒ 0,85 ⇒ giallo.
     const r = run(badesi, {
       windSpeedKt: 12,
-      windDirectionDeg: 200,
+      windDirectionDeg: 140,
       swellWaveHeightM: 0.9,
       swellWaveDirectionDeg: 30,
       swellWavePeriodS: 7,
@@ -200,9 +203,9 @@ describe("casi reali: Badesi (N-NE, sabbia, foce Coghinas)", () => {
   it("mare quasi piatto (0,3 m): rosso senza veto per entrambi, anche con vento e periodo buoni", () => {
     const r = run(badesi, {
       windSpeedKt: 6,
-      windDirectionDeg: 20,
+      windDirectionDeg: 140,
       swellWaveHeightM: 0.3,
-      swellWaveDirectionDeg: 20,
+      swellWaveDirectionDeg: 320,
       swellWavePeriodS: 8,
       windWaveHeightM: 0.05,
     });
@@ -215,9 +218,9 @@ describe("casi reali: Badesi (N-NE, sabbia, foce Coghinas)", () => {
   it("periodo 4 s (mare di vento): rosso forzato senza veto, per entrambi", () => {
     const r = run(badesi, {
       windSpeedKt: 15,
-      windDirectionDeg: 20,
+      windDirectionDeg: 320,
       swellWaveHeightM: 0.8,
-      swellWaveDirectionDeg: 20,
+      swellWaveDirectionDeg: 320,
       swellWavePeriodS: 4,
       windWaveHeightM: 0.7,
     });
@@ -225,6 +228,51 @@ describe("casi reali: Badesi (N-NE, sabbia, foce Coghinas)", () => {
     expect(r.beginner.risk.vetoTriggered).toBe(false);
     expect(r.surfer.risk.color).toBe("rosso");
     expect(r.surfer.risk.vetoTriggered).toBe(false);
+  });
+
+  it("swell da S (180°), fuori dal settore 250°→40°: conta come 0 ⇒ rosso senza veto", () => {
+    const r = run(badesi, {
+      windSpeedKt: 6,
+      windDirectionDeg: 140,
+      swellWaveHeightM: 1.2,
+      swellWaveDirectionDeg: 180,
+      swellWavePeriodS: 8,
+      windWaveHeightM: 0.1,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBe(0);
+    expect(r.surfer.risk.color).toBe("rosso");
+    expect(r.surfer.risk.vetoTriggered).toBe(false);
+  });
+});
+
+describe("caso reale: Badesi, domenica 21/12/2026 pomeriggio (bug del settore N-NE)", () => {
+  // Modello per la cella di Badesi alle 15:00 UTC (16:00 italiane): swell 1,92 m da 315°,
+  // 8,0 s; mare di vento 1,57 m; vento 19,7 kt da 285°. L'autore ha visto "una bella misura";
+  // l'app diceva "mare piatto" (swell da 315° fuori dal vecchio settore 0–45°).
+  const input = {
+    windSpeedKt: 19.7,
+    windDirectionDeg: 285,
+    swellWaveHeightM: 1.92,
+    swellWaveDirectionDeg: 315,
+    swellWavePeriodS: 8,
+    windWaveHeightM: 1.57,
+  };
+
+  it("lo swell da NW arriva allo spot: 1,92 m, non mare piatto", () => {
+    const r = run(badesi, input);
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(1.92, 10);
+    expect(r.surfer.risk.vetoReason).not.toBe("mare_piatto");
+    expect(r.beginner.risk.vetoReason).not.toBe("mare_piatto");
+  });
+
+  it("Beginner rosso per veto (onda ≥ 1 m); Surfer giallo per il maestrale onshore", () => {
+    // Vento da 285° con spiaggia a 320° (35°) ⇒ onshore ≥ 15 kt ⇒ rosso (0,70).
+    // Surfer: onda 1,92 verde (0), qualità 1,57/1,92 = 0,82 rosso (+0,40), periodo 8 s verde ⇒ 1,10 ⇒ giallo.
+    const r = run(badesi, input);
+    expect(r.beginner.risk.color).toBe("rosso");
+    expect(r.beginner.risk.vetoTriggered).toBe(true);
+    expect(r.surfer.risk.score).toBeCloseTo(1.1, 10);
+    expect(r.surfer.risk.color).toBe("giallo");
   });
 });
 
