@@ -6,7 +6,7 @@ import { waveEnergyKj } from "./energy";
 import { seaCondition } from "./seaCondition";
 import { windWaveToSwellRatio } from "./waveQuality";
 import { isWithinSwellWindow } from "./exposureWindow";
-import { evaluateThresholdWithTolerance } from "./thresholds";
+import { evaluateThreshold, evaluateThresholdWithTolerance } from "./thresholds";
 import { aggregateRisk } from "./score";
 import { combineWaveHeights, windSeaAtSpot } from "./windSea";
 import type { RiskAggregation, ThresholdBand, VariableColor, VariableWeight } from "@/types/engine";
@@ -166,6 +166,16 @@ export function computeSurfHour(
   if (!risk.vetoTriggered && (flatSea || unsurfablePeriod)) {
     risk.color = "rosso";
     risk.vetoReason = flatSea ? NOTHING_TO_SURF.mare_piatto : NOTHING_TO_SURF.periodo_corto;
+  }
+
+  // Il verde richiede swell vero (decisione dell'autore, 22/12/2026): se il solo swell
+  // allo spot è sotto la soglia minima surfabile del livello (coda bassa dell'onda,
+  // rossa senza veto), il mare di vento può portare al massimo al giallo. È onda corta
+  // e disordinata: non è una giornata "vai tranquillo". Soglia sempre senza tolleranza,
+  // così neanche le finestre migliori lo promuovono a verde.
+  if (risk.color === "verde" && windSeaM > 0) {
+    const swellOnly = evaluateThreshold(perceivedWaveHeight(swellEffectiveHeightM, config.bottomType), thresholds.onda);
+    if (swellOnly.color === "rosso" && !swellOnly.isVeto) risk.color = "giallo";
   }
 
   return {

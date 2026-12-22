@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { combineWaveHeights, windSeaAtSpot, windSeaExposure } from "./windSea";
+import { combineWaveHeights, DEFAULT_WIND_SEA_EXPOSURE, windSeaAtSpot, windSeaExposure, windSeaOverrides } from "./windSea";
 
 describe("windSea", () => {
-  it("solo gli spot tarati hanno un'esposizione; gli altri 0", () => {
+  it("dal 22/12/2026 tutti gli spot hanno la quota di partenza 0,25 (decisione dell'autore)", () => {
+    expect(DEFAULT_WIND_SEA_EXPOSURE).toBe(0.25);
     expect(windSeaExposure("platamona-torretta")).toBe(0.25);
-    expect(windSeaExposure("porto-ferro")).toBe(0);
+    expect(windSeaExposure("porto-ferro")).toBe(0.25);
+    expect(windSeaExposure("spot-mai-visto")).toBe(0.25);
+    expect(windSeaOverrides()).toEqual([]); // la Torretta coincide con la quota di partenza
   });
 
   it("vento offshore: nessun mare di vento a riva", () => {

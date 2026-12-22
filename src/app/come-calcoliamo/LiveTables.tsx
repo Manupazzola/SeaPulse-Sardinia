@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPublicClient } from "@/lib/supabase/publicClient";
 import type { RiskColor } from "@/lib/supabase/enums";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
-import { WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
+import { DEFAULT_WIND_SEA_EXPOSURE, WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
 import { bandRange, boundariesGoUp, directionText, fmt, percent, sectorText, sortBands } from "@/lib/method/bandText";
 
 /**
@@ -248,7 +248,9 @@ export function SpotTable() {
         <tbody>
           {state.spots.map((s) => {
             const mult = BOTTOM_MULTIPLIERS[s.bottom_type.trim().toLowerCase()];
-            const windSea = WIND_SEA_EXPOSURE_BY_SLUG[s.slug];
+            // Solo le quote tarate diverse da quella di partenza (che vale per tutti).
+            const ws = WIND_SEA_EXPOSURE_BY_SLUG[s.slug];
+            const windSea = ws !== undefined && ws !== DEFAULT_WIND_SEA_EXPOSURE ? ws : null;
             const notes = [
               s.has_swell_coverage ? "copertura per direzione" : s.has_asinara_shielding ? "schermatura Asinara" : null,
               windSea ? `mare di vento ${percent(windSea)}` : null,

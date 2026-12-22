@@ -5,6 +5,7 @@ import {
   type SurfSpotConfig,
   type SurfThresholdSet,
 } from "./computeSurfRisk";
+import { DEFAULT_WIND_SEA_EXPOSURE } from "./windSea";
 import type { ThresholdBand, VariableWeight } from "@/types/engine";
 
 /**
@@ -79,6 +80,7 @@ const portoFerro: SurfSpotConfig = {
   swellWindowWraps: false,
   bottomType: "misto (sabbia prevalente)", // ×1,1
   hasAsinaraShielding: false,
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
 };
 
 // 22/12/2026: orientamento 20° → 320° e settore 0–45° → 250°–40° (la spiaggia guarda a NW,
@@ -90,6 +92,7 @@ const badesi: SurfSpotConfig = {
   swellWindowWraps: true,
   bottomType: "sabbia", // ×1,0
   hasAsinaraShielding: false,
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
 };
 
 const platamonaTorretta: SurfSpotConfig = {
@@ -258,9 +261,9 @@ describe("caso reale: Badesi, domenica 21/12/2026 pomeriggio (bug del settore N-
     windWaveHeightM: 1.57,
   };
 
-  it("lo swell da NW arriva allo spot: 1,92 m, non mare piatto", () => {
+  it("lo swell da NW arriva allo spot: 1,96 m (swell 1,92 + 25% del mare di vento), non mare piatto", () => {
     const r = run(badesi, input);
-    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(1.92, 10);
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(Math.hypot(1.92, 0.25 * 1.57), 10);
     expect(r.surfer.risk.vetoReason).not.toBe("mare_piatto");
     expect(r.beginner.risk.vetoReason).not.toBe("mare_piatto");
   });
@@ -273,6 +276,216 @@ describe("caso reale: Badesi, domenica 21/12/2026 pomeriggio (bug del settore N-
     expect(r.beginner.risk.vetoTriggered).toBe(true);
     expect(r.surfer.risk.score).toBeCloseTo(1.1, 10);
     expect(r.surfer.risk.color).toBe("giallo");
+  });
+});
+
+// 22/12/2026: orientamenti e settori dati dall'autore per gli altri spot del nord senza
+// copertura per direzione (prima guardavano a 20° o 222° e accettavano solo il NW stretto).
+const luBagnu: SurfSpotConfig = {
+  bearingDeg: 318,
+  swellWindowMinDeg: 250,
+  swellWindowMaxDeg: 40,
+  swellWindowWraps: true,
+  bottomType: "sabbia/roccia", // ×1,2
+  hasAsinaraShielding: false,
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
+};
+const laCiaccia: SurfSpotConfig = {
+  bearingDeg: 342,
+  swellWindowMinDeg: 260,
+  swellWindowMaxDeg: 50,
+  swellWindowWraps: true,
+  bottomType: "sabbia/roccia", // ×1,2
+  hasAsinaraShielding: false,
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
+};
+const laMarinedda: SurfSpotConfig = {
+  bearingDeg: 320,
+  swellWindowMinDeg: 240,
+  swellWindowMaxDeg: 30,
+  swellWindowWraps: true,
+  bottomType: "sabbia/roccia", // ×1,2
+  hasAsinaraShielding: false,
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
+};
+const scogliolungo: SurfSpotConfig = {
+  bearingDeg: 38,
+  swellWindowMinDeg: 320,
+  swellWindowMaxDeg: 90,
+  swellWindowWraps: true,
+  bottomType: "roccia", // ×1,4
+  hasAsinaraShielding: true, // tabella a gradini: 320–345° ×0,2, 345–360° ×0,45
+  windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
+};
+
+describe("casi reali del nord, domenica 21/12/2026 alle 19 UTC (swell da NW)", () => {
+  it("Lu Bagnu: swell 1,4 m da 313° entra; maestrale onshore 16 kt ⇒ Surfer giallo, Beginner veto", () => {
+    // Vento da 291° con spiaggia a 318° (27°) ⇒ onshore ≥ 15 kt ⇒ rosso (0,70). Onda 1,4 × 1,2 = 1,68 verde;
+    // qualità 1,9/1,4 rosso (+0,40); periodo 9,8 s verde ⇒ 1,10 ⇒ giallo.
+    const r = run(luBagnu, {
+      windSpeedKt: 16.4,
+      windDirectionDeg: 291,
+      swellWaveHeightM: 1.4,
+      swellWaveDirectionDeg: 313,
+      swellWavePeriodS: 9.8,
+      windWaveHeightM: 1.9,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(Math.hypot(1.4, 0.25 * 1.9), 10); // 1,48 m
+    expect(r.surfer.risk.score).toBeCloseTo(1.1, 10);
+    expect(r.surfer.risk.color).toBe("giallo");
+    expect(r.beginner.risk.color).toBe("rosso");
+    expect(r.beginner.risk.vetoTriggered).toBe(true);
+  });
+
+  it("La Ciaccia: swell 2,07 m da 317° entra; col 25% del mare di vento l'onda percepita supera 2,5 m ⇒ veto anche per il Surfer", () => {
+    // Vento da 295° al traverso (47°): il mare di vento conta. sqrt(2,07² + (0,25 × 1,55)²) = 2,11 × 1,2 = 2,53 ≥ 2,5.
+    // Senza la quota sarebbe stato giallo (2,48 percepita, punteggio 0,50).
+    const r = run(laCiaccia, {
+      windSpeedKt: 14.3,
+      windDirectionDeg: 295,
+      swellWaveHeightM: 2.07,
+      swellWaveDirectionDeg: 317,
+      swellWavePeriodS: 8.1,
+      windWaveHeightM: 1.55,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(Math.hypot(2.07, 0.25 * 1.55), 10);
+    expect(r.surfer.risk.vetoReason).toBe("onda");
+    expect(r.surfer.risk.vetoReason).not.toBe("mare_piatto");
+    expect(r.beginner.risk.vetoTriggered).toBe(true);
+  });
+
+  it("La Marinedda: swell 2,21 m da 313° entra (prima: dentro, ma con spiaggia a SW il maestrale risultava al traverso)", () => {
+    // Onda 2,21 × 1,2 = 2,65 ≥ 2,5 ⇒ veto anche per il Surfer; vento da 290° con spiaggia a 320° ⇒ onshore.
+    const r = run(laMarinedda, {
+      windSpeedKt: 17.3,
+      windDirectionDeg: 290,
+      swellWaveHeightM: 2.21,
+      swellWaveDirectionDeg: 313,
+      swellWavePeriodS: 8.5,
+      windWaveHeightM: 1.72,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(Math.hypot(2.21, 0.25 * 1.72), 10); // 2,25 m
+    expect(r.surfer.risk.vetoReason).toBe("onda");
+    expect(r.beginner.risk.vetoReason).toBe("onda");
+  });
+
+  it("Scogliolungo: swell 0,88 m da 359° ⇒ ×0,45 (Asinara) = 0,40 m, +25% del mare di vento = 0,49 m; Surfer giallo", () => {
+    // Vento da 290° con spiaggia a 38° (108°) ⇒ traverso 8,5 kt verde. Onda 0,49 × 1,4 = 0,68 giallo (+0,30);
+    // qualità 1,13/0,40 rosso (+0,40); periodo 5,8 s giallo (+0,15) ⇒ 0,85 ⇒ giallo.
+    const r = run(scogliolungo, {
+      windSpeedKt: 8.5,
+      windDirectionDeg: 290,
+      swellWaveHeightM: 0.88,
+      swellWaveDirectionDeg: 359,
+      swellWavePeriodS: 5.8,
+      windWaveHeightM: 1.13,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(Math.hypot(0.396, 0.25 * 1.13), 10);
+    expect(r.surfer.risk.score).toBeCloseTo(0.85, 10);
+    expect(r.surfer.risk.color).toBe("giallo");
+  });
+});
+
+describe("Scogliolungo: quanto lascia passare l'Asinara nella parte NW del nuovo settore (320–345° ×0,2)", () => {
+  it("swell 2 m da 320° entra nel settore ma arriva 0,4 m (percepita 0,56): non piatto per il Surfer", () => {
+    const r = run(scogliolungo, {
+      windSpeedKt: 5,
+      windDirectionDeg: 180,
+      swellWaveHeightM: 2,
+      swellWaveDirectionDeg: 320,
+      swellWavePeriodS: 9,
+      windWaveHeightM: 0.1,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(0.4, 10);
+    expect(r.surfer.risk.vetoReason).not.toBe("mare_piatto");
+  });
+
+  it("swell 1,5 m da 330° arriva 0,3 m (percepita 0,42): piatto per il Surfer", () => {
+    const r = run(scogliolungo, {
+      windSpeedKt: 5,
+      windDirectionDeg: 180,
+      swellWaveHeightM: 1.5,
+      swellWaveDirectionDeg: 330,
+      swellWavePeriodS: 9,
+      windWaveHeightM: 0.1,
+    });
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(0.3, 10);
+    expect(r.surfer.risk.vetoReason).toBe("mare_piatto");
+  });
+});
+
+describe("il verde richiede swell vero: col solo mare di vento al massimo giallo (regola del 22/12/2026)", () => {
+  // Ore vere del 21/12/2026 trovate nella simulazione della quota 0,25: il Beginner diventava verde
+  // con lo swell allo spot sotto la soglia minima (rosso "piatto" senza mare di vento).
+  it("Turri, 21/12 alle 22 UTC: swell 1,6 m da 308° fuori settore, mare di vento 1,68 m, 16,7 kt al traverso ⇒ Beginner giallo", () => {
+    const turri: SurfSpotConfig = {
+      bearingDeg: 136,
+      swellWindowMinDeg: 125,
+      swellWindowMaxDeg: 215,
+      swellWindowWraps: false,
+      bottomType: "sabbia/roccia",
+      hasAsinaraShielding: false,
+      swellCoverage: [
+        0.05, 0.05, 0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12, 0.15, 0.18, 0.22,
+        0.26, 0.32, 0.38, 0.45, 0.53, 0.61, 0.7, 0.77, 0.84, 0.88, 0.92, 0.93, 0.94, 0.94, 0.93, 0.93, 0.93, 0.93,
+        0.94, 0.95, 0.95, 0.96, 0.97, 0.97, 0.97, 0.97, 0.96, 0.94, 0.92, 0.88, 0.84, 0.78, 0.71, 0.63, 0.54, 0.46,
+        0.37, 0.3, 0.23, 0.18, 0.15, 0.12, 0.11, 0.1, 0.09, 0.08, 0.08, 0.07, 0.07, 0.07, 0.06, 0.06, 0.06, 0.06,
+      ],
+      windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE,
+    };
+    const input = {
+      windSpeedKt: 16.7,
+      windDirectionDeg: 255,
+      swellWaveHeightM: 1.6,
+      swellWaveDirectionDeg: 308,
+      swellWavePeriodS: 9.8,
+      windWaveHeightM: 1.68,
+    };
+    const r = run(turri, input);
+    expect(r.beginner.derived.swellEffectiveHeightM).toBeCloseTo(0.25 * 1.68, 10); // solo mare di vento
+    expect(r.beginner.risk.color).toBe("giallo");
+    // senza la regola la media pesata dava verde
+    expect(computeSurfHour(turri, { ...input, windWaveHeightM: 0 }, beginner, weights).risk.vetoReason).toBe("mare_piatto");
+  });
+
+  it("Rena Bianca, 21/12 alle 5 UTC: swell 0,52 m da 281° (×0,62 = 0,32 m), mare di vento 2,54 m, 14,2 kt al traverso ⇒ Beginner giallo", () => {
+    const renaBianca: SurfSpotConfig = {
+      bearingDeg: 0,
+      swellWindowMinDeg: 280,
+      swellWindowMaxDeg: 320,
+      swellWindowWraps: false,
+      bottomType: "sabbia",
+      hasAsinaraShielding: false,
+      swellCoverage: [
+        0.19, 0.23, 0.3, 0.37, 0.46, 0.55, 0.64, 0.71, 0.76, 0.79, 0.8, 0.78, 0.73, 0.67, 0.59, 0.52, 0.44, 0.37,
+        0.31, 0.26, 0.21, 0.18, 0.14, 0.11, 0.09, 0.07, 0.06, 0.05, 0.05, 0.04, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
+        0.06, 0.06, 0.06, 0.07, 0.07, 0.07, 0.08, 0.09, 0.1, 0.11, 0.14, 0.17, 0.21, 0.26, 0.32, 0.38, 0.45, 0.52,
+        0.58, 0.64, 0.7, 0.74, 0.76, 0.77, 0.76, 0.73, 0.67, 0.61, 0.53, 0.45, 0.37, 0.3, 0.25, 0.2, 0.17, 0.17,
+      ],
+      windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE,
+    };
+    const r = run(renaBianca, {
+      windSpeedKt: 14.2,
+      windDirectionDeg: 270,
+      swellWaveHeightM: 0.52,
+      swellWaveDirectionDeg: 281,
+      swellWavePeriodS: 10.4,
+      windWaveHeightM: 2.54,
+    });
+    expect(r.beginner.derived.swellEffectiveHeightM).toBeGreaterThan(0.4); // col mare di vento supera la soglia...
+    expect(r.beginner.risk.color).toBe("giallo"); // ...ma senza swell vero non è verde
+  });
+
+  it("con swell vero sopra soglia il verde resta possibile anche se c'è mare di vento", () => {
+    const r = run(badesi, {
+      windSpeedKt: 8,
+      windDirectionDeg: 230, // traverso (90°): il mare di vento conta
+      swellWaveHeightM: 0.6,
+      swellWaveDirectionDeg: 320,
+      swellWavePeriodS: 9,
+      windWaveHeightM: 0.2,
+    });
+    expect(r.beginner.risk.color).toBe("verde");
   });
 });
 
@@ -356,15 +569,17 @@ describe("caso reale: Platamona Torretta, sabato 24/10/2026 ~12:20 (taratura mar
     expect(r.beginner.derived.swellEffectiveHeightM).toBeCloseTo(0.505, 2);
   });
 
-  it("semafori: Beginner verde, Surfer giallo (0,7 m percepiti; qualità rossa per il mare di vento)", () => {
+  it("semafori: Beginner giallo (era verde fino al 22/12), Surfer giallo (0,7 m percepiti; qualità rossa per il mare di vento)", () => {
     // Percepiti 0,505×1,4 = 0,71 m. Vento 17,3 kt al traverso verde, periodo 8,4 s verde,
-    // qualità = 2,02/0,072 (solo swell) rossa (+0,40). Beginner: onda verde ⇒ 0,40 ⇒ verde.
+    // qualità = 2,02/0,072 (solo swell) rossa (+0,40). Beginner: onda verde ⇒ 0,40 ⇒ verde, ma lo swell
+    // da solo (0,07 m) è sotto la soglia: col solo mare di vento al massimo giallo (regola del 22/12/2026).
     // Surfer: onda gialla (0,5–0,8, +0,30) ⇒ 0,70 ⇒ giallo.
     // Questo è il calcolo grezzo di computeSurfHour. Alla Torretta il Beginner è poi
     // portato SEMPRE a rosso da capRiskColor (spotLevelCap.ts): corrente forte, decisione
     // dell'autore 28/10. Il Surfer resta giallo = "mini onda possibilmente surfabile".
     const r = run(platamonaTorretta, input);
-    expect(r.beginner.risk.color).toBe("verde");
+    expect(r.beginner.risk.score).toBeCloseTo(0.4, 10);
+    expect(r.beginner.risk.color).toBe("giallo");
     expect(r.surfer.risk.color).toBe("giallo");
     expect(r.surfer.risk.score).toBeCloseTo(0.7, 10);
   });

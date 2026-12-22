@@ -6,7 +6,7 @@ import { DATA_CREDITS, DATA_LICENSE_TEXT, MODEL_HORIZONS, SOURCES_PATH } from "@
 import { ASINARA_SHIELDING_BANDS, ASINARA_UNSHIELDED_FACTOR } from "@/lib/engine/shielding";
 import { COVERAGE_POINTS, COVERAGE_STEP_DEG } from "@/lib/engine/swellCoverage";
 import { BOTTOM_MULTIPLIERS } from "@/lib/engine/bottomMultiplier";
-import { WIND_SEA_EXPOSURE_BY_SLUG } from "@/lib/engine/windSea";
+import { DEFAULT_WIND_SEA_EXPOSURE, windSeaOverrides } from "@/lib/engine/windSea";
 import { CROSS_SHORE_MAX_ANGLE_DEG, ONSHORE_MAX_ANGLE_DEG } from "@/lib/engine/wind";
 import { listSpotLevelCaps } from "@/lib/engine/spotLevelCap";
 import { ENERGY_WARNING_THRESHOLD_KJ } from "@/lib/engine/energy";
@@ -55,7 +55,7 @@ function slugName(slug: string): string {
 
 export default function ComeCalcoliamoPage() {
   const caps = listSpotLevelCaps();
-  const windSea = Object.entries(WIND_SEA_EXPOSURE_BY_SLUG);
+  const windSea = windSeaOverrides();
 
   return (
     <main className="min-h-dvh bg-surface text-ink">
@@ -140,7 +140,7 @@ export default function ComeCalcoliamoPage() {
         <Section id="spot" n={2}>
           <P>
             I modelli danno il mare al largo, su una griglia. Allo spot arriva solo una parte di quell’onda: per questo, ora per
-            ora, il calcolo applica {windSea.length > 0 ? "quattro" : "tre"} passaggi.
+            ora, il calcolo applica quattro passaggi.
           </P>
           <Step title="1. La finestra dello spot">
             Ogni spot ha un settore di direzioni da cui lo swell riesce a entrare (la tabella in fondo a questa sezione). Uno
@@ -171,15 +171,17 @@ export default function ComeCalcoliamoPage() {
               mare vero.
             </span>
           </Step>
-          {windSea.length > 0 && (
-            <Step title="3. Il mare di vento, dove conta">
-              Di solito l’altezza è solo lo swell; il mare di vento peggiora la pulizia dell’onda ma non la alza. Dove
-              l’istruttore ha visto in acqua onda anche col solo mare di vento, ne contiamo una parte (sommata in energia allo
-              swell, mai con vento da terra):{" "}
-              {windSea.map(([slug, f]) => `${slugName(slug)} ${percent(f)}`).join(", ")}. Valore provvisorio, tarato su un caso.
-            </Step>
-          )}
-          <Step title={`${windSea.length > 0 ? 4 : 3}. Il fondale`}>
+          <Step title="3. Il mare di vento">
+            Oltre allo swell contiamo una parte del mare di vento del largo: il {percent(DEFAULT_WIND_SEA_EXPOSURE)}, sommato
+            in energia allo swell e mai con vento da terra (la costa lo ripara). Il mare di vento peggiora anche la pulizia
+            dell’onda, e quella resta calcolata sul solo swell. Da solo non basta per il verde: se lo swell allo spot è sotto
+            la soglia minima surfabile, il semaforo arriva al massimo al giallo (onda corta e disordinata).
+            {windSea.length > 0 && <> Quote diverse, tarate in acqua: {windSea.map(([slug, f]) => `${slugName(slug)} ${percent(f)}`).join(", ")}.</>}
+            <span className="mt-2 block text-xs text-ink-3">
+              Valore di partenza, uguale per tutti gli spot: lo stiamo tarando spot per spot con le osservazioni in acqua.
+            </span>
+          </Step>
+          <Step title="4. Il fondale">
             Su roccia l’onda frange più ripida e pesa di più: per confrontarla con le soglie l’altezza si moltiplica per{" "}
             {Object.entries(BOTTOM_MULTIPLIERS)
               .map(([k, v]) => `×${fmt(v)} ${k}`)
