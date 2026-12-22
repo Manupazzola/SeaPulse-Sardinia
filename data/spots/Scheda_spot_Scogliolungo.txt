@@ -37,7 +37,7 @@ macro_zona: nord
 
 3. ESPOSIZIONE
 --------------
-orientamento_costa_gradi: 340
+orientamento_costa_gradi: 38
 # Verso dove "guarda" la spiaggia, guardando il mare dalla riva, 0–359°.
 # 0 = nord, 90 = est, 180 = sud, 270 = ovest. Platamona = 20 (nord-nord-est).
 # Serve a capire se il vento è onshore, offshore o al traverso.
@@ -47,10 +47,10 @@ orientamento_costa_gradi: 340
 # >> è onshore, con 0 è cross-shore. Da misurare: un pin sulla punta dello
 # >> scoglio e uno dove finisce la cavalcata, poi Claude calcola il grado.
 
-swell_direzioni_etichetta: NNW-E
+swell_direzioni_etichetta: NW-E
 # A parole, es. "N-NW" o "NW-N".
 
-swell_da_gradi: 337,5
+swell_da_gradi: 320
 swell_a_gradi: 90
 # Settore da cui ARRIVA lo swell che entra nello spot, in senso orario.
 # Es. NW-N = da 315 a 360. Se il settore passa per il nord (es. da 337,5 a 20)

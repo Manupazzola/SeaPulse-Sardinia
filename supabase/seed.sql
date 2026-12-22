@@ -158,8 +158,9 @@ insert into spots (
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.6)
   ),
   (
-    'lu-bagnu-right', 'Lu Bagnu', 40.906257, 8.688134, 20,
-    'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
+    -- 22/12/2026: guarda a NW (costa ~318°; prima 20°), settore da W a NE (prima NW 292,5-337,5)
+    'lu-bagnu-right', 'Lu Bagnu', 40.906257, 8.688134, 318,
+    'W-NE', 250, 40, true,
     'sabbia/roccia', 'nascosto', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
@@ -170,14 +171,16 @@ insert into spots (
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
-    'la-ciaccia', 'La Ciaccia', 40.918954, 8.777462, 20,
-    'NW', 292.5, 337.5, false, -- settore NW ±22.5° (prima 315-315: un solo grado)
+    -- 22/12/2026: guarda a NNW (costa ~342°; prima 20°), settore da W a NE (prima NW 292,5-337,5)
+    'la-ciaccia', 'La Ciaccia', 40.918954, 8.777462, 342,
+    'W-NE', 260, 50, true,
     'sabbia/roccia', 'pubblico', 'Rocce, fondale basso. Ideale maestrale forte/NW. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.8)
   ),
   (
-    'la-marinedda', 'La Marinedda', 41.016269, 8.886206, 222,
-    'NW-W', 270, 315, false,
+    -- 22/12/2026: guarda a NW (bocca della baia ~305°; prima 222°), settore da WSW a NNE (prima 270-315)
+    'la-marinedda', 'La Marinedda', 41.016269, 8.886206, 320,
+    'WSW-NNE', 240, 30, true,
     'sabbia/roccia', 'pubblico', 'Shorebreak, correnti, rocce',
     false, 'nord', (select id from grid_cells where lat = 41.0 and lng = 8.9)
   ),
