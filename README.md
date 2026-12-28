@@ -4,7 +4,7 @@ SeaPulse tells surfers in Sardinia whether it is worth going in the water: for 8
 
 It is a map-based web app (PWA) with the interface in Italian.
 
-**Live demo:** [sea-pulse.vercel.app](https://sea-pulse.vercel.app) (still in testing, interface in Italian)
+**Live demo:** [seapulse.it](https://seapulse.it) (still in testing, interface in Italian)
 
 ![Map of Sardinia: the surf spots and the forecast wave height offshore](docs/screenshot-map.jpg)
 

@@ -25,6 +25,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Il sito vive su seapulse.it: il vecchio indirizzo rimanda lì, stesso
+  // percorso (link condivisi, app già installate). Solo l'host esatto: le
+  // anteprime di Vercel (*-sea-pulse.vercel.app) restano raggiungibili.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "sea-pulse.vercel.app" }],
+        destination: "https://seapulse.it/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/stats/script.js", destination: "https://cloud.umami.is/script.js" },

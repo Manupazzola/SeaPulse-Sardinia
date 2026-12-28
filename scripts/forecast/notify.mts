@@ -37,7 +37,7 @@ const TTL_SECONDS = 12 * 3600;
 /** Righe del registro tenute dopo la fine della finestra (solo per capire cosa è successo). */
 const KEEP_SENT_DAYS = 7;
 /** Contatto chiesto dal protocollo VAPID ai servizi push: il sito, non una persona. */
-const VAPID_SUBJECT = "https://sea-pulse.vercel.app";
+const VAPID_SUBJECT = "https://seapulse.it";
 
 const privateKey = process.env.VAPID_PRIVATE_KEY;
 if (!dryRun) {
