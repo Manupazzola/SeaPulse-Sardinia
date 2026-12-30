@@ -65,7 +65,7 @@ flowchart LR
     F --> I
 ```
 
-**1. Collect.** A GitHub Actions workflow (`.github/workflows/forecast-pipeline.yml`) runs at 08:15 and 20:15 UTC, after the 00 and 12 UTC model runs are published. Python scripts download and decode the data and write one hourly series per point:
+**1. Collect.** A GitHub Actions workflow (`.github/workflows/forecast-pipeline.yml`) runs twice a day, from 08:15 and 20:15 UTC, after the 00 and 12 UTC model runs are published. A small Cloudflare Worker (`workers/forecast-cron`) starts it on time, GitHub's own (often late) schedule is the backup, and a gate skips calls whose slot already has a good run. Python scripts download and decode the data and write one hourly series per point:
 
 | Data | Source | Resolution | Hours |
 |---|---|---|---|
@@ -123,7 +123,7 @@ npm run dev                  # http://localhost:3000
 Other commands:
 
 ```bash
-npm test         # Vitest, 766 tests
+npm test         # Vitest, 823 tests
 npm run lint     # ESLint
 npm run build    # production build
 ```

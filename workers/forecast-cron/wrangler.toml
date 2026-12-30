@@ -1,0 +1,11 @@
+name = "seapulse-forecast-cron"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+# UTC: inizio dei due turni (08:15 e 20:15) e secondo tentativo 90 minuti dopo
+crons = ["17 8,20 * * *", "47 9,21 * * *"]
+
+[vars]
+REPO = "Manupazzola/SeaPulse"

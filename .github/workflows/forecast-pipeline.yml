@@ -9,11 +9,20 @@ name: Forecast pipeline (dati aperti)
 #     mappa vanno nello storage Supabase ("grids/weather.json", "grids/waves.json")
 #  4. (extra) errori di previsione contro METAR e boe: tabella forecast_errors
 #
-# Orari UTC scelti per avere le corse già pubblicate: la corsa delle 00 di
-# ICON-2I ed ECMWF è pronta entro le 08, quella delle 12 entro le 20.
+# Due turni al giorno, dalle 08:15 e dalle 20:15 UTC: la corsa delle 00 di ICON-2I ed
+# ECMWF è pronta entro le 08, quella delle 12 entro le 20.
+#
+# Chi fa partire il giro:
+#  - la sveglia puntuale: Cloudflare Worker workers/forecast-cron (workflow_dispatch con
+#    `only_if_needed`), alle 08:17 e 20:17 UTC e di nuovo 90 minuti dopo;
+#  - di riserva il cron qui sotto. GitHub lo fa partire con ore di ritardo (misurato tra
+#    ottobre e dicembre 2026: da 0,1 a 11,9 h) e a volte lo salta, perciò chiama ogni 3 ore.
+# Lavora solo la prima chiamata utile di ogni turno (job `turno`, regole in
+# src/lib/pipeline/runSlot.ts); le altre si fermano in pochi secondi. Due giri non si
+# sovrappongono mai (`concurrency`) e ripetere un giro riscrive le stesse righe (upsert).
 on:
   schedule:
-    - cron: "15 8,20 * * *"
+    - cron: "23 2-23/3 * * *"
   workflow_dispatch:
     inputs:
       target:
@@ -21,13 +30,42 @@ on:
         type: choice
         options: [prod, dev]
         default: prod
+      only_if_needed:
+        description: "Salta se il turno ha già un giro buono (lo usa la sveglia automatica)"
+        type: boolean
+        default: false
 
 concurrency:
   group: forecast-pipeline
   cancel-in-progress: false
 
 jobs:
+  turno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.manual.outputs.run || steps.gate.outputs.run }}
+    steps:
+      - name: Lancio a mano (sempre)
+        id: manual
+        if: github.event_name == 'workflow_dispatch' && !inputs.only_if_needed
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.manual.outcome == 'skipped'
+      - uses: actions/setup-node@v4
+        if: steps.manual.outcome == 'skipped'
+        with:
+          node-version: 24
+      - name: C'è già un giro buono per questo turno?
+        id: gate
+        if: steps.manual.outcome == 'skipped'
+        run: node scripts/forecast/gate.mts
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.target == 'dev' && secrets.DEV_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+
   run:
+    needs: turno
+    if: needs.turno.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
