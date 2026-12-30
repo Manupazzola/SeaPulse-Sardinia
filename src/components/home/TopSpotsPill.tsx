@@ -1,15 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { HomeSpot } from "@/lib/home/useHomeData";
-import { formatHourLabel } from "@/lib/home/hourOffset";
-import { useTopSpots } from "@/lib/home/useTopSpots";
-import { TOP_SPOTS_LOOKAHEAD_HOURS } from "@/lib/engine/topSpots";
-import { RiskDot } from "@/components/ui/RiskDot";
-import { LoadError } from "@/components/ui/Notice";
-import { formatFixed, t } from "@/lib/i18n/t";
+import { currentHourStart, hourOffsetToDate } from "@/lib/home/hourOffset";
+import { useDriveTable, useSpotHours, type SpotHoursState } from "@/lib/home/useTopSpots";
+import { driveTo, isInSardinia, type DriveTable } from "@/lib/home/driveTimes";
+import type { UserFix } from "@/lib/home/useUserLocation";
+import {
+  dawnOutlook,
+  outlookFrom,
+  rankTopSpots,
+  visibleSpots,
+  type HourRisk,
+  type SpotOutlook,
+} from "@/lib/engine/topSpots";
 import { rankFavorites, type LevelColors } from "@/lib/home/favorites";
-import { SURF_LEVELS, surfLevelLabel } from "@/lib/home/surfLevel";
+import type { SurfLevel } from "@/lib/home/surfLevel";
+import { LoadError } from "@/components/ui/Notice";
+import { t } from "@/lib/i18n/t";
+import { DEFAULT_DRIVE_LIMIT, TopSpotsPanel, type DriveLimit, type PositionMode } from "./TopSpotsPanel";
+
+const MINUTE = 60_000;
+/** Oltre, una posizione che non si è riusciti ad aggiornare va dichiarata con la sua ora. */
+const OLD_POSITION_MS = 10 * MINUTE;
 
 type Props = {
   spots: HomeSpot[] | null;
@@ -17,238 +30,188 @@ type Props = {
   onSelectSpot: (spot: HomeSpot) => void;
   /** Spot preferiti; null = ospite (niente sezione "I tuoi spot"). */
   favoriteIds: ReadonlySet<number> | null;
+  /** Ultima posizione nota, solo in memoria; null = non data. */
+  position: UserFix | null;
+  /** Rilegge la posizione col permesso già dato (senza permesso non fa niente). */
+  onRefreshPosition: () => void;
   /** Avvisi sui preferiti: già attivi su questo dispositivo, e come aprire le impostazioni (finestra account). */
   alerts?: { on: boolean; onOpen: () => void };
 };
 
 /**
- * "🏆 Top spot": pillola in alto sulla mappa, al tocco un pannello con i 3
- * spot migliori all'ora dello slider, una lista sola per tutti (vedi
- * rankTopSpotsCombined: mai un rosso, prima i verdi; "· esperti" se buono solo
- * per il livello esperto). Toccando uno spot si apre la sua scheda.
- * Per i registrati, sopra, "I tuoi spot": tutti i preferiti coi due semafori
- * all'ora dello slider, anche rossi o senza dati (vedi rankFavorites).
+ * "Dove vado?": bottone in alto sulla mappa, al tocco il pannello che risponde a "vale la pena
+ * partire adesso, da qui?" (regole in `lib/engine/topSpots.ts`). Si parte adesso, o all'ora
+ * dello slider se è stato spostato. Senza posizione resta la classifica dell'isola.
  */
-export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds, alerts }: Props) {
-  const [open, setOpen] = useState(false);
+export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds, position, onRefreshPosition, alerts }: Props) {
+  // null = chiuso; altrimenti l'ora attuale, aggiornata ogni minuto a pannello aperto
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [level, setLevel] = useState<SurfLevel>("principiante");
+  const [limit, setLimit] = useState<DriveLimit>(DEFAULT_DRIVE_LIMIT);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { top, colorsNow, waveNow, loading, error } = useTopSpots(hourOffset, open);
+  const open = nowMs !== null;
 
   // tap fuori o Esc: si chiude, come gli altri menu dell'app
   useEffect(() => {
     if (!open) return;
+    const close = () => setNowMs(null);
     const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const timer = setInterval(() => setNowMs(Date.now()), MINUTE);
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      clearInterval(timer);
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
-  const spotById = new Map((spots ?? []).map((s) => [s.id, s]));
-  const entries = top ?? [];
-  const favorites = favoriteIds && colorsNow ? rankFavorites(favoriteIds, spots ?? [], colorsNow) : [];
-  const select = (spot: HomeSpot) => {
-    setOpen(false);
-    onSelectSpot(spot);
+  const toggle = () => {
+    if (open) return setNowMs(null);
+    setNowMs(Date.now());
+    onRefreshPosition();
   };
+
+  const startMs =
+    nowMs === null
+      ? null
+      : hourOffset === 0
+        ? currentHourStart(new Date(nowMs)).getTime()
+        : hourOffsetToDate(hourOffset, new Date(nowMs)).getTime();
+  const hours = useSpotHours(startMs);
+  const drive = useDriveTable(open && position !== null);
 
   return (
     <div ref={rootRef} className="flex flex-col items-center">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         aria-expanded={open}
-        className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-panel/92 px-3.5 text-small font-semibold text-ink shadow-[var(--sp-shadow-float)] backdrop-blur transition-colors hover:bg-card-2"
+        className="flex h-11 items-center gap-2 rounded-full border border-line-strong bg-panel px-3 text-body font-semibold whitespace-nowrap text-ink shadow-[var(--sp-shadow-float)] transition-colors hover:bg-card-2 min-[360px]:px-4"
       >
-        <span aria-hidden>🏆</span>
+        <CompassIcon />
         {t("topSpots.title")}
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 16 16"
-          fill="none"
-          aria-hidden
-          className={`text-ink-3 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-        >
-          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
       </button>
 
-      {open && (
-        <div className="mt-2 max-h-[70vh] w-[min(92vw,340px)] overflow-y-auto rounded-2xl border border-line bg-panel p-3 shadow-[0_12px_40px_rgb(0_0_0/0.45)]">
-          <p className="tabular px-1 text-right text-caption font-medium text-ink-2">{formatHourLabel(hourOffset)}</p>
-
-          {loading ? (
-            <p className="px-1 py-3 text-caption text-ink-3">{t("topSpots.loading")}</p>
-          ) : error ? (
-            <LoadError className="px-1 py-3" title={t("topSpots.error")} detail={error} />
-          ) : (
-            <>
-              {favoriteIds && (
-                <FavoritesSection
-                  rows={favorites}
-                  empty={favoriteIds.size === 0}
-                  waveNow={waveNow}
-                  onSelect={select}
-                  alerts={
-                    alerts && {
-                      on: alerts.on,
-                      onOpen: () => {
-                        setOpen(false);
-                        alerts.onOpen();
-                      },
-                    }
-                  }
-                />
-              )}
-              {favoriteIds && (
-                <p className="mt-3 border-t border-line px-1 pt-3 type-overline font-medium text-ink-3">
-                  {t("topSpots.allIsland")}
-                </p>
-              )}
-              {entries.length === 0 ? (
-                <p className="px-1 py-3 text-small leading-snug text-ink-2">{t("topSpots.none")}</p>
-              ) : (
-                <ol className="mt-2 flex flex-col gap-1">
-                  {entries.map((entry, i) => {
-                    const spot = spotById.get(entry.spotId);
-                    if (!spot) return null;
-                    const hoursLabel =
-                      entry.goodHours > TOP_SPOTS_LOOKAHEAD_HOURS
-                        ? t("topSpots.hoursPlus", { hours: TOP_SPOTS_LOOKAHEAD_HOURS })
-                        : t("topSpots.hours", { hours: entry.goodHours });
-                    return (
-                      <li key={entry.spotId}>
-                        <button
-                          type="button"
-                          onClick={() => select(spot)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-card-2"
-                        >
-                          <span className="tabular w-3 text-small font-semibold text-ink-3">{i + 1}</span>
-                          <RiskDot color={entry.color} size="sm" labelled />
-                          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
-                            {spot.name}
-                            {/* buono solo per chi ha esperienza: non deve sembrare adatto a chi comincia */}
-                            {entry.expertsOnly && <span className="text-label font-normal text-ink-3"> {t("topSpots.expertsOnly")}</span>}
-                          </span>
-                          <span className="tabular text-caption text-ink-2">
-                            {entry.waveHeightM !== null ? `${formatFixed(entry.waveHeightM)} m` : "—"}
-                          </span>
-                          <span className="tabular w-9 text-right text-label text-ink-3" title={t("topSpots.lastsFor")}>
-                            {hoursLabel}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </>
-          )}
+      {nowMs !== null && startMs !== null && (
+        <div className="mt-2 max-h-[calc(100dvh-10rem)] w-[min(94vw,400px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-panel p-4 shadow-[0_12px_40px_rgb(0_0_0/0.45)]">
+          <PanelBody
+            spots={spots ?? []}
+            hours={hours}
+            table={drive.table}
+            tableLoading={position !== null && drive.status === "carico"}
+            position={position}
+            favoriteIds={favoriteIds}
+            level={level}
+            onLevel={setLevel}
+            limit={limit}
+            onLimit={setLimit}
+            nowMs={nowMs}
+            departMs={hourOffset === 0 ? nowMs : startMs}
+            leavingNow={hourOffset === 0}
+            onSelect={(spot) => {
+              setNowMs(null);
+              onSelectSpot(spot);
+            }}
+            alerts={
+              alerts && {
+                on: alerts.on,
+                onOpen: () => {
+                  setNowMs(null);
+                  alerts.onOpen();
+                },
+              }
+            }
+          />
         </div>
       )}
     </div>
   );
 }
 
-/**
- * "I tuoi spot": una riga per preferito, i due semafori in colonna (Beginner,
- * Surfer) come nella scheda. Ora senza dati = "—", mai un colore inventato.
- */
-function FavoritesSection({
-  rows,
-  empty,
-  waveNow,
-  onSelect,
-  alerts,
-}: {
-  rows: { spot: HomeSpot; colors: LevelColors }[];
-  empty: boolean;
-  waveNow: ReadonlyMap<number, number | null> | null;
+type BodyProps = {
+  spots: HomeSpot[];
+  hours: SpotHoursState;
+  table: DriveTable | null;
+  tableLoading: boolean;
+  position: UserFix | null;
+  favoriteIds: ReadonlySet<number> | null;
+  level: SurfLevel;
+  onLevel: (level: SurfLevel) => void;
+  limit: DriveLimit;
+  onLimit: (limit: DriveLimit) => void;
+  nowMs: number;
+  departMs: number;
+  leavingNow: boolean;
   onSelect: (spot: HomeSpot) => void;
   alerts?: { on: boolean; onOpen: () => void };
-}) {
+};
+
+const NO_HOURS = new Map<number, HourRisk>();
+
+/** Mette insieme previsioni, posizione e tabella di guida; poi disegna `TopSpotsPanel`. */
+export function PanelBody({ spots, hours, table, tableLoading, position, favoriteIds, ...rest }: BodyProps) {
+  const { level, limit, departMs } = rest;
+  const { bySpot } = hours;
+
+  const view = useMemo(() => {
+    if (!bySpot || tableLoading) return null;
+    const shown = visibleSpots(spots);
+    const byId = new Map(shown.map((s) => [s.id, s]));
+    let mode: PositionMode = "senza";
+    let drives: Map<number, ReturnType<typeof driveTo>> | null = null;
+    if (position && !isInSardinia(position)) mode = "fuori";
+    else if (position) {
+      drives = new Map(shown.map((s) => [s.id, driveTo(table, position, s)]));
+      mode = table ? "strada" : "stima";
+      if (shown.length > 0 && [...drives.values()].every((d) => d === null)) {
+        mode = "traghetto";
+        drives = null;
+      }
+    }
+    const driveOf = drives && ((s: { id: number }) => drives.get(s.id) ?? null);
+    const ranking = rankTopSpots(shown, bySpot, { level, departMs, driveOf, maxDriveMinutes: driveOf ? limit : null });
+
+    let favorites: SpotOutlook[] | null = null;
+    if (favoriteIds) {
+      const outlook = ranking.mode === "alba" ? dawnOutlook : outlookFrom;
+      const byFavorite = new Map(
+        shown
+          .filter((s) => favoriteIds.has(s.id))
+          .map((s) => [s.id, outlook(s, bySpot.get(s.id) ?? NO_HOURS, level, departMs, driveOf ? driveOf(s) : null)]),
+      );
+      const colors = new Map<number, Partial<LevelColors>>(
+        [...byFavorite].map(([id, o]) => [id, o.hour?.colors ?? {}]),
+      );
+      favorites = rankFavorites(favoriteIds, shown, colors).map((r) => byFavorite.get(r.spot.id)!);
+    }
+    return { byId, mode, ranking, favorites };
+  }, [bySpot, tableLoading, spots, position, table, level, limit, departMs, favoriteIds]);
+
+  if (hours.error) return <LoadError className="py-2" title={t("topSpots.error")} detail={hours.error} />;
+  if (!view) return <p className="py-2 text-small text-ink-2">{t("topSpots.loading")}</p>;
+  const located = view.mode === "strada" || view.mode === "stima";
   return (
-    <section className="mt-1">
-      <div className="flex items-center gap-2.5 px-2">
-        <p className="min-w-0 flex-1 type-overline font-medium text-ink-3">{t("topSpots.favorites")}</p>
-        {!empty &&
-          SURF_LEVELS.map((level) => (
-            <span key={level} aria-hidden className="w-16 text-center type-overline text-ink-3">
-              {surfLevelLabel(level)}
-            </span>
-          ))}
-        {!empty && <span className="w-9" aria-hidden />}
-      </div>
-      {empty ? (
-        <p className="px-2 py-2 text-caption leading-snug text-ink-2">{t("topSpots.favoritesEmpty")}</p>
-      ) : (
-        <ul className="mt-1 flex flex-col gap-1">
-          {rows.map(({ spot, colors }) => {
-            const wave = waveNow?.get(spot.id) ?? null;
-            const levels = SURF_LEVELS.map((level) => {
-              const color = colors[level];
-              return t("topSpots.levelColor", {
-                level: surfLevelLabel(level),
-                color: color ? t(`risk.${color}`) : t("common.noData"),
-              });
-            }).join(", ");
-            return (
-              <li key={spot.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(spot)}
-                  aria-label={t("topSpots.favoriteAria", { spot: spot.name, levels })}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-card-2"
-                >
-                  <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">{spot.name}</span>
-                  {SURF_LEVELS.map((level) => {
-                    const color = colors[level];
-                    return (
-                      <span key={level} className="flex w-16 justify-center" aria-hidden>
-                        {color ? <RiskDot color={color} size="sm" /> : <span className="text-caption text-ink-3">—</span>}
-                      </span>
-                    );
-                  })}
-                  <span className="tabular w-9 text-right text-caption text-ink-2" aria-hidden>
-                    {wave !== null ? `${formatFixed(wave)} m` : "—"}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {/* Ingresso agli avvisi dove servono: sotto i propri spot. Apre la finestra account. */}
-      {!empty && alerts && (
-        <button
-          type="button"
-          onClick={alerts.onOpen}
-          className="mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-caption font-medium text-accent transition-colors hover:bg-card-2"
-        >
-          <BellIcon />
-          {alerts.on ? t("topSpots.alertsOn") : t("topSpots.alertsCta")}
-        </button>
-      )}
-    </section>
+    <TopSpotsPanel
+      {...rest}
+      spotById={view.byId}
+      ranking={view.ranking}
+      favorites={view.favorites}
+      position={view.mode}
+      oldPositionMs={located && position && rest.nowMs - position.atMs > OLD_POSITION_MS ? position.atMs : null}
+    />
   );
 }
 
-function BellIcon() {
+/** Ago di bussola: indica una direzione, come l'etichetta. Stesso tratto delle altre icone della mappa. */
+function CompassIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path
-        d="M10 3a4.5 4.5 0 0 0-4.5 4.5v2.6L4 13h12l-1.5-2.9V7.5A4.5 4.5 0 0 0 10 3zM8.2 15.5a1.9 1.9 0 0 0 3.6 0"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden className="text-accent">
+      <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M12.1 5.9 10.4 10.4 5.9 12.1 7.6 7.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
 }

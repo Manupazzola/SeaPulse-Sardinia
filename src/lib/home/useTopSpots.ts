@@ -2,115 +2,142 @@
 
 import { useEffect, useState } from "react";
 import { createPublicClient } from "@/lib/supabase/publicClient";
-import { hourOffsetToTimestamp } from "./hourOffset";
-import { SURF_LEVELS, type SurfLevel } from "./surfLevel";
-import type { LevelColors } from "./favorites";
-import { rankTopSpotsCombined, TOP_SPOTS_LOOKAHEAD_HOURS, type CombinedTopSpot } from "@/lib/engine/topSpots";
+import type { HourRisk, SpotHours } from "@/lib/engine/topSpots";
 import type { RiskColor } from "@/lib/supabase/enums";
+import { loadDriveTable, type DriveTable } from "./driveTimes";
+import { SURF_LEVELS, type SurfLevel } from "./surfLevel";
 
-export type TopSpotEntry = CombinedTopSpot & { waveHeightM: number | null };
+const HOUR = 3_600_000;
+/** Da adesso alla sera di domani: 24 ore di "momento migliore" più il viaggio e il piano per l'alba. */
+export const TOP_SPOTS_HOURS = 36;
+/**
+ * PostgREST taglia le risposte a 1000 righe senza dirlo: ore per richiesta scelte per starci
+ * (6 ore × 2 livelli × 83 spot; 12 ore × 83 spot), e se una risposta è piena è un errore, mai
+ * una classifica sbagliata in silenzio.
+ */
+const MAX_ROWS = 1000;
+const RISK_CHUNK_HOURS = 6;
+const WAVE_CHUNK_HOURS = 12;
 
-export type TopSpotsState = {
+export type SpotHoursState = {
   loading: boolean;
   error: string | null;
-  top: TopSpotEntry[] | null;
-  /** Semafori di ogni spot all'ora scelta (per "I tuoi spot"); uno spot o un livello senza dati manca. */
-  colorsNow: ReadonlyMap<number, Partial<LevelColors>> | null;
-  /** Altezza dell'onda di ogni spot all'ora scelta. */
-  waveNow: ReadonlyMap<number, number | null> | null;
+  bySpot: ReadonlyMap<number, SpotHours> | null;
 };
 
+type RiskRow = { spot_id: number | null; level_code: string; forecast_time: string; color: string; score: number };
+type WaveRow = { spot_id: number; forecast_time: string; swell_effective_height_m: number | null };
+
+/** Righe del DB → ore per spot. Ciò che manca resta null. */
+export function buildSpotHours(risk: readonly RiskRow[], waves: readonly WaveRow[]): Map<number, Map<number, HourRisk>> {
+  const bySpot = new Map<number, Map<number, HourRisk>>();
+  const hourOf = (spotId: number, time: string): HourRisk => {
+    const hours = bySpot.get(spotId) ?? new Map<number, HourRisk>();
+    bySpot.set(spotId, hours);
+    const ms = Date.parse(time);
+    const hour = hours.get(ms) ?? {
+      colors: { principiante: null, praticante: null },
+      scores: { principiante: null, praticante: null },
+      waveHeightM: null,
+    };
+    hours.set(ms, hour);
+    return hour;
+  };
+  for (const r of risk) {
+    if (r.spot_id === null) continue;
+    const hour = hourOf(r.spot_id, r.forecast_time);
+    hour.colors[r.level_code as SurfLevel] = r.color as RiskColor;
+    hour.scores[r.level_code as SurfLevel] = r.score;
+  }
+  for (const w of waves) hourOf(w.spot_id, w.forecast_time).waveHeightM = w.swell_effective_height_m;
+  return bySpot;
+}
+
 /**
- * Classifica "Top spot" per l'ora scelta sullo slider: una sola lista per
- * tutti, col livello migliore di ogni spot (vedi rankTopSpotsCombined). Carica solo quando `enabled` (pannello aperto): sono
- * 7 ore × 2 livelli × tutti gli spot, inutile finché nessuno guarda.
+ * Semafori e onda di tutti gli spot per le prossime TOP_SPOTS_HOURS ore da `startMs` (inizio
+ * di un'ora). Carica solo a pannello aperto. Client pubblico: gli archiviati non arrivano.
  */
-export function useTopSpots(hourOffset: number, enabled: boolean): TopSpotsState {
-  const [state, setState] = useState<TopSpotsState & { key: number | null }>({
+export function useSpotHours(startMs: number | null): SpotHoursState {
+  const [state, setState] = useState<SpotHoursState & { key: number | null }>({
     loading: false,
     error: null,
-    top: null,
-    colorsNow: null,
-    waveNow: null,
+    bySpot: null,
     key: null,
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (startMs === null) return;
     let cancelled = false;
     const supabase = createPublicClient();
-    const times = Array.from({ length: TOP_SPOTS_LOOKAHEAD_HOURS + 1 }, (_, i) =>
-      new Date(hourOffsetToTimestamp(hourOffset + i)).getTime(),
-    );
-    const offsetOf = new Map(times.map((t, i) => [t, i]));
+    const chunks = (hours: number) =>
+      Array.from({ length: Math.ceil(TOP_SPOTS_HOURS / hours) }, (_, i) => [
+        new Date(startMs + i * hours * HOUR).toISOString(),
+        new Date(startMs + (i + 1) * hours * HOUR).toISOString(),
+      ]);
 
     (async () => {
-      setState((s) => ({ ...s, loading: true, error: null }));
-      // Una richiesta per ora: PostgREST taglia le risposte a 1000 righe senza dirlo, e
-      // 7 ore × 2 livelli × 70+ spot le superano (classifica sbagliata in silenzio).
-      const [waveRes, ...riskResults] = await Promise.all([
-        supabase
-          .from("spot_forecast_derived")
-          .select("spot_id, swell_effective_height_m")
-          .eq("forecast_time", hourOffsetToTimestamp(hourOffset)),
-        ...times.map((_, i) =>
-          supabase
-            .from("forecast_risk")
-            .select("spot_id, level_code, forecast_time, color, score")
-            .eq("sport_id", "surf")
-            .eq("is_missing", false)
-            .not("spot_id", "is", null)
-            .in("level_code", [...SURF_LEVELS])
-            .eq("forecast_time", hourOffsetToTimestamp(hourOffset + i)),
+      const [risk, waves] = await Promise.all([
+        Promise.all(
+          chunks(RISK_CHUNK_HOURS).map(([from, to]) =>
+            supabase
+              .from("forecast_risk")
+              .select("spot_id, level_code, forecast_time, color, score")
+              .eq("sport_id", "surf")
+              .eq("is_missing", false)
+              .not("spot_id", "is", null)
+              .in("level_code", [...SURF_LEVELS])
+              .gte("forecast_time", from)
+              .lt("forecast_time", to),
+          ),
+        ),
+        Promise.all(
+          chunks(WAVE_CHUNK_HOURS).map(([from, to]) =>
+            supabase
+              .from("spot_forecast_derived")
+              .select("spot_id, forecast_time, swell_effective_height_m")
+              .gte("forecast_time", from)
+              .lt("forecast_time", to),
+          ),
         ),
       ]);
       if (cancelled) return;
-      const error = riskResults.find((r) => r.error)?.error?.message ?? waveRes.error?.message ?? null;
-      if (error) {
-        setState({ loading: false, error, top: null, colorsNow: null, waveNow: null, key: hourOffset });
-        return;
-      }
-      const riskRows = riskResults.flatMap((r) => r.data ?? []);
-
-      const waveBySpot = new Map((waveRes.data ?? []).map((r) => [r.spot_id, r.swell_effective_height_m]));
-      const rowsFor = (level: string) =>
-        riskRows
-          .filter((r) => r.level_code === level && r.spot_id !== null)
-          .map((r) => ({
-            spotId: r.spot_id as number,
-            offset: offsetOf.get(new Date(r.forecast_time).getTime()) ?? -1,
-            color: r.color as RiskColor,
-            score: r.score,
-          }))
-          .filter((r) => r.offset >= 0);
-      const [cautious, expert] = SURF_LEVELS;
-      const top = rankTopSpotsCombined(rowsFor(cautious), rowsFor(expert)).map((t) => ({
-        ...t,
-        waveHeightM: waveBySpot.get(t.spotId) ?? null,
-      }));
-      // stesse righe della classifica, solo l'ora scelta: nessuna richiesta in più per i preferiti
-      const colorsNow = new Map<number, Partial<LevelColors>>();
-      for (const r of riskRows) {
-        if (r.spot_id === null || new Date(r.forecast_time).getTime() !== times[0]) continue;
-        const entry = colorsNow.get(r.spot_id) ?? {};
-        entry[r.level_code as SurfLevel] = r.color as RiskColor;
-        colorsNow.set(r.spot_id, entry);
-      }
-      setState({ loading: false, error: null, top, colorsNow, waveNow: waveBySpot, key: hourOffset });
+      const all = [...risk, ...waves];
+      const error =
+        all.find((r) => r.error)?.error?.message ??
+        (all.some((r) => (r.data?.length ?? 0) >= MAX_ROWS) ? "Risposta tagliata a 1000 righe" : null);
+      setState({
+        loading: false,
+        error,
+        bySpot: error ? null : buildSpotHours(risk.flatMap((r) => r.data ?? []), waves.flatMap((r) => r.data ?? [])),
+        key: startMs,
+      });
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [hourOffset, enabled]);
+  }, [startMs]);
 
   // dati di un'altra ora: meglio "carico" che una classifica sbagliata
-  const fresh = state.key === hourOffset;
-  return {
-    loading: state.loading || !fresh,
-    error: fresh ? state.error : null,
-    top: fresh ? state.top : null,
-    colorsNow: fresh ? state.colorsNow : null,
-    waveNow: fresh ? state.waveNow : null,
-  };
+  const fresh = startMs !== null && state.key === startMs;
+  return { loading: !fresh, error: fresh ? state.error : null, bySpot: fresh ? state.bySpot : null };
+}
+
+export type DriveTableState = { status: "carico" | "pronta" | "assente"; table: DriveTable | null };
+
+/** Tabella dei tempi di guida: chiesta a ogni apertura del pannello, scaricata una volta sola. */
+export function useDriveTable(enabled: boolean): DriveTableState {
+  const [state, setState] = useState<DriveTableState>({ status: "carico", table: null });
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    loadDriveTable().then(
+      (table) => !cancelled && setState({ status: "pronta", table }),
+      () => !cancelled && setState({ status: "assente", table: null }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+  return state;
 }
