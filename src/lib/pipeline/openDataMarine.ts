@@ -13,6 +13,10 @@ export type PipelineMarine = {
   hours: number;
   /** Corsa ECMWF WAM usata ("YYYYMMDDHH") o errore se non ha risposto; assente nei file vecchi. */
   wam?: { run: string | null; error: string | null };
+  /** Parti cadute in questo giro ("correnti", "temperatura", "wam", "mappa"): valori vuoti; assente nei file vecchi. */
+  degraded?: string[];
+  /** Dataset Copernicus che stanno per essere ritirati; assente nei file vecchi. */
+  notices?: string[];
   points: Record<string, PipelineMarineSeries>;
 };
 

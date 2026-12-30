@@ -6,7 +6,12 @@ credenziali in COPERNICUSMARINE_USERNAME / COPERNICUSMARINE_PASSWORD.
 
   onde:     cmems_mod_med_wav_anfc_4.2km_PT1H-i   (totale, swell primario, mare di vento)
   correnti: cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m  (superficie)
-  acqua:    cmems_mod_med_phy-tem_anfc_4.2km-2D_PT1H-m  (temperatura superficie)
+  acqua:    cmems_mod_med_phy-temp_anfc_4.2km-2D_PT1H-m (temperatura superficie)
+
+Le versioni dei dataset sono fissate qui sotto: Copernicus le ritira con preavviso, e il
+catalogo dà la data. Il giro avvisa RETIRE_WARN_DAYS giorni prima (retirement_notices).
+Senza onde il giro si ferma (niente semafori); senza correnti, temperatura o WAM va
+avanti con quei valori vuoti e risulta degradato ("degraded" nel risultato).
 
 Per ogni punto (celle del cron + griglia della mappa) una serie ORA PER ORA.
 Il modello è solo mare: un punto che cade a terra (o troppo sotto costa) prende
@@ -24,6 +29,7 @@ Uso:  python pipeline/marine.py points.json marine.json
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import copernicusmarine
@@ -42,17 +48,69 @@ SEARCH_CELLS = 3  # ~15 km: oltre, meglio nessun dato che un mare lontano
 MAP_BOX = dict(minimum_latitude=36.4, maximum_latitude=43.4, minimum_longitude=0.1, maximum_longitude=15.8)
 MAP_WAVES = ["VHM0", "VMDR"]
 
-WAVES = ("cmems_mod_med_wav_anfc_4.2km_PT1H-i", ["VHM0", "VMDR", "VHM0_SW1", "VMDR_SW1", "VTM01_SW1", "VHM0_WW", "VMDR_WW"])
-CURRENTS = ("cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m", ["uo", "vo"])
-TEMPERATURE = ("cmems_mod_med_phy-tem_anfc_4.2km-2D_PT1H-m", ["thetao"])
+# (dataset, versione, variabili)
+WAVES = ("cmems_mod_med_wav_anfc_4.2km_PT1H-i", "202311", ["VHM0", "VMDR", "VHM0_SW1", "VMDR_SW1", "VTM01_SW1", "VHM0_WW", "VMDR_WW"])
+CURRENTS = ("cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m", "202611", ["uo", "vo"])
+# Con la versione 202611 il dataset ha cambiato NOME: "phy-tem" (202511) è diventato "phy-temp".
+# Il vecchio viene ritirato il 12/01/2027 e non ha un seguito con lo stesso nome.
+TEMPERATURE = ("cmems_mod_med_phy-temp_anfc_4.2km-2D_PT1H-m", "202611", ["thetao"])
+RETIRE_WARN_DAYS = 14
+RETRY_WAITS_S = (10, 30)  # attese tra i 3 tentativi
 # WAM ha una maglia di ~25 km: un punto sotto costa prende il punto di mare più
 # vicino entro questa distanza, oltre resta vuoto (meglio "—" che un mare lontano)
 WAM_MAX_KM = 30
 
 
-def load(dataset, variables, start, end, box=BOX):
+def with_retry(what, fn, waits=RETRY_WAITS_S, sleep=time.sleep):
+    """fn() con nuovi tentativi ad attese crescenti; l'ultimo errore risale."""
+    for attempt, wait in enumerate((*waits, None), start=1):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001 — la libreria Copernicus alza tipi diversi per la rete
+            if wait is None:
+                raise
+            print(f"{what}: tentativo {attempt} fallito ({type(e).__name__}: {e}), riprovo tra {wait} s")
+            sleep(wait)
+
+
+def load(source, start, end, box=BOX, variables=None):
+    dataset, version, all_variables = source
+    return with_retry(dataset, lambda: open_and_load(dataset, version, variables or all_variables, start, end, box))
+
+
+def optional(name, fn, failed):
+    """Una parte del mare di cui i semafori non hanno bisogno: se cade dopo i tentativi si
+    va avanti senza (None), segnandola in `failed`."""
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 — qualunque guasto: il resto del mare vale comunque
+        failed[name] = f"{type(e).__name__}: {e}"
+        print(f"::warning::{name} non disponibile ({failed[name]}): valori vuoti in questo giro")
+        return None
+
+
+def retirement_notices(now, sources=(WAVES, CURRENTS, TEMPERATURE), describe=copernicusmarine.describe):
+    """Avvisi per le versioni che Copernicus ritira entro RETIRE_WARN_DAYS giorni."""
+    notices = []
+    for dataset, version, _ in sources:
+        try:
+            catalogue = describe(dataset_id=dataset, show_all_versions=True, disable_progress_bar=True)
+        except Exception as e:  # noqa: BLE001 — un controllo in più: mai fermare il giro
+            print(f"catalogo Copernicus non leggibile per {dataset} ({type(e).__name__}: {e})")
+            continue
+        parts = [q for p in catalogue.products for d in p.datasets if d.dataset_id == dataset
+                 for v in d.versions if v.label == version for q in v.parts]
+        for retired in {q.retired_date for q in parts if q.retired_date}:
+            when = datetime.fromisoformat(str(retired).replace("Z", "+00:00"))
+            if when - now <= timedelta(days=RETIRE_WARN_DAYS):
+                notices.append(f"Copernicus ritira {dataset} {version} il {when:%d/%m/%Y}: passare alla versione nuova")
+    return notices
+
+
+def open_and_load(dataset, version, variables, start, end, box):
     ds = copernicusmarine.open_dataset(
         dataset_id=dataset,
+        dataset_version=version,
         variables=variables,
         # formato ottimizzato per SERIE TEMPORALI (lunghe su area piccola), non
         # per mappe: con quello "geo" scaricava un'ora alla volta, lentissimo
@@ -157,9 +215,10 @@ def main(points_path, out_path):
     t0 = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     end = t0 + timedelta(hours=HOURS)
 
-    waves = load(*WAVES, t0, end)
-    cur = load(*CURRENTS, t0, end)
-    tem = load(*TEMPERATURE, t0, end)
+    failed = {}
+    waves = load(WAVES, t0, end)
+    cur = optional("correnti", lambda: load(CURRENTS, t0, end), failed)
+    tem = optional("temperatura", lambda: load(TEMPERATURE, t0, end), failed)
 
     times = [datetime.utcfromtimestamp(t.astype("datetime64[s]").astype(int)).replace(tzinfo=timezone.utc) for t in waves["time"].values]
     hours = [t0 + timedelta(hours=i) for i in range(HOURS + 1)]
@@ -177,13 +236,13 @@ def main(points_path, out_path):
         return out, ds["latitude"].values, ds["longitude"].values
 
     fields = {}
-    for v in WAVES[1]:
-        fields[v] = aligned(waves, v)
-    for v in ("uo", "vo"):
-        fields[v] = aligned(cur, v)
-    fields["thetao"] = aligned(tem, "thetao")
+    for source, ds in ((WAVES, waves), (CURRENTS, cur), (TEMPERATURE, tem)):
+        for v in source[2]:
+            fields[v] = aligned(ds, v) if ds is not None else None
 
     def series(var, p):
+        if fields[var] is None:
+            return np.full(len(hours), np.nan)  # parte caduta: vuota, mai inventata
         arr, lats, lngs = fields[var]
         valid = np.isfinite(arr).any(axis=0)
         idx = nearest_sea(lats, lngs, valid, p["lat"], p["lng"])
@@ -195,11 +254,12 @@ def main(points_path, out_path):
     # i punti della griglia usano l'area piccola e fuori da lì restano vuoti (mai un mare lontano).
     started = datetime.now(timezone.utc)
     try:
-        wide = load(WAVES[0], MAP_WAVES, t0, end, MAP_BOX)
+        wide = load(WAVES, t0, end, MAP_BOX, MAP_WAVES)
         map_fields = {v: aligned(wide, v) for v in MAP_WAVES}
         print(f"onde dell'area larga: {wide.sizes['latitude']} x {wide.sizes['longitude']} punti in {(datetime.now(timezone.utc) - started).total_seconds():.0f} s")
     except Exception as e:  # noqa: BLE001 — la mappa larga è un extra: mai fermare le previsioni per lei
         map_fields = {v: fields[v] for v in MAP_WAVES}
+        failed["mappa"] = f"{type(e).__name__}: {e}"
         print(f"::warning::Onde dell'area larga non disponibili ({type(e).__name__}: {e}): la mappa mostra solo il mare attorno alla Sardegna")
     map_valid = {v: np.isfinite(map_fields[v][0]).any(axis=0) for v in MAP_WAVES}
 
@@ -228,6 +288,7 @@ def main(points_path, out_path):
         wam_error = None
     except Exception as e:  # noqa: BLE001 — l'indice è un extra: mai fermare il mare per lui
         wam_run, wam_samples, wam_error = None, {}, f"{type(e).__name__}: {e}"
+        failed["wam"] = wam_error
         print(f"::warning::ECMWF WAM non disponibile ({wam_error}): indice di accordo delle onde vuoto")
     wam_times = sorted(wam_samples)
 
@@ -248,6 +309,10 @@ def main(points_path, out_path):
         "t0": t0.strftime("%Y-%m-%dT%H:00"),
         "hours": len(hours),
         "wam": {"run": wam_run, "error": wam_error},
+        # parti cadute in questo giro (vuoto = tutto regolare) e avvisi di ritiro dei dataset
+        "degraded": sorted(failed),
+        "errors": failed,
+        "notices": retirement_notices(datetime.now(timezone.utc)),
         "points": {},
     }
     for p in points:
@@ -261,7 +326,7 @@ def main(points_path, out_path):
         uo, vo = series("uo", p), series("vo", p)
         speed_kmh = np.hypot(uo, vo) * 3.6
         towards = (np.degrees(np.arctan2(uo, vo)) + 360) % 360  # direzione VERSO cui va la corrente
-        s = {v: series(v, p) for v in WAVES[1]}
+        s = {v: series(v, p) for v in WAVES[2]}
         result["points"][p["key"]] = {
             "waveHeightM": [r(x, 2) for x in s["VHM0"]],
             "waveDirectionDeg": [r(x, 0) for x in s["VMDR"]],
