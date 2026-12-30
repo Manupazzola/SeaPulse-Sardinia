@@ -19,7 +19,7 @@ Uso:  python pipeline/weather.py points.json weather.json
       points.json = [{"key": "...", "lat": 40.8, "lng": 8.5}, ...]
 """
 
-import bz2
+import http.client
 import json
 import math
 import re
@@ -27,7 +27,9 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import eccodes
@@ -37,7 +39,9 @@ HOURS = 192
 UA = {"User-Agent": "SeaPulse/1.0 (previsioni surf Sardegna)"}
 
 ICON2I_BASE = "https://meteohub.agenziaitaliameteo.it/nwp/ICON-2I_SURFACE_PRESSURE_LEVELS/"
-ICONEU_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib/"
+# Da dicembre 2026 il DWD pubblica qui: <VAR>/r/<corsa ISO>/s/PT<ore>H00M.grib2, GRIB2
+# non più compressi in bz2 e sulla griglia triangolare nativa (IconSampler). Il vecchio /weather/nwp/icon-eu/grib/ risponde 404.
+ICONEU_BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/"
 # Copie ufficiali degli stessi dati (Google, AWS) + sito ECMWF: con gli IP
 # condivisi di GitHub Actions e all'uscita di ogni corsa i server limitano
 # (429 / 503 "Slow Down"), quindi per ogni file si prova la copia successiva.
@@ -50,19 +54,20 @@ ECMWF_MIRRORS = (
 
 def get_ecmwf(path, headers=None):
     """`path` relativo alla radice dei dati ECMWF, dalla prima copia che risponde."""
-    last = None
+    errors = []
     for root in ECMWF_MIRRORS:
         try:
             data = get(root + path, headers=headers, attempts=3)
             time.sleep(0.2)  # niente raffiche: una richiesta alla volta, con calma
             return data
         except Exception as e:  # noqa: BLE001 — si passa alla copia dopo
-            last = e
-    raise last
+            errors.append(f"{root.split('/')[2]}: {type(e).__name__}: {e}")
+    raise RuntimeError(f"nessuna copia ECMWF risponde per {path} ({'; '.join(errors)})")
+
 
 # nome variabile nostro -> nome nelle tre fonti
 ICON2I_VARS = {"u": "U_10M", "v": "V_10M", "cloud": "CLCT", "precip_acc": "TOT_PREC", "temp_k": "T_2M", "ww": "WW"}
-ICONEU_VARS = {"u": "u_10m", "v": "v_10m", "cloud": "clct", "precip_acc": "tot_prec", "temp_k": "t_2m", "ww": "ww"}
+ICONEU_VARS = {"u": "U_10M", "v": "V_10M", "cloud": "CLCT", "precip_acc": "TOT_PREC", "temp_k": "T_2M", "ww": "WW"}
 ECMWF_VARS = {"u": "10u", "v": "10v", "cloud_frac": "tcc", "precip_acc_m": "tp", "temp_k": "2t"}
 
 
@@ -84,7 +89,8 @@ def get(url, headers=None, timeout=300, attempts=6, deadline=None):
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
                 raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
+        except (OSError, http.client.HTTPException):
+            # rete giù, connessione chiusa, tempo scaduto o risposta tagliata a metà
             if attempt == attempts - 1 or (deadline is not None and time.monotonic() >= deadline):
                 raise
         time.sleep(min(60, 2 ** attempt * 2, remaining()))
@@ -99,7 +105,9 @@ def exists(url):
 
 
 def links(url, deadline=None):
-    return re.findall(r'href="([^"]+)"', get(url, deadline=deadline).decode("utf-8", "replace"))
+    # il DWD scrive i due punti dell'ora come %3A ("2026-12-30T06%3A00/")
+    page = get(url, deadline=deadline).decode("utf-8", "replace")
+    return [urllib.parse.unquote(l) for l in re.findall(r'href="([^"]+)"', page)]
 
 
 # ---------------------------------------------------------------- griglie GRIB
@@ -144,6 +152,41 @@ class Sampler:
             c, d = values[i00 + ni], values[i00 + ni + 1]
             out[k] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
         return out
+
+
+class IconSampler:
+    """Griglia triangolare nativa di ICON (~6,5 km tra i centri): le coordinate delle celle
+    non sono nel file dei dati ma nei file CLAT e CLON della stessa corsa. Il campione è la
+    media delle 3 celle più vicine, pesata con l'inverso della distanza (`nearest`: solo la
+    più vicina). Oltre MAX_KM dalla cella più vicina si è fuori dal dominio: NaN."""
+
+    MAX_KM = 10
+
+    def __init__(self, lats, lngs, grid_uuid, points):
+        self.grid_uuid = grid_uuid
+        self.idx = np.zeros((len(points), 3), dtype=int)
+        self.weights = np.zeros((len(points), 3))
+        self.inside = np.zeros(len(points), dtype=bool)
+        for k, p in enumerate(points):
+            near = np.flatnonzero((np.abs(lats - p["lat"]) < 0.3) & (np.abs(lngs - p["lng"]) < 0.4))
+            if len(near) < 3:
+                continue
+            km = 111.2 * np.hypot(lats[near] - p["lat"], (lngs[near] - p["lng"]) * math.cos(math.radians(p["lat"])))
+            closest = np.argsort(km)[:3]
+            self.inside[k] = km[closest[0]] <= self.MAX_KM
+            self.idx[k] = near[closest]
+            inverse = 1 / np.maximum(km[closest], 0.01)
+            self.weights[k] = inverse / inverse.sum()
+
+    def check_grid(self, h):
+        """Il DWD può cambiare griglia: numeri di un'altra griglia finirebbero nel posto sbagliato."""
+        uuid = eccodes.codes_get(h, "uuidOfHGrid")
+        if uuid != self.grid_uuid:
+            raise RuntimeError(f"ICON-EU: dati sulla griglia {uuid}, coordinate della griglia {self.grid_uuid}")
+
+    def sample(self, values, nearest=False):
+        out = values[self.idx[:, 0]] if nearest else (values[self.idx] * self.weights).sum(axis=1)
+        return np.where(self.inside, out, np.nan)
 
 
 def iter_messages(data):
@@ -200,6 +243,46 @@ WIND_VARS = ("u", "v")
 # e semafori. Oltre questo limite ICON-EU cade come qualunque fonte guasta: la
 # segnala attempt(), ECMWF copre le sue ore. Decisione dell'autore (02/11/2026).
 ICONEU_BUDGET_S = 10 * 60
+# File ICON-EU scaricati insieme (circa 200 a giro, da 1 MB): pochi, per non farsi limitare
+ICONEU_PARALLEL = 4
+
+
+ICONEU_LAST_STEP = 120
+
+
+def iconeu_dir(name, run_t):
+    return f"{ICONEU_BASE}{name}/r/{run_t:%Y-%m-%dT%H:%M}/s/"
+
+
+def iconeu_file(step):
+    return f"PT{step:03d}H00M.grib2"
+
+
+def iconeu_sampler(points, run_t, deadline=None):
+    """Campionatore con le coordinate delle celle (CLAT, CLON: gradi, fisse) della corsa."""
+    coords, uuids = {}, set()
+    for name in ("CLAT", "CLON"):
+        for h, _ in iter_messages(get(f"{iconeu_dir(name, run_t)}{iconeu_file(0)}", deadline=deadline)):
+            coords[name] = eccodes.codes_get_values(h)
+            uuids.add(eccodes.codes_get(h, "uuidOfHGrid"))
+    if len(uuids) != 1:
+        raise RuntimeError(f"ICON-EU: CLAT e CLON su griglie diverse {uuids}")
+    return IconSampler(coords["CLAT"], coords["CLON"], uuids.pop(), points)
+
+
+def latest_iconeu_run(deadline=None):
+    """Ultima corsa "YYYYMMDDHH" con l'ultimo passo (120 h) già pubblicato per TUTTE le variabili.
+    Le corse delle 03, 09, 15 e 21 si fermano a 51 h: non bastano e si saltano da sole."""
+    runs = sorted({m for l in links(f"{ICONEU_BASE}{ICONEU_VARS['ww']}/r/", deadline)
+                   for m in re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", l)}, reverse=True)
+    last = iconeu_file(ICONEU_LAST_STEP)
+    for run in runs:
+        run_t = datetime.strptime(run, "%Y-%m-%dT%H:%M")
+        if run_t.hour % 6 != 0:
+            continue
+        if all(any(l.endswith(last) for l in links(iconeu_dir(name, run_t), deadline)) for name in ICONEU_VARS.values()):
+            return f"{run_t:%Y%m%d%H}"
+    raise RuntimeError("Nessuna corsa ICON-EU completa")
 
 
 def iconeu(points, after, wind_after):
@@ -207,30 +290,28 @@ def iconeu(points, after, wind_after):
     vento (confronto tra modelli) anche quelli DOPO `wind_after`.
     Tutto entro ICONEU_BUDGET_S, altrimenti TimeoutError."""
     deadline = time.monotonic() + ICONEU_BUDGET_S
-    best = None
-    for hh in ("21", "18", "15", "12", "09", "06", "03", "00"):
-        names = [l for l in links(f"{ICONEU_BASE}{hh}/ww/", deadline) if l.endswith("_120_WW.grib2.bz2")]
-        if names:
-            run = re.search(r"_(\d{10})_120_", names[0]).group(1)
-            if best is None or run > best:
-                best = run
-    if best is None:
-        raise RuntimeError("Nessuna corsa ICON-EU completa")
+    best = latest_iconeu_run(deadline)
     run_t = datetime.strptime(best, "%Y%m%d%H").replace(tzinfo=timezone.utc)
-    every = list(range(0, 79)) + list(range(81, 121, 3))
+    every = list(range(0, 79)) + list(range(81, ICONEU_LAST_STEP + 1, 3))
     steps = [s for s in every if run_t + timedelta(hours=s) > after]
     # per la pioggia accumulata serve anche il passo precedente al primo usato
     all_steps = sorted(set(steps) | {max(0, (steps[0] - (1 if steps[0] <= 78 else 3)))}) if steps else []
     # per il confronto basta un passo ogni 3 ore (come ECMWF), le ore in mezzo si
     # interpolano: scaricarle tutte triplicava il tempo del passo (decisione dell'autore 24/10)
     wind_steps = sorted(set(all_steps) | {s for s in every if s % 3 == 0 and run_t + timedelta(hours=s) > wind_after})
-    out, sampler = {v: {} for v in ICONEU_VARS}, None
-    for var, name in ICONEU_VARS.items():
-        for s in wind_steps if var in WIND_VARS else all_steps:
-            url = f"{ICONEU_BASE}{best[8:]}/{name}/icon-eu_europe_regular-lat-lon_single-level_{best}_{s:03d}_{name.upper()}.grib2.bz2"
-            for h, valid in iter_messages(bz2.decompress(get(url, deadline=deadline))):
-                sampler = sampler or Sampler(h, points)
+    out, sampler = {v: {} for v in ICONEU_VARS}, iconeu_sampler(points, run_t, deadline)
+    print(f"ICON-EU: {int(sampler.inside.sum())} punti su {len(points)} dentro il dominio del modello")
+    wanted = [(var, f"{iconeu_dir(name, run_t)}{iconeu_file(s)}")
+              for var, name in ICONEU_VARS.items() for s in (wind_steps if var in WIND_VARS else all_steps)]
+    pool = ThreadPoolExecutor(ICONEU_PARALLEL)
+    try:
+        files = pool.map(lambda url: get(url, deadline=deadline), [url for _, url in wanted])
+        for (var, _), data in zip(wanted, files):
+            for h, valid in iter_messages(data):
+                sampler.check_grid(h)
                 out[var][valid] = sampler.sample(eccodes.codes_get_values(h), nearest=(var == "ww"))
+    finally:
+        pool.shutdown(cancel_futures=True)  # un file perso fa cadere la fonte: inutile scaricare gli altri
     return best, out
 
 
@@ -286,7 +367,7 @@ def attempt(name, fn, empty_vars):
         print(f"{name}: corsa {run} in {time.monotonic() - start:.0f} s")
         return run, data, None
     except Exception as e:  # noqa: BLE001 — qualunque guasto di una fonte non deve fermare le altre
-        print(f"ATTENZIONE: fonte {name} non disponibile ({type(e).__name__}: {e}), si va avanti con le altre")
+        print(f"::warning::fonte {name} non disponibile ({type(e).__name__}: {e}), si va avanti con le altre")
         return None, {v: {} for v in empty_vars}, f"{type(e).__name__}: {e}"
 
 
