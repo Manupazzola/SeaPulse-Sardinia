@@ -81,6 +81,10 @@ export const en: Messages = {
   "confidence.disagree": "Uncertain forecast: the weather models disagree",
   "confidence.singleFar": "Uncertain forecast: a single model, and the further ahead you look the more it can change",
   "confidence.singleNear": "Only one model available: reliability based on distance",
+  "confidence.agreePartial": "{count} models out of {total} agree: {names} did not arrive",
+  "confidence.disagreeMissing": "Uncertain forecast: the weather models disagree and {names} did not arrive",
+  "confidence.singleMissing": "Uncertain forecast: a single model, {names} did not arrive",
+  "confidence.none": "No wind model for this hour: {names} did not arrive",
 
   // Data freshness
   "freshness.moment": "{day} at {time}",

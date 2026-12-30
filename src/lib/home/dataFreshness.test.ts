@@ -42,13 +42,14 @@ describe("dataFreshness", () => {
     expect(dataFreshness({ ...base, generatedAt: undefined }, at("2026-10-21T20:00:00Z")).updatedAgo).toBeNull();
   });
 
-  it("l'avviso non scatta a una distanza normale tra due giri (14,6 h)", () => {
-    expect(dataFreshness(base, at("2026-10-21T13:43:00Z") + 14.6 * 3_600_000).staleNotice).toBeNull();
+  it("l'avviso non scatta a una distanza normale tra due giri (13,8 h: turno coperto dal secondo tentativo)", () => {
+    expect(dataFreshness(base, at("2026-10-21T13:43:00Z") + 13.8 * 3_600_000).staleNotice).toBeNull();
+    expect(dataFreshness(base, at("2026-10-21T13:43:00Z") + 14.1 * 3_600_000).staleNotice).toContain("Dati non aggiornati da 14 ore");
   });
 
   it("oltre la soglia scatta con le ore trascorse", () => {
     const n = dataFreshness(base, at("2026-10-21T13:43:00Z") + STALE_AFTER_MS + 4 * 3_600_000).staleNotice!;
-    expect(n).toContain("Dati non aggiornati da 20 ore");
+    expect(n).toContain("Dati non aggiornati da 18 ore");
     expect(n).toContain("21/10 alle 15:43");
   });
 

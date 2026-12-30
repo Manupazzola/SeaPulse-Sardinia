@@ -7,9 +7,11 @@ import { modelFallbackNotice, type ModelStatus } from "./modelFallback";
 export type ModelStatusInfo = DataFreshness & {
   /** Avviso di ripiego dei modelli meteo (null = tutto regolare). */
   fallbackNotice: string | null;
+  /** Modelli meteo caduti nell'ultimo giro (per l'indice di accordo). */
+  degraded: ModelStatus["degraded"];
 };
 
-const NO_INFO: ModelStatusInfo = { bulletin: null, processed: null, staleNotice: null, updatedAgo: null, fallbackNotice: null };
+const NO_INFO: ModelStatusInfo = { bulletin: null, processed: null, staleNotice: null, updatedAgo: null, fallbackNotice: null, degraded: [] };
 /** L'età si ricalcola ogni 5 minuti: una scheda lasciata aperta può diventare "non aggiornata". */
 const TICK_MS = 5 * 60 * 1000;
 
@@ -40,5 +42,5 @@ export function useModelStatus(): ModelStatusInfo {
   const freshness = dataFreshness(status, now);
   // con la pipeline ferma l'avviso di ripiego sarebbe vecchio: vale solo quello di freschezza
   const fallbackNotice = freshness.staleNotice ? null : modelFallbackNotice(status.degraded);
-  return { ...freshness, fallbackNotice };
+  return { ...freshness, fallbackNotice, degraded: status.degraded ?? [] };
 }

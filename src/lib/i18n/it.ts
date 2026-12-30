@@ -84,6 +84,10 @@ export const it = {
   "confidence.disagree": "Previsione incerta: i modelli meteo non concordano",
   "confidence.singleFar": "Previsione incerta: un solo modello, e più lontano guardi più può cambiare",
   "confidence.singleNear": "Un solo modello disponibile: affidabilità in base alla distanza",
+  "confidence.agreePartial": "Concordano {count} modelli su {total}: {names} non è arrivato",
+  "confidence.disagreeMissing": "Previsione incerta: i modelli meteo non concordano e {names} non è arrivato",
+  "confidence.singleMissing": "Previsione incerta: un solo modello, {names} non è arrivato",
+  "confidence.none": "Nessun modello del vento per quest'ora: {names} non è arrivato",
 
   // Freschezza dei dati
   "freshness.moment": "{day} alle {time}",

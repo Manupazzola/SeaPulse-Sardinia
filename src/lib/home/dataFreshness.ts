@@ -3,13 +3,13 @@ import type { ModelStatus } from "./modelFallback";
 import { intlLocale, t } from "@/lib/i18n/t";
 
 /**
- * Oltre quest'età dall'ultimo giro della pipeline i dati sono "non aggiornati".
- * 16 h = 12 h del dead man's switch (src/lib/pipeline/healthCheck.ts) + 4 h di
- * tolleranza: i giri programmati di GitHub Actions partono con ore di ritardo
- * (osservati distanze di 9,5–14,6 h tra due giri) e con 12 h l'avviso scatterebbe
- * a pipeline sana. Solo informativo: non cambia semafori né finestre migliori.
+ * Oltre quest'età dall'ultimo giro buono i dati sono "non aggiornati".
+ * 14 h = 12 h tra un turno e l'altro + 2 h, il tempo di un secondo tentativo (la sveglia
+ * richiama 90 minuti dopo) e del giro stesso: se scatta, un turno è saltato davvero.
+ * Era 16 h finché i giri dipendevano dal solo cron di GitHub, in ritardo di ore.
+ * Solo informativo: non cambia semafori né finestre migliori.
  */
-export const STALE_AFTER_MS = 16 * 60 * 60 * 1000;
+export const STALE_AFTER_MS = 14 * 60 * 60 * 1000;
 
 const SOURCE_ORDER = ["icon2i", "iconeu", "ecmwf"] as const;
 const SOURCE_NAMES: Record<(typeof SOURCE_ORDER)[number], string> = {

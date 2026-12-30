@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { modelFallbackNotice } from "./modelFallback";
+import { missingModels, modelFallbackNotice } from "./modelFallback";
+
+describe("missingModels", () => {
+  it("conta un modello caduto solo nelle ore che avrebbe coperto", () => {
+    expect(missingModels(["iconeu"], 10)).toEqual({ names: ["ICON-EU"], left: 2 });
+    expect(missingModels(["iconeu"], 100)).toEqual({ names: ["ICON-EU"], left: 1 });
+    expect(missingModels(["iconeu"], 150)).toEqual({ names: [], left: 1 });
+    expect(missingModels(["ecmwf"], 150)).toEqual({ names: ["ECMWF"], left: 0 });
+  });
+  it("niente di caduto o stato non noto: nessun modello mancante", () => {
+    expect(missingModels([], 10).names).toEqual([]);
+    expect(missingModels(undefined, 10).names).toEqual([]);
+  });
+});
 
 describe("modelFallbackNotice", () => {
   it("nessun avviso se tutte le fonti sono regolari o l'informazione manca", () => {

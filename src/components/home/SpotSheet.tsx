@@ -32,6 +32,7 @@ import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
+import { missingModels } from "@/lib/home/modelFallback";
 import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
 import { useOfflineNotice } from "@/lib/home/useOnline";
 import { RiskDot } from "@/components/ui/RiskDot";
@@ -414,11 +415,12 @@ export function SpotSheet({
             <WithInfo term="accordo">
               {(infoButton) => (
                 <p className="mt-1 flex items-center gap-1.5 text-caption leading-snug text-ink-2">
-                  {forecastConfidence(data.agreement.wind, data.reliability).text}
+                  {forecastConfidence(data.agreement.wind, data.reliability, missingModels(modelStatus.degraded, hourOffset)).text}
                   {infoButton}
                 </p>
               )}
             </WithInfo>
+            {modelStatus.updatedAgo && <p className="mt-1 tabular text-label text-ink-3">{modelStatus.updatedAgo}</p>}
           </Card>
 
           {data.thunder && <ThunderAlertCard alert={data.thunder} hourOffset={hourOffset} />}
@@ -535,7 +537,6 @@ export function SpotSheet({
           )}
 
           <div className="border-t border-line pt-3">
-            {modelStatus.updatedAgo && <p className="tabular text-label text-ink-3">{modelStatus.updatedAgo}</p>}
             {/* Avvertenza (18/12/2026): il semaforo è una stima, la decisione resta di chi entra in acqua */}
             <p className="mt-2 text-label leading-snug text-ink-2">
               {t("sheet.legal.safety")}{" "}

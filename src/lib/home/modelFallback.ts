@@ -16,6 +16,19 @@ const MODELS: Record<WeatherSource, { name: string; role: string }> = {
   ecmwf: { name: "ECMWF", role: "le ore oltre le 120" },
 };
 
+/** Ore da adesso che ogni modello copre, più o meno (le corse hanno già qualche ora). */
+const HORIZON_HOURS: Record<WeatherSource, number> = { icon2i: 72, iconeu: 120, ecmwf: Infinity };
+
+/** Modelli caduti nell'ultimo giro che a quest'ora ci sarebbero stati, e quanti ne restano. */
+export function missingModels(
+  degraded: readonly WeatherSource[] | undefined,
+  hourOffset: number,
+): { names: string[]; left: number } {
+  const expected = (Object.keys(MODELS) as WeatherSource[]).filter((s) => hourOffset <= HORIZON_HOURS[s]);
+  const missing = expected.filter((s) => degraded?.includes(s));
+  return { names: missing.map((s) => MODELS[s].name), left: expected.length - missing.length };
+}
+
 /**
  * Avviso da mostrare quando una fonte meteo è caduta e ha preso il suo posto
  * un altro modello. Mai silenzioso: se non c'è ripiego il testo dice che
