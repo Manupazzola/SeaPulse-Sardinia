@@ -138,9 +138,9 @@ export default function PrivacyPage() {
           retention="le coordinate non vengono conservate."
         />
         <DataItem
-          title="Centrare la mappa su di te"
-          what="se lo consenti, la mappa si centra sul tuo tratto di costa."
-          why="farti trovare subito gli spot vicini."
+          title="Centrare la mappa su di te e tempi di guida"
+          what="se lo consenti, la mappa si centra sul tuo tratto di costa e “Dove vado?” stima quanto dista ogni spot in auto. Il conto si fa nel tuo dispositivo, con una tabella uguale per tutti."
+          why="farti trovare subito gli spot vicini e dirti a che ora arriveresti."
           basis="il tuo consenso, dato con il permesso di posizione del browser (art. 6.1.a GDPR)."
           retention="la posizione resta nel tuo dispositivo: non viene inviata né salvata da noi."
         />

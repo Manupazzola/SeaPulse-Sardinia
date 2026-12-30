@@ -138,7 +138,7 @@ export const SOURCE_GROUPS: { title: string; sources: SourceCredit[] }[] = [
       },
       {
         name: "OpenStreetMap",
-        use: "Nomi di città, paesi e mari; linea di costa attorno alla Sardegna.",
+        use: "Nomi di città, paesi e mari; linea di costa attorno alla Sardegna; strade per i tempi di guida, calcolati da noi con Valhalla.",
         attribution: "© OpenStreetMap contributors",
         license: "ODbL",
         licenseUrl: "https://www.openstreetmap.org/copyright",
