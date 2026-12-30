@@ -81,20 +81,29 @@ jobs:
         env:
           COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
           COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
+      # Prima di scrivere: dati non validi ⇒ allarme, stop, e resta in linea l'ultimo giro buono.
+      - name: Controllo dati
+        id: check
+        run: npx tsx scripts/forecast/healthcheck.mts prima weather.json marine.json
+        env:
+          HEALTHCHECKS_PING_URL: ${{ env.TARGET == 'prod' && secrets.HEALTHCHECKS_PING_URL || '' }}
       - name: Motore + griglie mappa
         id: engine
         run: npx tsx scripts/forecast/run.mts weather.json marine.json
         env:
           NODE_OPTIONS: --conditions=react-server
 
-      # Dead man's switch (healthchecks.io): il ping parte solo se i dati passano il controllo
-      # di validità. Se non arriva entro periodo + margine, healthchecks.io manda una mail.
+      # Dead man's switch (healthchecks.io): il ping parte solo a giro scritto. Se non arriva
+      # entro periodo + margine, healthchecks.io manda una mail. Se il giro è degradato (manca
+      # un modello) parte l'allarme: regole in scripts/forecast/healthcheck.mts.
       # Solo su prod: un giro su dev non deve far credere che la produzione sia viva.
-      - name: Controllo dati e ping healthchecks.io
+      - name: Ping healthchecks.io
         if: env.TARGET == 'prod'
-        run: npx tsx scripts/forecast/healthcheck.mts weather.json marine.json
+        run: npx tsx scripts/forecast/healthcheck.mts dopo weather.json marine.json
         env:
           HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+          # facoltativo: secondo controllo solo per i giri degradati
+          HEALTHCHECKS_DEGRADED_PING_URL: ${{ secrets.HEALTHCHECKS_DEGRADED_PING_URL }}
       # Riepilogo giornaliero per spot (spot_daily_summary) dei giorni più vecchi di 2 giorni
       # interi, poi cancellazione delle loro righe orarie: scripts/forecast/prune.mts.
       # Dopo il ping: se fallisce, il giro diventa rosso (mail di GitHub) ma i dati del giro
@@ -129,7 +138,15 @@ jobs:
 
       # Giro fallito prima del controllo: avviso subito invece di aspettare la scadenza.
       - name: Segnala il fallimento a healthchecks.io
-        if: failure() && env.TARGET == 'prod' && steps.prune.outcome != 'failure'
+        if: failure() && env.TARGET == 'prod' && steps.prune.outcome != 'failure' && steps.check.outcome != 'failure'
         run: curl -fsS -m 15 --retry 3 -X POST "$HEALTHCHECKS_PING_URL/fail" || true
         env:
           HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+
+      # Ultimo di proposito: i dati sono già pubblicati, ma un giro senza un modello non deve
+      # sembrare riuscito. Rosso nell'elenco dei giri (e mail di GitHub).
+      - name: Giro degradato
+        if: ${{ !cancelled() && steps.check.outputs.degraded == 'true' && steps.engine.outcome == 'success' }}
+        run: |
+          echo "::error title=Giro DEGRADATO::Dati pubblicati ma incompleti: vedi gli avvisi del passo «Controllo dati»."
+          exit 1

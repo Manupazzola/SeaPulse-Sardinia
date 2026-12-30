@@ -32,6 +32,21 @@ describe("checkPipelineHealth", () => {
     expect(r.warnings.join()).toMatch(/icon2i/);
   });
 
+  it("modello presente ma fermo a una corsa vecchia: degradato, non regolare", () => {
+    const w = weather({ runs: { icon2i: "2026101700", iconeu: "2026101500", ecmwf: "2026101700" } });
+    const r = checkPipelineHealth(w, marine(), NOW);
+    expect(r.ok).toBe(true);
+    expect(r.warnings).toEqual(["fonte meteo iconeu ferma alla corsa 2026101500"]);
+  });
+
+  it("temperatura dell'acqua caduta e dataset in ritiro: degradato", () => {
+    const m = marine({ degraded: ["temperatura"], notices: ["Copernicus ritira X"] });
+    m.points["cell:1"].seaTemperatureC = fill(null);
+    const r = checkPipelineHealth(weather(), m, NOW);
+    expect(r.ok).toBe(true);
+    expect(r.warnings).toEqual(["mare senza temperatura dell'acqua (Copernicus)", "Copernicus ritira X"]);
+  });
+
   it("bollettino vecchio", () => {
     const w = weather({ runs: { icon2i: "2026101500", iconeu: "2026101500", ecmwf: "2026101500" } });
     expect(checkPipelineHealth(w, marine(), NOW).problems.join()).toMatch(/vecchio/);

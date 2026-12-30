@@ -22,8 +22,19 @@ export const HEALTH_LIMITS = {
   seaTemperatureC: [5, 35],
 } as const;
 
-/** `warnings`: dati validi ma di riserva (una fonte è caduta); non fermano il ping, vanno però sempre mostrati. */
+/**
+ * `problems`: giro da buttare, non si scrive niente e resta in linea l'ultimo giro buono.
+ * `warnings`: giro DEGRADATO, dati validi ma incompleti o di riserva: si pubblicano, e vanno
+ * sempre segnalati (log, allarme, interfaccia).
+ */
 export type HealthResult = { ok: boolean; problems: string[]; warnings: string[] };
+
+const MARINE_PARTS: Record<string, string> = {
+  correnti: "correnti (Copernicus)",
+  temperatura: "temperatura dell'acqua (Copernicus)",
+  wam: "ECMWF WAM (accordo sulle onde)",
+  mappa: "onde dell'area larga della mappa (Copernicus)",
+};
 
 /** "YYYYMMDDHH" (formato delle corse in pipeline/weather.py) → ms UTC, NaN se non valido. */
 function runToMs(run: string | undefined): number {
@@ -103,5 +114,11 @@ export function checkPipelineHealth(weather: PipelineWeather, marine: PipelineMa
   count("temperatura del mare (°C)", badSea);
 
   const warnings = (weather.degraded ?? []).map((s) => `fonte meteo ${s} caduta: dati di riserva da altri modelli`);
+  // una fonte che risponde ma con una corsa vecchia non è "tutto regolare"
+  for (const [source, run] of Object.entries(weather.runs ?? {})) {
+    if (now.getTime() - runToMs(run ?? undefined) > L.maxRunAgeHours * 3_600_000) warnings.push(`fonte meteo ${source} ferma alla corsa ${run}`);
+  }
+  for (const part of marine.degraded ?? []) warnings.push(`mare senza ${MARINE_PARTS[part] ?? part}`);
+  warnings.push(...(marine.notices ?? []));
   return { ok: problems.length === 0, problems, warnings };
 }
