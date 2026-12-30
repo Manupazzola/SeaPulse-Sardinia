@@ -10,6 +10,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { assertSafeTarget } from "../lib/supabaseTarget";
+import { retryingFetch } from "../../src/lib/pipeline/retry";
 import {
   pruneCutoff,
   summarizeDays,
@@ -31,6 +32,7 @@ const dryRun = process.argv.includes("--dry-run");
 assertSafeTarget();
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: retryingFetch() },
 });
 
 const cutoff = pruneCutoff().toISOString();

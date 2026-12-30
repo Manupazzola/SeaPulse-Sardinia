@@ -16,6 +16,7 @@
 import { readFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
 import { assertSafeTarget } from "../lib/supabaseTarget";
+import { retryingFetch } from "../../src/lib/pipeline/retry";
 import type { PipelineMarine } from "../../src/lib/pipeline/openDataMarine";
 import type { PipelineWeather } from "../../src/lib/pipeline/openDataWeather";
 import {
@@ -41,6 +42,7 @@ const raw = JSON.parse(readFileSync(obsPath, "utf8")) as RawObservations & { err
 assertSafeTarget();
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: retryingFetch() },
 });
 const BUCKET = "verification";
 const bucket = () => supabase.storage.from(BUCKET);
