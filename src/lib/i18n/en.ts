@@ -292,6 +292,7 @@ export const en: Messages = {
   "sheet.hourly": "Hourly detail",
   "sheet.hourly.hint": "hour by hour",
   "cams.title": "Nearby cams",
+  "cams.short": "Cam",
   "cams.owner": "Webcam by {owner}",
   "cams.distance": "{km} km away",
   "cams.direct": "at the spot",

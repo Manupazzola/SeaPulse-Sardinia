@@ -304,6 +304,7 @@ export const it = {
   "sheet.hourly": "Dettaglio orario",
   "sheet.hourly.hint": "ora per ora",
   "cams.title": "Cam nelle vicinanze",
+  "cams.short": "Cam",
   "cams.owner": "Webcam di {owner}",
   "cams.distance": "a {km} km",
   "cams.direct": "sullo spot",

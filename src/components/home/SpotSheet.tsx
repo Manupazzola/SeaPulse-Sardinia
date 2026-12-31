@@ -32,7 +32,7 @@ import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
-import { SpotWebcamsEntry, WebcamsView } from "./SpotWebcams";
+import { SpotWebcamsButton, WebcamsView } from "./SpotWebcams";
 import { useSpotWebcams } from "@/lib/home/useSpotWebcams";
 import { missingModels } from "@/lib/home/modelFallback";
 import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
@@ -224,6 +224,7 @@ export function SpotSheet({
           <p className="mt-0.5 type-eyebrow text-ink-3">{t("sheet.kind.surf")}</p>
         </div>
         <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+          <SpotWebcamsButton webcams={webcams} onOpen={() => setView("webcams")} />
           <FavoriteStar favorite={favorite} onLoginRequest={onLoginRequest} />
           <button
             type="button"
@@ -525,7 +526,6 @@ export function SpotSheet({
               />
             )}
             <SheetNavRow label={t("sheet.hourly")} hint={t("sheet.hourly.hint")} onClick={() => setView("hourly")} />
-            <SpotWebcamsEntry webcams={webcams} onOpenList={() => setView("webcams")} />
           </div>
 
           {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}

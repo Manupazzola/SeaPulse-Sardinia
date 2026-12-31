@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SpotWebcam } from "@/lib/home/useSpotWebcams";
 import { Tag } from "@/components/ui/Chip";
 import { t } from "@/lib/i18n/t";
-import { NAV_ROW_CLASS, SheetHeader, SheetNavRow, SheetShell } from "./SheetUi";
+import { SheetHeader, SheetShell } from "./SheetUi";
 
 /**
  * "Cam nelle vicinanze": SOLO link alla pagina del gestore, in una nuova scheda. Mai
@@ -48,23 +48,37 @@ function CamDetails({ cam }: { cam: SpotWebcam }) {
 
 const ExternalNotice = () => <p className="text-label leading-snug text-ink-3">{t("cams.external")}</p>;
 
-/** Nella scheda: una cam = link diretto, più cam = apre l'elenco, nessuna = niente. */
-export function SpotWebcamsEntry({ webcams, onOpenList }: { webcams: SpotWebcam[]; onOpenList: () => void }) {
-  if (webcams.length === 0) return null;
-  if (webcams.length > 1) return <SheetNavRow label={t("cams.title")} onClick={onOpenList} />;
-  const [cam] = webcams;
+/** Una webcam da scrivania: obiettivo tondo su un piedino. */
+function WebcamIcon() {
   return (
-    <div className="flex flex-col gap-1.5">
-      <ExternalLink url={cam.url} className={NAV_ROW_CLASS}>
-        <span className="text-small font-medium text-ink">{t("cams.title")}</span>
-        <ExternalIcon />
-      </ExternalLink>
-      <div className="flex flex-col gap-1 px-3">
-        <span className="text-caption font-medium text-ink">{cam.name}</span>
-        <CamDetails cam={cam} />
-        <ExternalNotice />
-      </div>
-    </div>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="10" cy="8" r="6" />
+        <circle cx="10" cy="8" r="2.25" />
+        <path d="M10 14v3M6.5 17.5h7" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Tasto quadrato in cima alla scheda, accanto alla stella; senza cam non c'è. Apre sempre
+ * l'elenco, anche con una cam sola: proprietario, distanza e "non inquadra questo spot" si
+ * leggono prima di uscire da SeaPulse.
+ */
+export function SpotWebcamsButton({ webcams, onOpen }: { webcams: SpotWebcam[]; onOpen: () => void }) {
+  if (webcams.length === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t("cams.title")}
+      title={t("cams.title")}
+      className="mr-1.5 flex h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-line-strong bg-card text-accent transition-colors hover:border-accent hover:bg-card-2"
+    >
+      <WebcamIcon />
+      <span className="text-micro font-semibold leading-none text-ink-2">{t("cams.short")}</span>
+    </button>
   );
 }
 
