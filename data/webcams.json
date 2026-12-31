@@ -29,8 +29,8 @@
     {"codice": "shambala-porto-pino", "nome": "Webcam Porto Pino – Shambala Villa", "proprietario": "Sud Sardegna Stay (ABL Management S.r.l.)", "url": "https://sudsardegnastay.com/webcam-sardegna/porto-pino/", "lat": 38.9695, "lng": 8.5919, "tipo": "video_live", "frequenza": "continuo", "categoria": "link esterno", "note_legali": "Letto: la privacy dichiara persone non riconoscibili; nulla su link o embed. Presunto: link esterno ammesso. Inquadra anche case e parcheggi.", "termini_url": "https://sudsardegnastay.com/privacy/", "verificato_il": "2026-12-30"}
   ],
   "collegamenti": [
-    {"spot": "Badesi", "codice_spot": "badesi", "webcam": "pan-marinedda", "distanza_km": 2.4, "copertura": "vicina indicativa", "nota_mare": "Onde a riva e superficie nella baia accanto; un promontorio copre parte del largo."},
-    {"spot": "Badesi", "codice_spot": "badesi", "webcam": "pan-san-pietro", "distanza_km": 9.3, "copertura": "vicina indicativa", "nota_mare": "Dune e tratto di mare della stessa costa: vento e mare mosso o calmo."},
+    {"spot": "Badesi", "codice_spot": "badesi", "webcam": "pan-marinedda", "distanza_km": 5.2, "copertura": "vicina indicativa", "nota_mare": "Onde a riva e superficie nella baia accanto; un promontorio copre parte del largo."},
+    {"spot": "Badesi", "codice_spot": "badesi", "webcam": "pan-san-pietro", "distanza_km": 6.6, "copertura": "vicina indicativa", "nota_mare": "Dune e tratto di mare della stessa costa: vento e mare mosso o calmo."},
     {"spot": "Bassa Trinita", "codice_spot": "bassa-trinita", "webcam": "pan-porto-pollo-dune", "distanza_km": 8.8, "copertura": "vicina indicativa", "nota_mare": "Vento sulla superficie; la baia è riparata, l'onda appare più piccola."},
     {"spot": "Bassa Trinita", "codice_spot": "bassa-trinita", "webcam": "pan-rena-bianca", "distanza_km": 17.8, "copertura": "vicina indicativa", "nota_mare": "Mare aperto delle Bocche; esposta a nord, lo spot a ovest-nord-ovest."},
     {"spot": "Buggerru", "codice_spot": "buggerru", "webcam": "pan-dido-beach", "distanza_km": 2.7, "copertura": "vicina indicativa", "nota_mare": "Spiaggia lunga: onde e superficie."},

@@ -192,7 +192,8 @@ insert into spots (
   ),
   (
     -- 22/12/2026: guarda a NW (prima 20°); swell da W per NW e N fino a NE (prima N-NE 0-45: azzerava lo swell da NW)
-    'badesi', 'Badesi', 40.995, 8.870, 320,
+    -- 31/12/2026: punto spostato a Li Junchi (prima 40.995, 8.870, davanti a Li Feruli)
+    'badesi', 'Badesi', 40.9744, 8.8523, 320,
     'W-NE', 250, 40, true,
     'sabbia', 'pubblico', 'Correnti forti vicino foce Coghinas',
     false, 'nord', (select id from grid_cells where lat = 41.0 and lng = 8.9)
