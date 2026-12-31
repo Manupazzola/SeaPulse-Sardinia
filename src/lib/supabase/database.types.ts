@@ -956,6 +956,45 @@ export type Database = {
           },
         ]
       }
+      spot_webcams: {
+        Row: {
+          copertura: string
+          distanza_km: number
+          nota_mare: string
+          spot_id: number
+          webcam_id: number
+        }
+        Insert: {
+          copertura: string
+          distanza_km: number
+          nota_mare: string
+          spot_id: number
+          webcam_id: number
+        }
+        Update: {
+          copertura?: string
+          distanza_km?: number
+          nota_mare?: string
+          spot_id?: number
+          webcam_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spot_webcams_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spot_webcams_webcam_id_fkey"
+            columns: ["webcam_id"]
+            isOneToOne: false
+            referencedRelation: "webcams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spots: {
         Row: {
           archived_at: string | null
@@ -1169,6 +1208,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      webcams: {
+        Row: {
+          codice: string
+          frequenza: string
+          id: number
+          lat: number | null
+          lng: number | null
+          nome: string
+          note_legali: string
+          proprietario: string
+          termini_url: string
+          tipo: string
+          updated_at: string
+          url: string
+          verificato_il: string
+        }
+        Insert: {
+          codice: string
+          frequenza: string
+          id?: never
+          lat?: number | null
+          lng?: number | null
+          nome: string
+          note_legali: string
+          proprietario: string
+          termini_url: string
+          tipo: string
+          updated_at?: string
+          url: string
+          verificato_il: string
+        }
+        Update: {
+          codice?: string
+          frequenza?: string
+          id?: never
+          lat?: number | null
+          lng?: number | null
+          nome?: string
+          note_legali?: string
+          proprietario?: string
+          termini_url?: string
+          tipo?: string
+          updated_at?: string
+          url?: string
+          verificato_il?: string
+        }
+        Relationships: []
       }
     }
     Views: {
