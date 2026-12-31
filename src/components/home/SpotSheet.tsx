@@ -32,6 +32,8 @@ import { DATA_CREDITS_SHORT, SOURCES_PATH } from "@/lib/home/credits";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/controller";
 import { ReviewsView, SpotReviewsPreview } from "./SpotReviews";
 import { useSpotReviews } from "@/lib/home/useSpotReviews";
+import { SpotWebcamsEntry, WebcamsView } from "./SpotWebcams";
+import { useSpotWebcams } from "@/lib/home/useSpotWebcams";
 import { missingModels } from "@/lib/home/modelFallback";
 import type { ModelStatusInfo } from "@/lib/home/useModelStatus";
 import { useOfflineNotice } from "@/lib/home/useOnline";
@@ -40,7 +42,7 @@ import { StarIcon } from "@/components/ui/StarIcon";
 import { LoadError, Notice } from "@/components/ui/Notice";
 import { formatFixed, t, tParts, type MessageKey } from "@/lib/i18n/t";
 
-export type SheetView = "main" | "hourly" | "satellite" | "reviews";
+export type SheetView = "main" | "hourly" | "satellite" | "reviews" | "webcams";
 
 /**
  * Se il browser supporta la View Transitions API (Chromium, Safari recenti),
@@ -177,6 +179,8 @@ export function SpotSheet({
   const reviewsPreview = useSpotReviews(spotId, 2);
   const reviewsAll = useSpotReviews(view === "reviews" ? spotId : null, 20);
 
+  const webcams = useSpotWebcams(spotId);
+
   const { data, loading, error } = detail;
 
   if (view === "reviews") {
@@ -194,6 +198,9 @@ export function SpotSheet({
     return (
       <HourlyDetailView spotName={spotName} detail={hourlyDetail} onBack={() => setView("main")} variant={variant} />
     );
+  }
+  if (view === "webcams" && webcams.length > 0) {
+    return <WebcamsView spotName={spotName} webcams={webcams} onBack={() => setView("main")} variant={variant} />;
   }
   if (view === "satellite") {
     return (
@@ -518,6 +525,7 @@ export function SpotSheet({
               />
             )}
             <SheetNavRow label={t("sheet.hourly")} hint={t("sheet.hourly.hint")} onClick={() => setView("hourly")} />
+            <SpotWebcamsEntry webcams={webcams} onOpenList={() => setView("webcams")} />
           </div>
 
           {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}

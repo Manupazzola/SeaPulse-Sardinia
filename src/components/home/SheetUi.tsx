@@ -79,6 +79,10 @@ export function SheetHeader({
   );
 }
 
+/** Aspetto delle righe toccabili della scheda; alte almeno 44 px, comode col pollice. */
+export const NAV_ROW_CLASS =
+  "flex min-h-11 items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-card-2";
+
 /** Riga di navigazione verso un pannello secondario. */
 export function SheetNavRow({
   label,
@@ -93,7 +97,7 @@ export function SheetNavRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-card-2"
+      className={NAV_ROW_CLASS}
     >
       <span className="text-small font-medium text-ink">{label}</span>
       <span className="flex items-center gap-2">
