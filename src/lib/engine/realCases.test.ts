@@ -83,10 +83,10 @@ const portoFerro: SurfSpotConfig = {
   windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE, // quota di partenza per tutti dal 22/12/2026
 };
 
-// 22/12/2026: orientamento 20° → 320° e settore 0–45° → 250°–40° (la spiaggia guarda a NW,
+// 22/12/2026: orientamento 20° → 320° e settore 0–45° → 250°–40° (la spiaggia guarda a NW, 31/12: punto a Li Junchi, 307°.
 // come Li Putzi a 316°). Con il settore N-NE lo swell da NW del 21/12 veniva azzerato.
 const badesi: SurfSpotConfig = {
-  bearingDeg: 320,
+  bearingDeg: 307,
   swellWindowMinDeg: 250,
   swellWindowMaxDeg: 40,
   swellWindowWraps: true,
