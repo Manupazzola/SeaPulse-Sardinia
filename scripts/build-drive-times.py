@@ -37,6 +37,9 @@ NO_ROAD = 255
 # Un punto della griglia più lontano di così da una strada è mare o montagna: nessun valore.
 MAX_SNAP_M = 2500
 BATCH = 50
+# Spot agganciato a una strada scollegata (privata, di servizio): si usa la strada normale più vicina entro
+# questa distanza, da fare a piedi. Oltre, lo spot resta "non raggiungibile in auto": meglio di un tempo falso.
+MAX_WALK_M = 500
 OUT = os.path.join(os.path.dirname(__file__), "..", "public", "drive-times.json")
 AUTO = {"costing": "auto", "costing_options": {"auto": {"exclude_ferries": True, "use_ferry": 0}}}
 
@@ -134,6 +137,13 @@ def main():
     near = snapped(actor, nodes)
     land = [i for i, n in enumerate(near) if n and n[2] <= MAX_SNAP_M]
     targets = [(s["lat"], s["lng"]) for s in spots]
+    probe = matrix(actor, [near[i][:2] for i in land[:: len(land) // BATCH]], targets)
+    for s, spot in enumerate(spots):
+        if np.mean([row[s] is None for row in probe]) > 0.5:
+            street = snapped(actor, [targets[s]])[0]
+            if street and street[2] <= MAX_WALK_M:
+                targets[s] = street[:2]
+                print(f"{spot['slug']}: strada normale a {street[2]:.0f} m", flush=True)
     print(f"{len(spots)} spot pubblici, {len(land)} punti su strada su {len(nodes)}", flush=True)
 
     table = np.full((len(spots), rows * cols), NO_ROAD, dtype=np.uint8)
