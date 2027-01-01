@@ -204,8 +204,12 @@ export default function PrivacyPage() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong className="text-ink">Supabase</strong>: database, account, foto del profilo e invio delle email di
-            servizio; server a Londra (Regno Unito);
+            <strong className="text-ink">Supabase</strong>: database, account e foto del profilo; server a
+            Londra (Regno Unito);
+          </li>
+          <li>
+            <strong className="text-ink">Resend</strong>: spedisce le email di servizio (conferma della registrazione,
+            recupero della password); riceve il tuo indirizzo e il testo dell&apos;email, e li conserva negli Stati Uniti;
           </li>
           <li>
             <strong className="text-ink">Vercel</strong>: ospita il sito; le funzioni del server girano a Londra;
@@ -216,7 +220,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="text-ink">Cloudflare</strong> e <strong className="text-ink">OpenFreeMap</strong>: servono
-            le foto e le scritte della mappa al tuo browser;
+            le foto e le scritte della mappa al tuo browser; Cloudflare inoltra anche le email che ci scrivi alla nostra
+            casella, che è su Gmail (Google);
           </li>
           <li>
             <strong className="text-ink">Umami</strong> (statistiche) e <strong className="text-ink">Sentry</strong>{" "}

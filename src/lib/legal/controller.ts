@@ -4,18 +4,19 @@
  * finché i campi sono vuoti le pagine mostrano un segnaposto evidente in locale
  * e la build di produzione si ferma (mai un'informativa senza titolare online).
  *
- * L'email finisce nel sorgente pubblico (repo vetrina): meglio un indirizzo del
- * progetto che quello personale.
+ * L'email finisce nel sorgente pubblico (repo vetrina): solo l'indirizzo del
+ * progetto, mai quello personale. È un inoltro (docs/email-setup.md): se smette
+ * di ricevere, le richieste GDPR vanno perse.
  */
 export type LegalContact = { name: string; email: string };
 
 export const LEGAL_CONTACT: LegalContact = {
   name: "Emanuele Pazzola",
-  email: "emanuelepazzola02@gmail.com",
+  email: "privacy@seapulse.it",
 };
 
 /** Data dell'ultima modifica sostanziale di informativa e avvertenze (ora italiana). */
-export const LEGAL_UPDATED_AT = "18 dicembre 2026";
+export const LEGAL_UPDATED_AT = "1 gennaio 2027";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/avvertenze";
