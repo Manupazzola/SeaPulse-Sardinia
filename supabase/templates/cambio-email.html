@@ -19,7 +19,8 @@
             <tr>
               <td style="font-size:15px;line-height:1.5;padding-bottom:24px;">
                 Hai chiesto di usare {{ .NewEmail }} per il tuo account SeaPulse al posto di {{ .Email }}.
-                Tocca il pulsante per confermare.
+                Tocca il pulsante per confermare. Se ricevi questa email su entrambi gli indirizzi,
+                conferma da tutti e due.
               </td>
             </tr>
             <tr>
@@ -31,8 +32,15 @@
               </td>
             </tr>
             <tr>
+              <td style="font-size:13px;line-height:1.5;color:#5b6b70;padding-bottom:16px;">
+                Se il pulsante non funziona, copia questo link nel browser:<br>
+                <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change" style="color:#10262f;word-break:break-all;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change</a>
+              </td>
+            </tr>
+            <tr>
               <td style="font-size:13px;line-height:1.5;color:#5b6b70;">
-                Se non l'hai chiesto tu, ignora questa mail: l'indirizzo non cambia.
+                Il link si può usare una volta sola.
+                Se non hai richiesto tu questa email, ignorala: l'indirizzo non cambia.
               </td>
             </tr>
           </table>

@@ -18,7 +18,7 @@
             </tr>
             <tr>
               <td style="font-size:15px;line-height:1.5;padding-bottom:24px;">
-                Ciao! Per completare la registrazione a SeaPulse tocca il pulsante qui sotto.
+                Per completare la registrazione a SeaPulse tocca il pulsante qui sotto.
                 Entrerai direttamente nell'app.
               </td>
             </tr>
@@ -31,9 +31,15 @@
               </td>
             </tr>
             <tr>
+              <td style="font-size:13px;line-height:1.5;color:#5b6b70;padding-bottom:16px;">
+                Se il pulsante non funziona, copia questo link nel browser:<br>
+                <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email" style="color:#10262f;word-break:break-all;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email</a>
+              </td>
+            </tr>
+            <tr>
               <td style="font-size:13px;line-height:1.5;color:#5b6b70;">
                 Il link si può usare una volta sola.
-                Se non ti sei registrato tu a SeaPulse, ignora questa mail: senza conferma l'account non si attiva.
+                Se non hai richiesto tu questa email, ignorala: senza conferma l'account non si attiva.
               </td>
             </tr>
           </table>
