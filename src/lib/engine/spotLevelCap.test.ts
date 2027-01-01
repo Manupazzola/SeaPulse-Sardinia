@@ -67,3 +67,21 @@ describe("Scivu: correnti di risacca col maestrale (scheda del 15/11/2026)", () 
     expect(capReason("scivu", "principiante", { speedKt: 25, directionDeg: 90 })).toBeNull();
   });
 });
+
+describe("Platamona Beachbreak: corrente col maestrale (01/01/2027)", () => {
+  const B = "platamona-beachbreak";
+
+  it("Beginner rosso da 15 kt tra 280° e 337,5°, bordi inclusi, col motivo", () => {
+    for (const directionDeg of [280, 290, 337.5]) {
+      expect(capRiskColor(B, "principiante", "verde", { speedKt: 15, directionDeg })).toBe("rosso");
+      expect(capReason(B, "principiante", { speedKt: 15, directionDeg })).toBe("risk.cap.correnteForte");
+    }
+  });
+
+  it("sotto i 15 kt, fuori settore e per il Surfer non cambia niente", () => {
+    expect(capRiskColor(B, "principiante", "verde", { speedKt: 14.9, directionDeg: 300 })).toBe("verde");
+    expect(capRiskColor(B, "principiante", "verde", { speedKt: 20, directionDeg: 279 })).toBe("verde");
+    expect(capRiskColor(B, "principiante", "verde", { speedKt: 20, directionDeg: 338 })).toBe("verde");
+    expect(capRiskColor(B, "praticante", "verde", { speedKt: 20, directionDeg: 300 })).toBe("verde");
+  });
+});

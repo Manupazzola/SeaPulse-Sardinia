@@ -24,6 +24,9 @@ type WindCap = {
  *   Soglia 15 kt scelta dall'autore. Settore NW 292,5°–337,5° PROVVISORIO: scelto
  *   da Claude attorno al caso del 24/10 (vento 296–310°), l'autore non ha dato i
  *   gradi. Il Surfer non cambia.
+ * - platamona-beachbreak / principiante (01/01/2027, istruttore): stessa corrente della
+ *   Torretta, a ~600 m ⇒ rosso da 15 kt. Settore 280°–337,5° proposto da Claude (più
+ *   largo: il maestrale previsto per l'8/1 era a 290°) e confermato dall'autore.
  * - scivu / principiante e praticante (15/11/2026, scheda dello spot): col maestrale
  *   si formano correnti di risacca ⇒ rosso per tutti e due. Soglia 15 kt: nessuna
  *   fonte dà i nodi, l'ha proposta Claude in chat su richiesta dell'autore (motivo
@@ -43,6 +46,15 @@ const WIND_CAPS: Record<string, Partial<Record<string, WindCap>>> = {
     principiante: {
       color: "rosso",
       windFromMinDeg: 292.5,
+      windFromMaxDeg: 337.5,
+      minWindKt: 15,
+      reason: "risk.cap.correnteForte",
+    },
+  },
+  "platamona-beachbreak": {
+    principiante: {
+      color: "rosso",
+      windFromMinDeg: 280,
       windFromMaxDeg: 337.5,
       minWindKt: 15,
       reason: "risk.cap.correnteForte",

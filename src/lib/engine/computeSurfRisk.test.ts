@@ -38,7 +38,7 @@ const weights: VariableWeight[] = [
   { variableCode: "periodo", weight: 0.15 },
 ];
 
-// Platamona Beachbreak: bearing 020°, finestra N-NE 0-45°, sabbia, schermato.
+// Platamona Beachbreak: bearing 020°, finestra N-NE 0-45°, sabbia, schermato (configurazione fino al 01/01/2027).
 const platamona: SurfSpotConfig = {
   bearingDeg: 20,
   swellWindowMinDeg: 0,

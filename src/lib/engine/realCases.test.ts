@@ -489,6 +489,48 @@ describe("il verde richiede swell vero: col solo mare di vento al massimo giallo
   });
 });
 
+// 01/01/2027: settore 0–45° → 300°–45° e niente tabella dell'Asinara, perché la cella del mare è già dentro il golfo.
+// Dal modello ~0,9 m; l'autore ha visto ~0,5 m da lontano: quota da tarare col diario, ma non era "mare piatto".
+describe("caso reale: Platamona Beachbreak, 01/01/2027 06 UTC (swell 0,86 m da 336°, 8,6 s nella cella del golfo)", () => {
+  const before: SurfSpotConfig = {
+    bearingDeg: 20,
+    swellWindowMinDeg: 0,
+    swellWindowMaxDeg: 45,
+    swellWindowWraps: false,
+    bottomType: "sabbia", // ×1,0
+    hasAsinaraShielding: true,
+    windSeaExposure: DEFAULT_WIND_SEA_EXPOSURE,
+  };
+  const now: SurfSpotConfig = { ...before, swellWindowMinDeg: 300, swellWindowWraps: true, hasAsinaraShielding: false };
+  // Mare di vento a zero: qui si controlla solo lo swell.
+  const input: SurfHourlyInput = {
+    windSpeedKt: 4,
+    windDirectionDeg: 200,
+    swellWaveHeightM: 0.86,
+    swellWaveDirectionDeg: 336,
+    swellWavePeriodS: 8.6,
+    windWaveHeightM: 0,
+  };
+
+  it("prima: fuori settore ⇒ 0 m e \"mare piatto\"", () => {
+    const r = run(before, input);
+    expect(r.surfer.derived.swellEffectiveHeightM).toBe(0);
+    expect(r.surfer.risk.vetoReason).toBe("mare_piatto");
+  });
+
+  it("adesso: lo swell conta una volta sola, senza la seconda riduzione", () => {
+    const r = run(now, input);
+    expect(r.surfer.derived.swellEffectiveHeightM).toBeCloseTo(0.86);
+    expect(r.surfer.risk.vetoReason).toBeNull();
+  });
+
+  it("i bordi: 300° e 45° contano, 299° e 46° no", () => {
+    const height = (deg: number) => run(now, { ...input, swellWaveDirectionDeg: deg }).surfer.derived.swellEffectiveHeightM;
+    expect([300, 45].map(height)).toEqual([0.86, 0.86]);
+    expect([299, 46].map(height)).toEqual([0, 0]);
+  });
+});
+
 describe("casi reali: Platamona Torretta (N-NNW, roccia, schermatura Asinara)", () => {
   it("maestrale 2,0 m da 340° con 25 kt al traverso: schermo 0,2 ⇒ 0,4 m, onda piccola ma giallo (vento rosso senza veto)", () => {
     // 340° è dentro la finestra 337,5→0 (a cavallo) e nella banda 315–345 ⇒ ×0,2.

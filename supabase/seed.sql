@@ -141,9 +141,10 @@ insert into spots (
 ) values
   (
     'platamona-beachbreak', 'Platamona Beachbreak', 40.819341, 8.461822, 20,
-    'N-NE', 0, 45, false,
+    'NW-NE', 300, 45, true, -- 01/01/2027: prima 0-45, lo swell da NW contava zero
     'sabbia', 'pubblico', 'Shorebreak, correnti risacca. Schermatura Golfo Asinara',
-    true, 'nord', (select id from grid_cells where lat = 40.8 and lng = 8.5)
+    false, 'nord', -- il dato dell'onda è già dentro il golfo: la tabella dell'Asinara lo ridurrebbe due volte
+    (select id from grid_cells where lat = 40.8 and lng = 8.5)
   ),
   (
     'platamona-torretta', 'Platamona Torretta', 40.820691, 8.454805, 20,

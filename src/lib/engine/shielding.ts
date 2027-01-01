@@ -1,7 +1,9 @@
 /**
  * Fattore di schermatura del Golfo Asinara in funzione della direzione dello swell.
- * Si applica SOLO agli spot con `has_asinara_shielding = true` (Platamona
- * Beachbreak e Torretta); tutti gli altri spot usano lo swell grezzo (fattore 1).
+ * Si applica SOLO agli spot con `has_asinara_shielding = true`; tutti gli altri usano
+ * lo swell grezzo (fattore 1). Vale per un dato d'onda preso AL LARGO: se la cella è già
+ * dentro il golfo il modello ha già contato l'isola e questa tabella riduce due volte
+ * (Platamona Beachbreak, tolta il 01/01/2027; da verificare gli altri spot del golfo).
  *
  * Bande a estremo inferiore incluso / estremo superiore escluso, così l'intero
  * cerchio 0-360° è coperto senza sovrapposizioni (il brief non specifica gli
