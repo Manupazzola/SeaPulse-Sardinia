@@ -33,17 +33,18 @@ L'inoltro serve solo a ricevere: rispondendo dalla casella personale, chi ha scr
    email; i dati dell'account restano comunque negli Stati Uniti (è scritto in `/privacy`).
 2. Lascia **spenti** *Receiving* (la ricezione è di Cloudflare) e *open/click tracking* (riscrive i link e rompe quelli di
    Supabase).
-3. Aggiungi i record: pulsante *Sign in to Cloudflare* (li inserisce Resend), oppure a mano in Cloudflare → *DNS* → *Records*:
+3. Aggiungi i record: *Auto configure* (autorizza Resend a modificare il DNS), oppure *Manual setup* e a mano in
+   Cloudflare → *DNS* → *Records*. Per `seapulse.it` Resend ha chiesto (1 gennaio 2027):
 
-   | Tipo | Nome | Valore | Priorità |
+   | Tipo | Nome | Valore | Proxy |
    | --- | --- | --- | --- |
-   | MX | `send` | copia il valore mostrato da Resend | 10 |
-   | TXT | `send` | copia il valore mostrato da Resend (SPF) | — |
+   | CNAME | `send` | copia il valore mostrato da Resend | DNS only |
+   | CNAME | `rsend` | copia il valore mostrato da Resend | DNS only |
    | TXT | `resend._domainkey` | copia il valore mostrato da Resend (DKIM) | — |
 
-   Se Resend mostra nomi diversi, valgono quelli di Resend.
+   La documentazione di Resend mostra ancora un MX e un TXT su `send`: vale quello che mostra la dashboard.
 4. *Verify DNS Records* finché lo stato è **Verified** (di solito minuti, al massimo 72 ore).
-5. Controlla il DPA di Resend (accordo sul trattamento dei dati) e, se richiesto, accettalo.
+5. Il DPA (accordo sul trattamento dei dati) vale già dall'iscrizione: la copia firmata è in *Settings* → *Documents*.
 
 ### SPF: uno solo per nome
 
@@ -51,7 +52,7 @@ Ogni nome può avere **un solo** TXT che comincia con `v=spf1`; due sullo stesso
 Qui non si toccano, perché stanno su nomi diversi:
 
 - `seapulse.it` → SPF di Cloudflare (inoltro);
-- `send.seapulse.it` → SPF di Resend (invio).
+- `send.seapulse.it` e `rsend.seapulse.it` → SPF di Resend (invio), raggiunti tramite i CNAME.
 
 Non aggiungere quindi l'SPF di Resend alla radice e non unire i due record.
 
@@ -142,8 +143,8 @@ Controllo dei record da terminale:
 ```bash
 dig +short MX seapulse.it
 dig +short TXT seapulse.it              # un solo v=spf1
-dig +short MX send.seapulse.it
-dig +short TXT send.seapulse.it         # un solo v=spf1
+dig +short CNAME send.seapulse.it
+dig +short CNAME rsend.seapulse.it
 dig +short TXT resend._domainkey.seapulse.it
 dig +short TXT _dmarc.seapulse.it
 ```
