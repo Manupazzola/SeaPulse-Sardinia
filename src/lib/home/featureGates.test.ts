@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { FEATURE_GATES, isFeatureUnlocked } from "./featureGates";
 
 describe("featureGates", () => {
-  it("finestre migliori e cam: solo per chi ha un account (decisione dell'autore 02/01/2027)", () => {
-    for (const feature of ["bestWindows", "webcams"] as const) {
+  it("finestre migliori, cam e dettaglio orario: solo per chi ha un account (decisione dell'autore 02/01/2027)", () => {
+    for (const feature of ["bestWindows", "webcams", "hourlyDetail"] as const) {
       expect(isFeatureUnlocked(feature, false)).toBe(false);
       expect(isFeatureUnlocked(feature, true)).toBe(true);
     }
   });
 
   it("nuvole e pioggia sono aperte a tutti: nessun altro interruttore", () => {
-    expect(Object.keys(FEATURE_GATES)).toEqual(["bestWindows", "webcams"]);
+    expect(Object.keys(FEATURE_GATES)).toEqual(["bestWindows", "webcams", "hourlyDetail"]);
   });
 
   it("la sicurezza non si chiude mai: nessun interruttore su semafori, avvisi o giorni di previsione", () => {

@@ -14,6 +14,9 @@ export const FEATURE_GATES = {
   bestWindows: true,
   // …e l'elenco delle cam nelle vicinanze (l'ospite vede che ci sono e quante).
   webcams: true,
+  // Tabella ora per ora (02/01/2027): comodità. Gli stessi dati, semafori e
+  // temporali compresi, l'ospite li vede nella scheda scorrendo le ore.
+  hourlyDetail: true,
 } as const;
 
 export type GatedFeature = keyof typeof FEATURE_GATES;

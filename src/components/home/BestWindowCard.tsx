@@ -3,6 +3,7 @@
 import type { BestWindowState } from "@/lib/home/useBestWindow";
 import { formatClock, formatHourLabel } from "@/lib/home/hourOffset";
 import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
+import { countWindows } from "@/lib/home/windowCount";
 import { surfLevelLabel, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { Card, cardClass, SectionTitle } from "@/components/ui/Card";
 import { t } from "@/lib/i18n/t";
@@ -16,9 +17,21 @@ function formatDuration(minutes: number): string {
   return m === 0 ? t("common.durationH", { hours: h }) : t("common.durationHMin", { hours: h, minutes: m });
 }
 
+/** Messaggio per l'ospite: numero vero, e se vale per un solo livello lo si dice (un Beginner non deve crederle sue). */
+function lockedBody(windows: BestWindowState["windows"]): string {
+  const { total, onlyLevel } = countWindows(windows);
+  if (onlyLevel) {
+    const level = surfLevelLabel(onlyLevel);
+    return total === 1
+      ? t("lock.bestWindows.oneOnly", { level })
+      : t("lock.bestWindows.manyOnly", { count: total, level });
+  }
+  return total === 1 ? t("lock.bestWindows.one") : t("lock.bestWindows.many", { count: total });
+}
+
 /**
  * Giorni e orari solo per i registrati (featureGates.ts); l'ospite vede quante
- * finestre ci sono, per livello. Senza finestre il messaggio è aperto a tutti:
+ * finestre ci sono. Senza finestre il messaggio è aperto a tutti:
  * nessuno deve registrarsi per scoprire che non c'è niente.
  */
 export function BestWindowCard({
@@ -50,10 +63,7 @@ export function BestWindowCard({
       feature="bestWindows"
       loggedIn={loggedIn}
       onUnlock={onLoginRequest}
-      body={t("lock.bestWindows.body", {
-        beginner: state.windows.principiante.length,
-        surfer: state.windows.praticante.length,
-      })}
+      body={lockedBody(state.windows)}
       className="rounded-xl border border-line"
     >
       <section className={cardClass("accent", "overflow-hidden")}>

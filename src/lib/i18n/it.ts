@@ -358,7 +358,12 @@ export const it = {
   "lock.cta": "Accedi gratis",
   "lock.aria": "{feature}: disponibile con un account gratuito",
   "lock.notNow": "Non ora",
-  "lock.bestWindows.body": "Nei prossimi 7 giorni: {beginner} per Beginner, {surfer} per Surfer. Accedi per vedere giorni e orari.",
+  "lock.hint": "disponibile con un account gratuito",
+  "lock.bestWindows.one": "Nei prossimi 7 giorni c'è 1 finestra buona. Accedi e scopri il momento migliore per surfare.",
+  "lock.bestWindows.many": "Nei prossimi 7 giorni ci sono {count} finestre buone. Accedi e scopri il momento migliore per surfare.",
+  "lock.bestWindows.oneOnly": "Nei prossimi 7 giorni c'è 1 finestra buona, solo per {level}. Accedi e scopri il momento migliore per surfare.",
+  "lock.bestWindows.manyOnly": "Nei prossimi 7 giorni ci sono {count} finestre buone, solo per {level}. Accedi e scopri il momento migliore per surfare.",
+  "lock.hourlyDetail.body": "Onda, periodo, energia e vento di tutta la settimana, ora per ora, in un'unica tabella. Accedi per vederla.",
   "lock.webcams.one": "Abbiamo trovato 1 webcam vicino a questo spot. Accedi per aprirla e dare un'occhiata al mare prima di partire.",
   "lock.webcams.many": "Abbiamo trovato {count} webcam vicino a questo spot. Accedi per aprirle e dare un'occhiata al mare prima di partire.",
 

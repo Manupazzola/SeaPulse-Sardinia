@@ -37,11 +37,11 @@ describe("scheda spot: i dati per decidere sono aperti a tutti", () => {
     expect(lockedSource()).not.toContain(marker);
   });
 
-  it("nuvole e pioggia sono aperte; i lucchetti stanno solo nelle finestre migliori e nelle cam", () => {
+  it("nuvole e pioggia sono aperte; i lucchetti stanno solo su finestre migliori, cam e dettaglio orario", () => {
     expect(SOURCE).toContain('t("metric.clouds")');
     expect(SOURCE).toContain('t("metric.rain")');
     expect(SOURCE).not.toContain("<SoftLock");
-    expect(SOURCE).not.toContain("isFeatureUnlocked");
+    expect(SOURCE.match(/isFeatureUnlocked\([^)]*\)/g)).toEqual(['isFeatureUnlocked("hourlyDetail", loggedIn)']);
   });
 
   it("l'affidabilità viene prima delle metriche e delle recensioni (primo schermo)", () => {

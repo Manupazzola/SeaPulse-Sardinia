@@ -12,6 +12,7 @@ import { Button } from "./Button";
 const LOCK_TITLE: Record<GatedFeature, MessageKey> = {
   bestWindows: "windows.title",
   webcams: "cams.title",
+  hourlyDetail: "hourly.subtitle",
 };
 
 /** "Cam nelle vicinanze: disponibile con un account gratuito". */

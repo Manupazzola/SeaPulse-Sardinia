@@ -346,7 +346,12 @@ export const en: Messages = {
   "lock.cta": "Sign in for free",
   "lock.aria": "{feature}: available with a free account",
   "lock.notNow": "Not now",
-  "lock.bestWindows.body": "In the next 7 days: {beginner} for Beginner, {surfer} for Surfer. Sign in to see days and times.",
+  "lock.hint": "available with a free account",
+  "lock.bestWindows.one": "There is 1 good window in the next 7 days. Sign in and find the best time to surf.",
+  "lock.bestWindows.many": "There are {count} good windows in the next 7 days. Sign in and find the best time to surf.",
+  "lock.bestWindows.oneOnly": "There is 1 good window in the next 7 days, for {level} only. Sign in and find the best time to surf.",
+  "lock.bestWindows.manyOnly": "There are {count} good windows in the next 7 days, for {level} only. Sign in and find the best time to surf.",
+  "lock.hourlyDetail.body": "Waves, period, energy and wind for the whole week, hour by hour, in a single table. Sign in to see it.",
   "lock.webcams.one": "We found 1 webcam near this spot. Sign in to open it and check the sea before you leave.",
   "lock.webcams.many": "We found {count} webcams near this spot. Sign in to open them and check the sea before you leave.",
 

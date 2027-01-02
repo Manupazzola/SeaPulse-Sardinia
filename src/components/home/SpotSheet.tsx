@@ -17,6 +17,8 @@ import { HourlyDetailView } from "./HourlyDetailView";
 import { WindCompassView } from "./WindCompassView";
 import { CompassArrow } from "./CompassArrow";
 import { BestWindowCard } from "./BestWindowCard";
+import { LockedView } from "./LockedView";
+import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import { daySunLabels } from "@/lib/home/daylightLabel";
 import { SheetShell, SheetNavRow } from "./SheetUi";
 import { Metric } from "@/components/ui/Metric";
@@ -105,8 +107,8 @@ type Props = {
   modelStatus: ModelStatusInfo;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
-  /** Livello di accesso (featureGates.ts): orari delle finestre migliori e
-   *  elenco delle cam solo per i registrati; l'ospite vede il lucchetto morbido. */
+  /** Livello di accesso (featureGates.ts): orari delle finestre migliori,
+   *  elenco delle cam e dettaglio orario solo per i registrati; l'ospite vede il lucchetto morbido. */
   loggedIn: boolean;
   /** Apre il login (lucchetti morbidi e stella). */
   onLoginRequest: () => void;
@@ -159,7 +161,8 @@ export function SpotSheet({
     onViewChange?.(view);
     return () => onViewChange?.("main");
   }, [view, onViewChange]);
-  const hourlyDetail = useHourlySpotDetail(view === "hourly" ? spotId : null);
+  const hourlyUnlocked = isFeatureUnlocked("hourlyDetail", loggedIn);
+  const hourlyDetail = useHourlySpotDetail(view === "hourly" && hourlyUnlocked ? spotId : null);
   // sempre attivo (non solo per la vista satellitare): alimenta anche il badge
   // bussola compatto sempre visibile nella scheda principale. Segue hourOffset
   // come il resto della scheda (non più fissa su "adesso").
@@ -190,6 +193,18 @@ export function SpotSheet({
         onBack={() => setView("main")}
         variant={variant}
         loggedIn={loggedIn}
+      />
+    );
+  }
+  if (view === "hourly" && !hourlyUnlocked) {
+    return (
+      <LockedView
+        spotName={spotName}
+        subtitle={t("hourly.subtitle")}
+        body={t("lock.hourlyDetail.body")}
+        onLoginRequest={onLoginRequest}
+        onBack={() => setView("main")}
+        variant={variant}
       />
     );
   }
@@ -530,7 +545,12 @@ export function SpotSheet({
                 onClick={() => setView("reviews")}
               />
             )}
-            <SheetNavRow label={t("sheet.hourly")} hint={t("sheet.hourly.hint")} onClick={() => setView("hourly")} />
+            <SheetNavRow
+              label={t("sheet.hourly")}
+              hint={t("sheet.hourly.hint")}
+              locked={!hourlyUnlocked}
+              onClick={() => setView("hourly")}
+            />
           </div>
 
           {session && <StartSessionButton spotId={spotId} spotName={spotName} session={session} />}

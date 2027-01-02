@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { LockIcon } from "@/components/ui/SoftLock";
 import { t } from "@/lib/i18n/t";
 
 /**
@@ -83,10 +84,13 @@ export function SheetHeader({
 export function SheetNavRow({
   label,
   hint,
+  locked = false,
   onClick,
 }: {
   label: string;
   hint?: string;
+  /** Vista per registrati: lucchetto accanto al nome (il tocco apre il messaggio, non il login). */
+  locked?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -95,7 +99,15 @@ export function SheetNavRow({
       onClick={onClick}
       className="flex items-center justify-between rounded-xl border border-line bg-card/70 px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-card-2"
     >
-      <span className="text-small font-medium text-ink">{label}</span>
+      <span className="flex items-center gap-2 text-small font-medium text-ink">
+        {label}
+        {locked && (
+          <span className="flex h-5 w-5 items-center justify-center rounded-full border border-line-strong bg-panel text-accent">
+            <LockIcon size={11} />
+            <span className="sr-only">{t("lock.hint")}</span>
+          </span>
+        )}
+      </span>
       <span className="flex items-center gap-2">
         {hint && <span className="text-label text-ink-3">{hint}</span>}
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden className="text-ink-3">

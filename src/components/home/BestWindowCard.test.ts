@@ -23,9 +23,10 @@ const render = (principiante: BestWindowSummary[], praticante: BestWindowSummary
 };
 
 describe("Finestre migliori", () => {
-  it("ospite: numero vero per livello, mai giorni, orari o durate", () => {
+  it("ospite: numero vero senza doppioni, mai giorni, orari o durate", () => {
     const html = render([win(5)], [win(5), win(30), win(60)], false);
-    expect(html).toContain("1 per Beginner, 3 per Surfer");
+    expect(html).toContain("ci sono 3 finestre buone. Accedi e scopri il momento migliore per surfare.");
+    expect(render([], [win(5)], false)).toContain("1 finestra buona, solo per Surfer.");
     expect(html).toContain("Accedi gratis");
     expect(html).not.toContain("→");
     expect(html).not.toContain("3 h");

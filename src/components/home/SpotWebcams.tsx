@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import type { SpotWebcam } from "@/lib/home/useSpotWebcams";
 import { isFeatureUnlocked } from "@/lib/home/featureGates";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Tag } from "@/components/ui/Chip";
 import { LockIcon, lockLabel } from "@/components/ui/SoftLock";
 import { t } from "@/lib/i18n/t";
+import { LockedView } from "./LockedView";
 import { SheetHeader, SheetShell } from "./SheetUi";
 
 /**
@@ -127,27 +126,14 @@ export function WebcamsView({
 }) {
   if (!isFeatureUnlocked("webcams", loggedIn)) {
     return (
-      <SheetShell variant={variant}>
-        <SheetHeader title={spotName} subtitle={t("cams.title")} onBack={onBack} />
-        <div className="px-4 pb-4">
-          <Card className="flex flex-col gap-3">
-            <p className="flex items-start gap-2.5 text-body text-ink-2">
-              <span aria-hidden className="mt-0.5 shrink-0 text-accent">
-                <LockIcon size={18} />
-              </span>
-              {webcams.length === 1 ? t("lock.webcams.one") : t("lock.webcams.many", { count: webcams.length })}
-            </p>
-            <div className="flex flex-col gap-1">
-              <Button block onClick={onLoginRequest}>
-                {t("lock.cta")}
-              </Button>
-              <Button block variant="quiet" onClick={onBack}>
-                {t("lock.notNow")}
-              </Button>
-            </div>
-          </Card>
-        </div>
-      </SheetShell>
+      <LockedView
+        spotName={spotName}
+        subtitle={t("cams.title")}
+        body={webcams.length === 1 ? t("lock.webcams.one") : t("lock.webcams.many", { count: webcams.length })}
+        onLoginRequest={onLoginRequest}
+        onBack={onBack}
+        variant={variant}
+      />
     );
   }
   return (
