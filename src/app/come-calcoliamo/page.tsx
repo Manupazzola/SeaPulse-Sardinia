@@ -263,7 +263,7 @@ export default function ComeCalcoliamoPage() {
             <Li>
               <strong className="text-ink">Affidabilità</strong>: alta entro {RELIABILITY_HIGH_HOURS} ore, media fino a{" "}
               {RELIABILITY_MEDIUM_HOURS / 24} giorni, bassa oltre. Quando i modelli meteo non sono d’accordo sul vento, la scheda
-              scrive «Previsione incerta» anche a poche ore.
+              scrive «Previsione incerta» e l’affidabilità non è mai alta, anche a poche ore.
             </Li>
           </ul>
         </Section>

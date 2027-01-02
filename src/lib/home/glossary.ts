@@ -18,7 +18,7 @@ export const GLOSSARY = {
   finestre:
     "Blocchi di almeno 2 ore con semaforo verde, al massimo un'ora gialla ai bordi, nelle ore di luce. ☾ = in parte col buio; ↑ ↓ = onda in crescita o in calo.",
   affidabilita:
-    "Quanto fidarsi della previsione: alta entro 24 ore, media fino a 3 giorni, bassa oltre. Più lontano guardi, più può cambiare.",
+    "Quanto fidarsi della previsione: alta entro 24 ore, media fino a 3 giorni, bassa oltre. Più lontano guardi, più può cambiare. Se i modelli non concordano non è mai alta, nemmeno a poche ore.",
   accordo:
     "Confronta i modelli meteo sul vento per quest'ora: ICON-2I, ICON-EU ed ECMWF. \"I modelli concordano\" se differiscono al massimo di 4 kt e 30° (sotto i 6 kt la direzione non conta); oltre, \"Previsione incerta\": i modelli non sono d'accordo e la previsione è meno sicura, anche a poche ore. Se un modello non è arrivato nell'ultimo aggiornamento, la frase dice quale. Oltre i 5 giorni resta un modello solo: non si può confrontare e l'affidabilità dipende solo da quanto è lontano il momento. Non cambia il semaforo.",
 } as const;

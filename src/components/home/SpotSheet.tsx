@@ -184,6 +184,9 @@ export function SpotSheet({
   const webcams = useSpotWebcams(spotId);
 
   const { data, loading, error } = detail;
+  // livello e frase insieme, così non si contraddicono (forecastConfidence.ts)
+  const confidence =
+    data && forecastConfidence(data.agreement.wind, data.reliability, missingModels(modelStatus.degraded, hourOffset));
 
   if (view === "reviews") {
     return (
@@ -296,7 +299,7 @@ export function SpotSheet({
         </p>
       )}
 
-      {!error && data && !data.isMissing && (
+      {!error && data && confidence && !data.isMissing && (
         <div className="flex flex-col gap-3 px-4 pt-3.5 pb-4">
           {/* Verdetto: due riquadri distinti invece di uno con la bussola a
               fianco — provato su richiesta dell'utente. Sinistra semaforo +
@@ -424,20 +427,20 @@ export function SpotSheet({
                   </span>
                   <span
                     className="flex items-center gap-2"
-                    aria-label={t("sheet.reliability.aria", { level: t(`reliability.${data.reliability}`) })}
+                    aria-label={t("sheet.reliability.aria", { level: t(`reliability.${confidence.reliability}`) })}
                   >
                     <span className="flex gap-0.5" aria-hidden>
                       {[1, 2, 3].map((i) => (
                         <span
                           key={i}
                           className={`h-1 w-3.5 rounded-full ${
-                            i <= RELIABILITY_DOTS[data.reliability] ? "bg-accent-soft" : "bg-line"
+                            i <= RELIABILITY_DOTS[confidence.reliability] ? "bg-accent-soft" : "bg-line"
                           }`}
                         />
                       ))}
                     </span>
                     <span className="text-small font-semibold text-ink" aria-hidden>
-                      {t(`reliability.${data.reliability}`)}
+                      {t(`reliability.${confidence.reliability}`)}
                     </span>
                   </span>
                 </div>
@@ -446,7 +449,7 @@ export function SpotSheet({
             <WithInfo term="accordo">
               {(infoButton) => (
                 <p className="mt-1 flex items-center gap-1.5 text-caption leading-snug text-ink-2">
-                  {forecastConfidence(data.agreement.wind, data.reliability, missingModels(modelStatus.degraded, hourOffset)).text}
+                  {confidence.text}
                   {infoButton}
                 </p>
               )}

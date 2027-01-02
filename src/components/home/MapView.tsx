@@ -41,7 +41,7 @@ import {
 } from "@/lib/home/waveLayer";
 import { DATA_CREDITS_HTML } from "@/lib/home/credits";
 import { BASEMAP_STYLE, MAP_MAX_BOUNDS, MAP_MIN_ZOOM, MAP_OPEN_CENTER, MAP_OPEN_ZOOM } from "@/lib/home/basemap";
-import { formatFixed, intlLocale, t } from "@/lib/i18n/t";
+import { intlLocale, t } from "@/lib/i18n/t";
 
 /** Sotto questo zoom gli spot "nascosti" restano invisibili (rivelati solo zoomando sulla loro costa). */
 const SECRET_SPOT_MIN_ZOOM = 11;
@@ -917,13 +917,9 @@ export function MapView({
               <circle cx="7.5" cy="11" r="1.1" fill="${color}" />
             </svg>`;
 
-      // Un decimale, non arrotondato al grado intero: sia acqua che aria
-      // cambiano lentissimo ora per ora (~0,4-0,6°C su tutte le 72h dello
-      // slider per l'acqua), Math.round() li faceva sembrare "fermi"
-      // scorrendo l'ora — segnalato dall'utente, ma il dato sotto stava già
-      // cambiando.
+      // Grado intero (scelta dell'autore, 02/01/2027: il decimale era troppo sullo schermo).
       const value = document.createElement("span");
-      value.textContent = point.temperatureC !== null ? `${formatFixed(point.temperatureC)}°` : "–";
+      value.textContent = point.temperatureC !== null ? `${Math.round(point.temperatureC)}°` : "–";
       value.style.cssText =
         "font-size:11px; font-weight:600; line-height:1; color:#f4f7f8; font-variant-numeric:tabular-nums;";
 
