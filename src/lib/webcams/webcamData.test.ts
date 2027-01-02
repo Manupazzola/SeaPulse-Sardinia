@@ -76,15 +76,15 @@ describe("diffRows", () => {
 describe("data/webcams.json", () => {
   const raw = JSON.parse(readFileSync(WEBCAMS_JSON_PATH, "utf8"));
   const data = parseWebcamData(raw);
-  it("27 cam, 61 collegamenti, 45 spot con cam e 1 senza", () => {
+  it("28 cam, 62 collegamenti, 46 spot con cam e 1 senza", () => {
     expect(data.errors).toEqual([]);
     expect(data.discarded).toEqual([]);
-    expect(data.webcams).toHaveLength(27);
-    expect(data.links).toHaveLength(61);
-    expect(new Set(data.links.map((l) => l.spotSlug)).size).toBe(45);
+    expect(data.webcams).toHaveLength(28);
+    expect(data.links).toHaveLength(62);
+    expect(new Set(data.links.map((l) => l.spotSlug)).size).toBe(46);
     expect(raw.spot_senza_cam).toHaveLength(1);
   });
   it("ogni cam serve almeno uno spot", () => {
-    expect(new Set(data.links.map((l) => l.webcam)).size).toBe(27);
+    expect(new Set(data.links.map((l) => l.webcam)).size).toBe(28);
   });
 });

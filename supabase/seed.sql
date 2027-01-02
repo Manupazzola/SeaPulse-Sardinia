@@ -160,9 +160,10 @@ insert into spots (
   ),
   (
     -- 22/12/2026: guarda a NW (costa ~318°; prima 20°), settore da W a NE (prima NW 292,5-337,5)
+    -- 02/01/2027: spiaggia di Ampurias; reso pubblico (prima nascosto)
     'lu-bagnu-right', 'Lu Bagnu', 40.906257, 8.688134, 318,
     'W-NE', 250, 40, true,
-    'sabbia/roccia', 'nascosto', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
+    'sabbia/roccia', 'pubblico', 'Rocce, correnti. Favorevole NE. Bearing approssimativo (~020°) nel brief',
     false, 'nord', (select id from grid_cells where lat = 40.9 and lng = 8.7)
   ),
   (
