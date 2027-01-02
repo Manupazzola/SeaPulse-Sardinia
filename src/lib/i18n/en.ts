@@ -136,7 +136,7 @@ export const en: Messages = {
   "home.error.title": "Data unavailable",
   "map.loading": "Loading the map…",
   "map.unsupported.title": "Your device can't display the map",
-  "map.unsupported.hint": "Spots and traffic lights are still available from \"Where to go?\".",
+  "map.unsupported.hint": "Spots and traffic lights are still available from \"Best spots\".",
   "map.archivedSpot": "{name} · archived (only you can see it)",
   "map.layer.wind": "Wind",
   "map.layer.wave": "Sea",
@@ -165,7 +165,7 @@ export const en: Messages = {
   "slider.aria": "Forecast hour",
 
   // Top spots
-  "topSpots.title": "Where to go?",
+  "topSpots.title": "Best spots",
   "topSpots.leavingNow": "Leaving now, {time}",
   "topSpots.leavingAt": "Leaving {time}",
   "topSpots.atHour": "Conditions for {time}",

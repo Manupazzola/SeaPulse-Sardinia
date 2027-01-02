@@ -345,7 +345,7 @@ export function MapView({
   // Browser senza WebGL (headless, accelerazione hardware spenta, telefoni vecchi):
   // il costruttore di MapLibre lancia "Failed to initialize WebGL" e, senza questo,
   // l'errore arrivava fino a global-error ("Qualcosa è andato storto"). Ora resta
-  // la foto dell'isola con un messaggio, e "Dove vado?" e schede continuano a funzionare.
+  // la foto dell'isola con un messaggio, e "Spot migliori" e schede continuano a funzionare.
   const [unsupported, setUnsupported] = useState(false);
 
   // Init mappa una sola volta.

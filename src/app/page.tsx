@@ -64,7 +64,7 @@ export default function Home() {
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
   const profileState = useProfile(user);
   const session = useSession(user);
-  // "I tuoi spot": stella nella scheda, sezione in cima a "Dove vado?", pallino con la stella sulla mappa
+  // "I tuoi spot": stella nella scheda, sezione in cima a "Spot migliori", pallino con la stella sulla mappa
   const favorites = useFavorites(user);
   // avvisi sui preferiti (notifiche push) su questo dispositivo
   const pushAlerts = usePushAlerts(user);
@@ -160,7 +160,7 @@ export default function Home() {
 
       {geo.status === "idle" && <GeolocationBanner onAllow={geo.request} onDismiss={geo.dismiss} />}
 
-      {/* "Dove vado?": in alto al centro (a sinistra tema/account, a destra lo zoom);
+      {/* "Spot migliori": in alto al centro (a sinistra tema/account, a destra lo zoom);
           nascosta mentre c'è il banner della posizione, che occupa la stessa fascia. Aperto sta sopra
           a legenda e slider (z-30); chiuso resta sotto alla finestra account. */}
       {geo.status !== "idle" && (

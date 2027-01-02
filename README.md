@@ -25,7 +25,7 @@ I worked as a surf and kayak instructor and as a lifeguard. Deciding whether to 
 - **Best windows**: blocks of at least 2 hours of good conditions in daylight, over the next 7 days.
 - **Thunderstorm and heavy-rain alerts**. They only inform: they never change a rating.
 - **Forecast reliability and model agreement**: a reliability label (high under 24 h, medium up to 72 h, low after that) and whether the weather models agree for that hour. If data is stale or missing it shows "—" and a warning. It never invents a value or a colour.
-- **"Dove vado?" (where to go)**: is it worth leaving now, from here? Spots ranked by driving time, arrival time, conditions and daylight left; at night, a plan for sunrise. Driving times come from a precomputed OpenStreetMap table, so the user's position never leaves the device.
+- **"Spot migliori" (best spots)**: is it worth leaving now, from here? Spots ranked by driving time, arrival time, conditions and daylight left; at night, a plan for sunrise. Driving times come from a precomputed OpenStreetMap table, so the user's position never leaves the device.
 - **Accounts** (email or Google, through Supabase Auth): favourite spots, a session diary, public reviews (anonymous option, hidden after 3 reports, a "verified on site" badge when the GPS is within 2 km; coordinates are never stored).
 - **Push notifications** on favourite spots: a message when a green or yellow window of at least 2 daylight hours opens in the next 3 days, and another one if it is cancelled (Web Push with VAPID, sent by the forecast pipeline).
 - **"How we calculate" page** (`/come-calcoliamo`): thresholds and weights are read live from the database, never copied by hand.

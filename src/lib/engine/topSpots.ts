@@ -3,7 +3,7 @@ import type { SurfLevel } from "@/lib/home/surfLevel";
 import { sunTimesForDay } from "./sunTimes";
 
 /**
- * "Dove vado?" (scelte con l'utente, 30/12/2026): risponde a "vale la pena partire adesso,
+ * "Spot migliori" (scelte con l'utente, 30/12/2026): risponde a "vale la pena partire adesso,
  * da dove sono io?". Ogni spot è giudicato all'ORA DI ARRIVO, per il livello scelto, e solo
  * con la luce. Funzioni pure: niente rete, niente posizione salvata.
  *

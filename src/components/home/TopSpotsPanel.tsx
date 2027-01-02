@@ -49,7 +49,7 @@ const POSITION_NOTE = {
 } as const;
 
 /**
- * Contenuto del pannello "Dove vado?" (solo disegno: dati e scelte arrivano dal genitore).
+ * Contenuto del pannello "Spot migliori" (solo disegno: dati e scelte arrivano dal genitore).
  * Livello, filtro di guida, i propri spot, la classifica. I due semafori ci sono sempre.
  */
 export function TopSpotsPanel(props: TopSpotsPanelProps) {

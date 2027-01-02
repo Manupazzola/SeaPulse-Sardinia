@@ -37,7 +37,7 @@ const render = (props: Partial<Props> = {}) =>
     }),
   ).replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-describe("pannello Dove vado?", () => {
+describe("pannello Spot migliori", () => {
   it("la riga dice tutto: due semafori, onda, guida, arrivo, fino a quando, tramonto, luce", () => {
     const text = render();
     const { sunsetMs } = sunOfDay(40.7, 8.3, NOW);

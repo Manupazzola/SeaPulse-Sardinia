@@ -39,14 +39,15 @@ type Props = {
 };
 
 /**
- * "Dove vado?": bottone in alto sulla mappa, al tocco il pannello che risponde a "vale la pena
+ * "Spot migliori": bottone in alto sulla mappa, al tocco il pannello che risponde a "vale la pena
  * partire adesso, da qui?" (regole in `lib/engine/topSpots.ts`). Si parte adesso, o all'ora
  * dello slider se è stato spostato. Senza posizione resta la classifica dell'isola.
  */
 export function TopSpotsPill({ spots, hourOffset, onSelectSpot, favoriteIds, position, onRefreshPosition, alerts }: Props) {
   // null = chiuso; altrimenti l'ora attuale, aggiornata ogni minuto a pannello aperto
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const [level, setLevel] = useState<SurfLevel>("principiante");
+  // Si apre su Surfer (scelta dell'autore, 02/01/2027); ogni riga mostra comunque entrambi i semafori.
+  const [level, setLevel] = useState<SurfLevel>("praticante");
   const [limit, setLimit] = useState<DriveLimit>(DEFAULT_DRIVE_LIMIT);
   const rootRef = useRef<HTMLDivElement>(null);
   const open = nowMs !== null;

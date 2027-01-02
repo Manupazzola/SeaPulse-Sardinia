@@ -148,7 +148,7 @@ export const it = {
   "map.loading": "Carico la mappa…",
   // browser senza WebGL (headless, accelerazione spenta, telefoni vecchi): la mappa non parte, il resto sì
   "map.unsupported.title": "Il tuo dispositivo non riesce a mostrare la mappa",
-  "map.unsupported.hint": "Gli spot e i semafori restano disponibili da «Dove vado?».",
+  "map.unsupported.hint": "Gli spot e i semafori restano disponibili da «Spot migliori».",
   "map.archivedSpot": "{name} · archiviato (lo vedi solo tu)",
   "map.layer.wind": "Vento",
   "map.layer.wave": "Mare",
@@ -176,8 +176,8 @@ export const it = {
   "slider.forecast": "Previsione",
   "slider.aria": "Ora della previsione",
 
-  // Dove vado? (classifica degli spot)
-  "topSpots.title": "Dove vado?",
+  // Spot migliori (classifica degli spot)
+  "topSpots.title": "Spot migliori",
   "topSpots.leavingNow": "Partendo adesso, {time}",
   "topSpots.leavingAt": "Partendo {time}",
   "topSpots.atHour": "Condizioni di {time}",
