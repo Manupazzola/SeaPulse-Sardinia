@@ -1,16 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { isFeatureUnlocked } from "@/lib/home/featureGates";
 import type { ZoneMode } from "./MapView";
 import { t, type MessageKey } from "@/lib/i18n/t";
 
 type Props = {
   mode: ZoneMode;
   onChange: (mode: ZoneMode) => void;
-  /** Utente con account: senza, il livello nuvole/pioggia propone il login. */
-  loggedIn: boolean;
-  onLoginRequest: () => void;
   /** Contenuto sopra il bottone (es. legenda nuvole), nascosto a menu aperto
    *  così le voci non ci finiscono sopra mescolandosi. */
   above?: ReactNode;
@@ -34,10 +30,6 @@ const OPTIONS: {
   { mode: "rain", label: "map.layer.rain", Icon: RainIcon },
 ];
 
-/** Nuvole e pioggia: i due livelli del cielo, solo per i registrati (`cloudsRain`). */
-export const isSkyMode = (mode: ZoneMode) => mode === "cloud" || mode === "rain";
-const isLocked = (mode: ZoneMode, loggedIn: boolean) => isSkyMode(mode) && !isFeatureUnlocked("cloudsRain", loggedIn);
-
 /**
  * Selettore del livello mappa (vento / mare / nuvole / pioggia): bottone
  * "livelli" compatto (36px, stesso trattamento di ThemeToggle — una pillola
@@ -45,7 +37,7 @@ const isLocked = (mode: ZoneMode, loggedIn: boolean) => isSkyMode(mode) && !isFe
  * un menu verticale animato con le quattro voci. Si chiude scegliendo, toccando
  * fuori o con Esc.
  */
-export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above }: Props) {
+export function ZoneModeToggle({ mode, onChange, above }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingChange = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,10 +73,6 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
   const choose = (m: ZoneMode) => {
     setOpen(false);
     if (m === mode) return;
-    if (isLocked(m, loggedIn)) {
-      pendingChange.current = setTimeout(onLoginRequest, CLOSE_MS);
-      return;
-    }
     if (pendingChange.current) clearTimeout(pendingChange.current);
     pendingChange.current = setTimeout(() => onChange(m), CLOSE_MS);
   };
@@ -141,9 +129,6 @@ export function ZoneModeToggle({ mode, onChange, loggedIn, onLoginRequest, above
               >
                 <Icon />
                 {t(label)}
-                {isLocked(m, loggedIn) && (
-                  <span className="text-label text-ink-3">{t("map.layer.loginHint")}</span>
-                )}
               </button>
             );
           })}

@@ -6,6 +6,7 @@ import type { BestWindowSummary } from "@/lib/home/bestWindowSummary";
 import { surfLevelLabel, SURF_LEVELS } from "@/lib/home/surfLevel";
 import { Card, cardClass, SectionTitle } from "@/components/ui/Card";
 import { t } from "@/lib/i18n/t";
+import { SoftLock } from "@/components/ui/SoftLock";
 import { useInfoTip } from "./InfoTip";
 
 function formatDuration(minutes: number): string {
@@ -15,7 +16,20 @@ function formatDuration(minutes: number): string {
   return m === 0 ? t("common.durationH", { hours: h }) : t("common.durationHMin", { hours: h, minutes: m });
 }
 
-export function BestWindowCard({ state }: { state: BestWindowState }) {
+/**
+ * Giorni e orari solo per i registrati (featureGates.ts); l'ospite vede quante
+ * finestre ci sono, per livello. Senza finestre il messaggio è aperto a tutti:
+ * nessuno deve registrarsi per scoprire che non c'è niente.
+ */
+export function BestWindowCard({
+  state,
+  loggedIn,
+  onLoginRequest,
+}: {
+  state: BestWindowState;
+  loggedIn: boolean;
+  onLoginRequest: () => void;
+}) {
   const finestreInfo = useInfoTip("finestre");
   if (state.loading) {
     return (
@@ -32,42 +46,53 @@ export function BestWindowCard({ state }: { state: BestWindowState }) {
   }
 
   return (
-    <section className={cardClass("accent", "overflow-hidden")}>
-      <SectionTitle
-        tone="accent"
-        className="px-3 pt-2.5"
-        icon={
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-            <circle cx="6" cy="6" r="4.75" stroke="currentColor" strokeWidth="1.3" />
-            <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-          </svg>
-        }
-      >
-        {t("windows.title")}
-        {finestreInfo.button}
-      </SectionTitle>
-      {finestreInfo.panel && <div className="px-3">{finestreInfo.panel}</div>}
+    <SoftLock
+      feature="bestWindows"
+      loggedIn={loggedIn}
+      onUnlock={onLoginRequest}
+      body={t("lock.bestWindows.body", {
+        beginner: state.windows.principiante.length,
+        surfer: state.windows.praticante.length,
+      })}
+      className="rounded-xl border border-line"
+    >
+      <section className={cardClass("accent", "overflow-hidden")}>
+        <SectionTitle
+          tone="accent"
+          className="px-3 pt-2.5"
+          icon={
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <circle cx="6" cy="6" r="4.75" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M6 3.4V6l1.8 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          }
+        >
+          {t("windows.title")}
+          {finestreInfo.button}
+        </SectionTitle>
+        {finestreInfo.panel && <div className="px-3">{finestreInfo.panel}</div>}
 
-      {/* Una sezione per livello: le soglie sono diverse, quindi anche le finestre. */}
-      <div className="mt-1 pb-1">
-        {SURF_LEVELS.map((level) => (
-          <div key={level} className="px-3 pt-1.5">
-            <span className="type-overline font-semibold text-ink-3">
-              {surfLevelLabel(level)}
-            </span>
-            {state.windows[level].length === 0 ? (
-              <p className="py-1 text-caption text-ink-3">{t("windows.none")}</p>
-            ) : (
-              <ul className="divide-y divide-accent/20">
-                {state.windows[level].map((w) => (
-                  <WindowRow key={w.startHourOffset} window={w} />
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
+        {/* Una sezione per livello: le soglie sono diverse, quindi anche le finestre. */}
+        <div className="mt-1 pb-1">
+          {SURF_LEVELS.map((level) => (
+            <div key={level} className="px-3 pt-1.5">
+              <span className="type-overline font-semibold text-ink-3">
+                {surfLevelLabel(level)}
+              </span>
+              {state.windows[level].length === 0 ? (
+                <p className="py-1 text-caption text-ink-3">{t("windows.none")}</p>
+              ) : (
+                <ul className="divide-y divide-accent/20">
+                  {state.windows[level].map((w) => (
+                    <WindowRow key={w.startHourOffset} window={w} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    </SoftLock>
   );
 }
 

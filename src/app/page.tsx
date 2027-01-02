@@ -11,7 +11,7 @@ import { StatusBanner } from "@/components/home/StatusBanner";
 import { LoadError } from "@/components/ui/Notice";
 import { useModelStatus } from "@/lib/home/useModelStatus";
 import { HourSlider, HOUR_OFFSET_MAX, HOUR_OFFSET_MIN } from "@/components/home/HourSlider";
-import { isSkyMode, ZoneModeToggle } from "@/components/home/ZoneModeToggle";
+import { ZoneModeToggle } from "@/components/home/ZoneModeToggle";
 import { CloudLegend, RainLegend, WaveLegend, WindLegend } from "@/components/home/MapLegend";
 import { SpotSheet, type SheetView } from "@/components/home/SpotSheet";
 import { SessionPill } from "@/components/home/SessionPill";
@@ -38,7 +38,7 @@ import { t } from "@/lib/i18n/t";
 
 export default function Home() {
   const [hourOffset, setHourOffset] = useState(0);
-  const [chosenZoneMode, setZoneMode] = useState<ZoneMode>("wind");
+  const [zoneMode, setZoneMode] = useState<ZoneMode>("wind");
   const [selectedSpot, setSelectedSpot] = useState<HomeSpot | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [sliderOpen, setSliderOpen] = useState(false);
@@ -61,8 +61,6 @@ export default function Home() {
     setSeenUserId(userId);
     if (userId && !seenUserId) setZoneMode("wave");
   }
-  // Uscendo dall'account il livello nuvole/pioggia (solo registrati) torna al vento.
-  const zoneMode: ZoneMode = !user && isSkyMode(chosenZoneMode) ? "wind" : chosenZoneMode;
   // profilo pubblico creato/sincronizzato appena c'è un utente, anche senza aprire la scheda account
   const profileState = useProfile(user);
   const session = useSession(user);
@@ -70,7 +68,7 @@ export default function Home() {
   const favorites = useFavorites(user);
   // avvisi sui preferiti (notifiche push) su questo dispositivo
   const pushAlerts = usePushAlerts(user);
-  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset, !!user);
+  const spotDetail = useSpotDetail(selectedSpot?.id ?? null, hourOffset);
   const isDesktop = useIsDesktop();
   // stato dell'ultimo giro della pipeline: una richiesta sola, usata dall'avviso sulla mappa e dalla scheda spot
   const modelStatus = useModelStatus();
@@ -239,8 +237,6 @@ export default function Home() {
         <ZoneModeToggle
           mode={zoneMode}
           onChange={setZoneMode}
-          loggedIn={!!user}
-          onLoginRequest={() => setAuthOpen(true)}
           above={
             zoneMode === "cloud" ? (
               <CloudLegend loading={grid.loading} error={grid.error} />

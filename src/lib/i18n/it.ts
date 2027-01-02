@@ -154,7 +154,6 @@ export const it = {
   "map.layer.wave": "Mare",
   "map.layer.cloud": "Nuvole",
   "map.layer.rain": "Pioggia",
-  "map.layer.loginHint": "· accedi",
   "map.layer.menu": "Livello della mappa",
   "map.layer.current": "Livello mappa: {layer}",
   "map.layer.currentAction": "Livello mappa: {layer}. Tocca per cambiare",
@@ -358,8 +357,10 @@ export const it = {
   // Lucchetto morbido: cosa si sblocca con un account gratuito
   "lock.cta": "Accedi gratis",
   "lock.aria": "{feature}: disponibile con un account gratuito",
-  "lock.cloudsRain.title": "Nuvole e pioggia",
-  "lock.cloudsRain.body": "Gratis con un account: accedi per vederle.",
+  "lock.notNow": "Non ora",
+  "lock.bestWindows.body": "Nei prossimi 7 giorni: {beginner} per Beginner, {surfer} per Surfer. Accedi per vedere giorni e orari.",
+  "lock.webcams.one": "Abbiamo trovato 1 webcam vicino a questo spot. Accedi per aprirla e dare un'occhiata al mare prima di partire.",
+  "lock.webcams.many": "Abbiamo trovato {count} webcam vicino a questo spot. Accedi per aprirle e dare un'occhiata al mare prima di partire.",
 
   // Dettaglio orario
   "hourly.subtitle": "Dettaglio ora per ora",

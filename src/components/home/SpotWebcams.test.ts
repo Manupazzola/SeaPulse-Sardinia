@@ -10,9 +10,12 @@ const cam = (name: string, distanceKm: number, direct: boolean): SpotWebcam => (
   name, owner: "Gestore Uno", url: `https://esempio.it/${name.toLowerCase()}`, distanceKm, direct, seaNote: "Onde a riva.",
 });
 const HONEST = "Non inquadra questo spot";
-const button = (webcams: SpotWebcam[]) => renderToStaticMarkup(createElement(SpotWebcamsButton, { webcams, onOpen: () => {} }));
-const list = (webcams: SpotWebcam[]) =>
-  renderToStaticMarkup(createElement(WebcamsView, { spotName: "Spot Prova", webcams, onBack: () => {} }));
+const button = (webcams: SpotWebcam[], loggedIn = true) =>
+  renderToStaticMarkup(createElement(SpotWebcamsButton, { webcams, loggedIn, onOpen: () => {} }));
+const list = (webcams: SpotWebcam[], loggedIn = true) =>
+  renderToStaticMarkup(
+    createElement(WebcamsView, { spotName: "Spot Prova", webcams, loggedIn, onLoginRequest: () => {}, onBack: () => {} }),
+  );
 const anchors = (html: string) => html.match(/<a [^>]*>/g) ?? [];
 
 describe("Cam nelle vicinanze", () => {
@@ -48,6 +51,7 @@ describe("Cam nelle vicinanze", () => {
 
   it("nessuna cam: niente pulsante", () => {
     expect(button([])).toBe("");
+    expect(button([], false)).toBe("");
   });
 
   it("solo link esterni sicuri: niente iframe, immagini o video di terzi", () => {
@@ -56,10 +60,16 @@ describe("Cam nelle vicinanze", () => {
     expect(html).not.toMatch(/<(iframe|img|video|source|object|embed)\b/);
   });
 
-  it("aperto a tutti: nella scheda non è dietro un lucchetto né dietro il login", () => {
-    const source = readFileSync(join(__dirname, "SpotSheet.tsx"), "utf8");
-    expect(source).toContain("<SpotWebcamsButton webcams={webcams}");
-    for (const [locked] of source.matchAll(/<SoftLock\b[\s\S]*?<\/SoftLock>/g)) expect(locked).not.toContain("Webcam");
+  it("ospite: il tasto si vede col lucchetto, il messaggio dice quante sono ma non quali", () => {
+    const cams = [cam("Alfa", 1, true), cam("Beta", 2, false)];
+    expect(button(cams, false)).toContain("disponibile con un account gratuito");
+    const html = list(cams, false);
+    expect(html).toContain("Abbiamo trovato 2 webcam");
+    expect(html).toContain("Accedi gratis");
+    expect(html).toContain("Non ora");
+    expect(anchors(html)).toHaveLength(0);
+    for (const hidden of ["Alfa", "Beta", "esempio.it", "Gestore Uno"]) expect(html).not.toContain(hidden);
+    expect(list(cams.slice(0, 1), false)).toContain("Abbiamo trovato 1 webcam");
   });
 
   it("spot non pubblici: le regole del DB nascondono collegamento e cam", () => {

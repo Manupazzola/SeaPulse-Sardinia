@@ -20,7 +20,6 @@ import { BestWindowCard } from "./BestWindowCard";
 import { daySunLabels } from "@/lib/home/daylightLabel";
 import { SheetShell, SheetNavRow } from "./SheetUi";
 import { Metric } from "@/components/ui/Metric";
-import { SoftLock } from "@/components/ui/SoftLock";
 import { Card } from "@/components/ui/Card";
 import { Tag } from "@/components/ui/Chip";
 import { buttonClass } from "@/components/ui/Button";
@@ -106,10 +105,10 @@ type Props = {
   modelStatus: ModelStatusInfo;
   /** Ora selezionata sullo slider HOME — alimenta anche la bussola vento, che ora segue lo slider. */
   hourOffset: number;
-  /** Determina il gate freemium (vedi featureGates.ts): nuvole/pioggia solo
-   *  per i registrati; l'ospite vede al loro posto il lucchetto morbido. */
+  /** Livello di accesso (featureGates.ts): orari delle finestre migliori e
+   *  elenco delle cam solo per i registrati; l'ospite vede il lucchetto morbido. */
   loggedIn: boolean;
-  /** Apre il login (lucchetto morbido di nuvole e pioggia). */
+  /** Apre il login (lucchetti morbidi e stella). */
   onLoginRequest: () => void;
   onClose: () => void;
   /** "sheet" (default, mobile) = bottom sheet flottante; "panel" (desktop) = riempie l'aside. */
@@ -200,7 +199,16 @@ export function SpotSheet({
     );
   }
   if (view === "webcams" && webcams.length > 0) {
-    return <WebcamsView spotName={spotName} webcams={webcams} onBack={() => setView("main")} variant={variant} />;
+    return (
+      <WebcamsView
+        spotName={spotName}
+        webcams={webcams}
+        loggedIn={loggedIn}
+        onLoginRequest={onLoginRequest}
+        onBack={() => setView("main")}
+        variant={variant}
+      />
+    );
   }
   if (view === "satellite") {
     return (
@@ -224,7 +232,7 @@ export function SpotSheet({
           <p className="mt-0.5 type-eyebrow text-ink-3">{t("sheet.kind.surf")}</p>
         </div>
         <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-          <SpotWebcamsButton webcams={webcams} onOpen={() => setView("webcams")} />
+          <SpotWebcamsButton webcams={webcams} loggedIn={loggedIn} onOpen={() => setView("webcams")} />
           <FavoriteStar favorite={favorite} onLoginRequest={onLoginRequest} />
           <button
             type="button"
@@ -469,21 +477,18 @@ export function SpotSheet({
               unit="°C"
               context={data.wetsuit ? wetsuitLabel(data.wetsuit) : undefined}
             />
-            {/* Solo registrati (featureGates.ts): all'ospite il lucchetto morbido sulla riga intera */}
-            <SoftLock feature="cloudsRain" loggedIn={loggedIn} onUnlock={onLoginRequest} className="col-span-2">
-              <Metric
-                label={t("metric.clouds")}
-                value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
-                unit="%"
-              />
-              {/* mm previsti nell'ora: i dati aperti non danno la probabilità % */}
-              <Metric
-                label={t("metric.rain")}
-                value={data.precipitationMm !== null ? formatFixed(data.precipitationMm) : "—"}
-                unit="mm"
-                context={t("metric.rainInHour")}
-              />
-            </SoftLock>
+            <Metric
+              label={t("metric.clouds")}
+              value={data.cloudCoverPct !== null ? String(Math.round(data.cloudCoverPct)) : "—"}
+              unit="%"
+            />
+            {/* mm previsti nell'ora: i dati aperti non danno la probabilità % */}
+            <Metric
+              label={t("metric.rain")}
+              value={data.precipitationMm !== null ? formatFixed(data.precipitationMm) : "—"}
+              unit="mm"
+              context={t("metric.rainInHour")}
+            />
           </section>
 
           {daySun && (
@@ -514,7 +519,7 @@ export function SpotSheet({
             </Card>
           )}
 
-          <BestWindowCard state={bestWindow} />
+          <BestWindowCard state={bestWindow} loggedIn={loggedIn} onLoginRequest={onLoginRequest} />
 
           <SpotReviewsPreview state={reviewsPreview} loggedIn={loggedIn} />
 
@@ -578,7 +583,7 @@ export function SpotSheet({
  * Stella "i tuoi spot" accanto alla X. Colore dell'accento, MAI ambra: una
  * stella gialla si confonderebbe col semaforo giallo. All'ospite la stella è
  * vuota e apre il login (i preferiti servono a SeaPulse per ricordarsi di
- * lui): niente lucchetto, la scheda resta tutta aperta.
+ * lui), senza lucchetto.
  */
 function FavoriteStar({ favorite, onLoginRequest }: { favorite?: FavoriteToggle; onLoginRequest: () => void }) {
   const active = favorite?.active ?? false;

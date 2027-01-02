@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import type { SpotWebcam } from "@/lib/home/useSpotWebcams";
+import { isFeatureUnlocked } from "@/lib/home/featureGates";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Tag } from "@/components/ui/Chip";
+import { LockIcon, lockLabel } from "@/components/ui/SoftLock";
 import { t } from "@/lib/i18n/t";
 import { SheetHeader, SheetShell } from "./SheetUi";
 
@@ -64,36 +68,88 @@ function WebcamIcon() {
 /**
  * Tasto quadrato in cima alla scheda, accanto alla stella; senza cam non c'è. Apre sempre
  * l'elenco, anche con una cam sola: proprietario, distanza e "non inquadra questo spot" si
- * leggono prima di uscire da SeaPulse.
+ * leggono prima di uscire da SeaPulse. L'ospite lo vede con un lucchetto: si apre il
+ * messaggio di `WebcamsView`, non subito il login.
  */
-export function SpotWebcamsButton({ webcams, onOpen }: { webcams: SpotWebcam[]; onOpen: () => void }) {
+export function SpotWebcamsButton({
+  webcams,
+  loggedIn,
+  onOpen,
+}: {
+  webcams: SpotWebcam[];
+  loggedIn: boolean;
+  onOpen: () => void;
+}) {
   if (webcams.length === 0) return null;
+  const locked = !isFeatureUnlocked("webcams", loggedIn);
+  const label = locked ? lockLabel("webcams") : t("cams.title");
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={t("cams.title")}
-      title={t("cams.title")}
-      className="mr-1.5 flex h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-line-strong bg-card text-accent transition-colors hover:border-accent hover:bg-card-2"
+      aria-label={label}
+      title={label}
+      className="relative mr-1.5 flex h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-line-strong bg-card text-accent transition-colors hover:border-accent hover:bg-card-2"
     >
       <WebcamIcon />
+      {locked && (
+        <span
+          aria-hidden
+          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-line-strong bg-panel text-accent"
+        >
+          <LockIcon size={11} />
+        </span>
+      )}
       <span className="text-micro font-semibold leading-none text-ink-2">{t("cams.short")}</span>
     </button>
   );
 }
 
-/** Elenco delle cam di uno spot, già in ordine di distanza. */
+/**
+ * Elenco delle cam di uno spot, già in ordine di distanza. All'ospite dice solo quante sono
+ * (featureGates.ts); appena accede, al posto del messaggio compare l'elenco. Le pagine dei
+ * gestori sono pubbliche: si chiude la nostra selezione, mai presentarle come "esclusive".
+ */
 export function WebcamsView({
   spotName,
   webcams,
+  loggedIn,
+  onLoginRequest,
   onBack,
   variant,
 }: {
   spotName: string;
   webcams: SpotWebcam[];
+  loggedIn: boolean;
+  onLoginRequest: () => void;
   onBack: () => void;
   variant?: "sheet" | "panel";
 }) {
+  if (!isFeatureUnlocked("webcams", loggedIn)) {
+    return (
+      <SheetShell variant={variant}>
+        <SheetHeader title={spotName} subtitle={t("cams.title")} onBack={onBack} />
+        <div className="px-4 pb-4">
+          <Card className="flex flex-col gap-3">
+            <p className="flex items-start gap-2.5 text-body text-ink-2">
+              <span aria-hidden className="mt-0.5 shrink-0 text-accent">
+                <LockIcon size={18} />
+              </span>
+              {webcams.length === 1 ? t("lock.webcams.one") : t("lock.webcams.many", { count: webcams.length })}
+            </p>
+            <div className="flex flex-col gap-1">
+              <Button block onClick={onLoginRequest}>
+                {t("lock.cta")}
+              </Button>
+              <Button block variant="quiet" onClick={onBack}>
+                {t("lock.notNow")}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </SheetShell>
+    );
+  }
   return (
     <SheetShell variant={variant}>
       <SheetHeader title={spotName} subtitle={t("cams.title")} onBack={onBack} />

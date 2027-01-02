@@ -12,9 +12,7 @@ export type SummaryPhraseInput = {
   windColor: RiskColor;
   /** Se nota, appesa sempre in coda (brief); omessa se il trend non è ancora disponibile. */
   trend?: "crescita" | "calo";
-  /** Nuvole/pioggia: campi opzionali, non solo per dato mancante ma anche per
-   *  il gate freemium (vedi featureGates.ts) — il chiamante li omette del
-   *  tutto quando la funzione non è sbloccata, niente frase aggiunta. */
+  /** Nuvole/pioggia: se il dato manca, niente frase aggiunta. */
   cloudCoverPct?: number | null;
   /** Pioggia prevista nell'ora, mm. */
   precipitationMm?: number | null;

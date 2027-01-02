@@ -16,7 +16,6 @@ import { capReason } from "@/lib/engine/spotLevelCap";
 import { redWindReason } from "./redReason";
 import { nothingToSurfReason, type NothingToSurfReason } from "@/lib/engine/computeSurfRisk";
 import type { MessageKey } from "@/lib/i18n/t";
-import { isFeatureUnlocked } from "./featureGates";
 import type { RiskColor, SeaCondition } from "@/lib/supabase/enums";
 import type { WindClassification } from "@/types/engine";
 
@@ -76,7 +75,6 @@ export type SpotDetailState = {
 export function useSpotDetail(
   spotId: number | null,
   hourOffset: number,
-  loggedIn: boolean,
 ): SpotDetailState {
   const [state, setState] = useState<SpotDetailState>({ loading: true, error: null, data: null });
   // Spot dei dati attuali: cambiando solo l'ora si tengono quelli vecchi a
@@ -244,16 +242,14 @@ export function useSpotDetail(
         windClassification !== null &&
         windColor !== null
       ) {
-        const skyUnlocked = isFeatureUnlocked("cloudsRain", loggedIn);
         summaryPhrase = buildSummaryPhrase({
           seaCondition,
           waveHeightM,
           windSpeedKt,
           windClassification,
           windColor,
-          // Omessi del tutto (non passati) quando il gate non è sbloccato —
-          // buildSummaryPhrase non aggiunge nessuna frase in quel caso.
-          ...(skyUnlocked ? { cloudCoverPct, precipitationMm } : {}),
+          cloudCoverPct,
+          precipitationMm,
         });
       }
 
@@ -287,7 +283,7 @@ export function useSpotDetail(
           precipitationProbabilityPct,
           thunder: thunderAlert(codesByOffset),
           rain: rainAlert(rainByOffset),
-          lightRain: isFeatureUnlocked("cloudsRain", loggedIn) ? lightRainNotice(rainByOffset) : null,
+          lightRain: lightRainNotice(rainByOffset),
         },
       });
     })();
@@ -295,7 +291,7 @@ export function useSpotDetail(
     return () => {
       cancelled = true;
     };
-  }, [spotId, hourOffset, loggedIn]);
+  }, [spotId, hourOffset]);
 
   return spotId === null ? { loading: false, error: null, data: null } : state;
 }

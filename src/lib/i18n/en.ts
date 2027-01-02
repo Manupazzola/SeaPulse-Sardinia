@@ -142,7 +142,6 @@ export const en: Messages = {
   "map.layer.wave": "Sea",
   "map.layer.cloud": "Clouds",
   "map.layer.rain": "Rain",
-  "map.layer.loginHint": "· sign in",
   "map.layer.menu": "Map layer",
   "map.layer.current": "Map layer: {layer}",
   "map.layer.currentAction": "Map layer: {layer}. Tap to change",
@@ -346,8 +345,10 @@ export const en: Messages = {
   // Soft lock
   "lock.cta": "Sign in for free",
   "lock.aria": "{feature}: available with a free account",
-  "lock.cloudsRain.title": "Clouds and rain",
-  "lock.cloudsRain.body": "Free with an account: sign in to see them.",
+  "lock.notNow": "Not now",
+  "lock.bestWindows.body": "In the next 7 days: {beginner} for Beginner, {surfer} for Surfer. Sign in to see days and times.",
+  "lock.webcams.one": "We found 1 webcam near this spot. Sign in to open it and check the sea before you leave.",
+  "lock.webcams.many": "We found {count} webcams near this spot. Sign in to open them and check the sea before you leave.",
 
   // Hourly detail
   "hourly.subtitle": "Hour-by-hour detail",
