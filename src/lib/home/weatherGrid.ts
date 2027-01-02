@@ -1,3 +1,5 @@
+import type { ExpressionSpecification } from "maplibre-gl";
+
 /**
  * Livelli "a macchie" stile Windy (nuvole/pioggia e vento): una griglia
  * regolare di punti su tutta la Sardegna (non i pochi punti zona),
@@ -464,3 +466,9 @@ export const imageCoordinates = (area: Area): ImageCoordinates => [
   [area.lngMin, area.latMin],
 ];
 export const SKY_IMAGE_COORDINATES = imageCoordinates(SKY_BOUNDS);
+
+/**
+ * Testo dei nodi sulla mappa: sempre interi. Si arrotonda PRIMA: MapLibre ignora
+ * `"max-fraction-digits": 0` (per lui lo zero vale "non indicato") e scriveva "20,333 kt".
+ */
+export const windLabel = (locale: string): ExpressionSpecification => ["number-format", ["round", ["get", "kt"]], { locale }];

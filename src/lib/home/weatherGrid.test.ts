@@ -1,3 +1,4 @@
+import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import { describe, expect, it } from "vitest";
 import {
   areaFade,
@@ -18,6 +19,7 @@ import {
   renderWindPixels,
   sampleGrid,
   windArrowFeatures,
+  windLabel,
   windPixel,
   GRID_LATS,
   GRID_LNGS,
@@ -252,5 +254,16 @@ describe("packSeries / unpackSeries / hoursFrom", () => {
 
   it("ricostruisce le ore consecutive, anche a cavallo del mese", () => {
     expect(hoursFrom("2026-09-30T22", 4)).toEqual(["2026-09-30T22", "2026-09-30T23", "2026-10-01T00", "2026-10-01T01"]);
+  });
+});
+
+describe("windLabel", () => {
+  it("nodi interi sulla mappa, mai decimali (era «20,333 kt»)", () => {
+    const parsed = createExpression(windLabel("it-IT"));
+    if (parsed.result !== "success") throw new Error("espressione non valida");
+    const text = (kt: number) => parsed.value.evaluate({ zoom: 8 }, { type: "Point", properties: { kt } });
+    expect(text(20.3333)).toBe("20");
+    expect(text(20.5)).toBe("21");
+    expect(text(0.2)).toBe("0");
   });
 });

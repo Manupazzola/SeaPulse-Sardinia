@@ -26,6 +26,7 @@ import {
   windArrowFeatures,
   type Area,
   type WeatherGrid,
+  windLabel,
 } from "@/lib/home/weatherGrid";
 import {
   arrowSites,
@@ -625,7 +626,7 @@ export function MapView({
       // sta accanto a ogni numero: si capisce anche senza la legenda.
       const value: ExpressionSpecification =
         kind === "wind"
-          ? ["number-format", ["get", "kt"], { locale: intlLocale(), "max-fraction-digits": 0 }]
+          ? windLabel(intlLocale())
           : ["number-format", ["get", "h"], { locale: intlLocale(), "min-fraction-digits": 1, "max-fraction-digits": 1 }];
       labelLevels.forEach(({ minzoom, maxzoom }, i) => {
         const id = LABEL_LAYER_IDS[i];
